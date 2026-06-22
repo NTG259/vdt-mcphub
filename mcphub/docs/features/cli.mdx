@@ -173,21 +173,21 @@ When the hub has `systemConfig.discovery.enabled = true`, the CLI can browse the
 ```bash
 # Browse the active profile's hub
 mcphub discover --search github --limit 10
-mcphub discover info amap-maps
+mcphub discover info playwright
 mcphub discover categories
 mcphub discover tags
 
 # Install into the active hub (POST /api/servers)
-mcphub install amap-maps --env AMAP_MAPS_API_KEY=...
+mcphub install playwright
 
 # Install from a different hub into the active one
 mcphub install some-server --remote https://hub.example.com --yes
 
 # Dry-run: just print the mcpServers snippet
-mcphub install amap-maps --dry-run
+mcphub install playwright --dry-run
 
 # Install into a Claude Desktop / OpenClaw-style config file
-mcphub install amap-maps --to file --out ~/Library/Application\ Support/Claude/claude_desktop_config.json
+mcphub install playwright --to file --out ~/Library/Application\ Support/Claude/claude_desktop_config.json
 ```
 
 Notes:

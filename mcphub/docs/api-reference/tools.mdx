@@ -34,7 +34,7 @@ Execute a specific tool on an MCP server with given arguments.
   ```
   - `toolName` (string, required): The name of the tool to execute. Accepted in either form:
     - The bare upstream tool name (e.g. `weather`). MCPHub will route it to `:server`.
-    - The fully qualified `<server><separator><tool>` form (e.g. `amap-weather`). The separator defaults to `-` and is configurable via `systemConfig.nameSeparator` (see [System Config API](/api-reference/config)). Use the qualified form when an upstream tool name happens to contain the separator and you need to disambiguate.
+    - The fully qualified `<server><separator><tool>` form (e.g. `playwright-browser_navigate`). The separator defaults to `-` and is configurable via `systemConfig.nameSeparator` (see [System Config API](/api-reference/config)). Use the qualified form when an upstream tool name happens to contain the separator and you need to disambiguate.
   - `arguments` (object, optional): The arguments to pass to the tool. Defaults to an empty object.
 
 - **Response**:
@@ -60,13 +60,13 @@ Execute a specific tool on an MCP server with given arguments.
 **Example Request:**
 
 ```bash
-curl -X POST "http://localhost:3000/api/tools/call/amap" \
+curl -X POST "http://localhost:3000/api/tools/call/playwright" \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer YOUR_TOKEN" \
   -d '{
-    "toolName": "amap-maps_weather",
+    "toolName": "browser_navigate",
     "arguments": {
-      "city": "Beijing"
+      "url": "https://example.com"
     }
   }'
 ```

@@ -116,7 +116,7 @@ CREATE EXTENSION vector;
 
 下面我将通过几个示例来展示如何使用智能路由。
 
-首先，我们需要在 mcphub 添加几个不同类型的 MCP 服务器：`amap`、`time-map`、`fetch`。
+首先，我们需要在 mcphub 添加几个不同类型的 MCP 服务器：`time-mcp`、`fetch`。
 
 ![添加服务器](./assets/sr-servers.png)
 

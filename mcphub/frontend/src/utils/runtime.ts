@@ -73,6 +73,7 @@ export const loadRuntimeConfig = async (): Promise<RuntimeConfig> => {
             Accept: 'application/json',
             'Cache-Control': 'no-cache',
           },
+          signal: AbortSignal.timeout(5000),
         });
 
         if (response.ok) {

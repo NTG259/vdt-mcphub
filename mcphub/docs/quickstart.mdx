@@ -107,8 +107,8 @@ Example SSE configuration:
 
 ```json
 {
-  "name": "amap",
-  "config": { "type": "sse", "url": "https://mcp.amap.com/sse?key=YOUR_KEY" }
+  "name": "playwright",
+  "config": { "type": "stdio", "command": "npx", "args": ["@playwright/mcp@latest", "--headless"] }
 }
 ```
 
@@ -157,19 +157,6 @@ Here are some popular MCP servers you can add:
       "name": "playwright",
       "command": "npx",
       "args": ["@playwright/mcp@latest", "--headless"]
-    }
-    ```
-  </Accordion>
-  
-  <Accordion title="Amap Maps (with API key)">
-    ```json
-    {
-      "name": "amap",
-      "command": "npx",
-      "args": ["-y", "@amap/amap-maps-mcp-server"],
-      "env": {
-        "AMAP_MAPS_API_KEY": "your-api-key-here"
-      }
     }
     ```
   </Accordion>

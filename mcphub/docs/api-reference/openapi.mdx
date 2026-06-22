@@ -103,7 +103,7 @@ Returns a list of connected MCP server names.
 ```json Example Response
 {
   "success": true,
-  "data": ["amap", "playwright", "slack"]
+  "data": ["playwright", "slack", "fetch"]
 }
 ```
 
@@ -130,9 +130,9 @@ Returns statistics about available tools and servers.
     "totalServers": 3,
     "totalTools": 41,
     "serverBreakdown": [
-      {"name": "amap", "toolCount": 12, "status": "connected"},
       {"name": "playwright", "toolCount": 21, "status": "connected"},
-      {"name": "slack", "toolCount": 8, "status": "connected"}
+      {"name": "slack", "toolCount": 8, "status": "connected"},
+      {"name": "fetch", "toolCount": 12, "status": "connected"}
     ]
   }
 }
@@ -145,7 +145,7 @@ Returns statistics about available tools and servers.
 <CodeGroup>
 
 ```bash GET /api/tools/{serverName}/{toolName}
-curl "http://localhost:3000/api/tools/amap/amap-maps_weather?city=Beijing"
+curl "http://localhost:3000/api/tools/playwright/browser_navigate?url=https://example.com"
 ```
 
 ```bash POST /api/tools/{serverName}/{toolName}
@@ -212,16 +212,16 @@ The generated OpenAPI specification includes:
 ### Example Generated Operation
 
 ```yaml
-/tools/amap/amap-maps_weather:
+/tools/playwright/browser_navigate:
   get:
-    summary: "根据城市名称或者标准adcode查询指定城市的天气"
-    operationId: "amap_amap-maps_weather"
-    tags: ["amap"]
+    summary: "Navigate to a URL in the browser"
+    operationId: "playwright_browser_navigate"
+    tags: ["playwright"]
     parameters:
-      - name: city
+      - name: url
         in: query
         required: true
-        description: "城市名称或者adcode"
+        description: "The URL to navigate to"
         schema:
           type: string
     responses:

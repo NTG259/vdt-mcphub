@@ -39,10 +39,10 @@ describe('discover command', () => {
 
   it('info <name> calls /discovery/servers/:name', async () => {
     const { client, calls } = makeClient(() => ({
-      body: { success: true, data: { name: 'amap-maps' } },
+      body: { success: true, data: { name: 'playwright' } },
     }));
-    await discover.run(['info', 'amap-maps'], {}, { client });
-    expect(calls[0]).toBe('http://hub.test/discovery/servers/amap-maps');
+    await discover.run(['info', 'playwright'], {}, { client });
+    expect(calls[0]).toBe('http://hub.test/discovery/servers/playwright');
   });
 
   it('categories subcommand hits /discovery/categories', async () => {

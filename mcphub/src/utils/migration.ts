@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { loadOriginalSettings } from '../config/index.js';
 import { initializeDatabase } from '../db/connection.js';
 import { setDaoFactory } from '../dao/DaoFactory.js';
@@ -42,9 +43,15 @@ export async function migrateToDatabase(): Promise<boolean> {
       for (const user of settings.users) {
         const exists = await userRepo.exists(user.username);
         if (!exists) {
+          // For admin user, prefer ADMIN_PASSWORD from env over the pre-hashed
+          // password in mcp_settings.json (which may not match the desired password).
+          const envPassword = user.username === 'admin' ? process.env.ADMIN_PASSWORD : undefined;
+          const password = envPassword
+            ? await bcrypt.hash(envPassword, 10)
+            : user.password;
           await userRepo.create({
             username: user.username,
-            password: user.password,
+            password,
             isAdmin: user.isAdmin || false,
             email: user.email ?? null,
             ssoUserId: (user as any).ssoUserId ?? null,

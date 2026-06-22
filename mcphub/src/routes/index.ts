@@ -48,40 +48,6 @@ import {
   deleteExistingUser,
   getUserStats,
 } from '../controllers/userController.js';
-import {
-  getAllMarketServers,
-  getMarketServer,
-  getAllMarketCategories,
-  getAllMarketTags,
-  searchMarketServersByQuery,
-  getMarketServersByCategory,
-  getMarketServersByTag,
-} from '../controllers/marketController.js';
-import {
-  getAllCloudServers,
-  getCloudServer,
-  getAllCloudCategories,
-  getAllCloudTags,
-  searchCloudServersByQuery,
-  getCloudServersByCategory,
-  getCloudServersByTag,
-  getCloudServerToolsList,
-  callCloudTool,
-} from '../controllers/cloudController.js';
-import {
-  getAllRegistryServers,
-  getRegistryServerVersions,
-  getRegistryServerVersion,
-} from '../controllers/registryController.js';
-import { getChangelogUpdateInfoHandler } from '../controllers/changelogController.js';
-import {
-  listDiscoveryServers,
-  getDiscoveryServer,
-  getDiscoveryServerInstall,
-  listDiscoveryCategories,
-  listDiscoveryTags,
-  getMarketplaceWellKnown,
-} from '../controllers/discoveryController.js';
 import { login, register, getCurrentUser, changePassword } from '../controllers/authController.js';
 import { getAllLogs, clearLogs, streamLogs } from '../controllers/logController.js';
 import {
@@ -282,34 +248,6 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   // MCPB upload routes
   authenticatedRouter.post('/mcpb/upload', uploadMiddleware, uploadMcpbFile);
 
-  // Market routes
-  authenticatedRouter.get('/market/servers', getAllMarketServers);
-  authenticatedRouter.get('/market/servers/search', searchMarketServersByQuery);
-  authenticatedRouter.get('/market/servers/:name', getMarketServer);
-  authenticatedRouter.get('/market/categories', getAllMarketCategories);
-  authenticatedRouter.get('/market/categories/:category', getMarketServersByCategory);
-  authenticatedRouter.get('/market/tags', getAllMarketTags);
-  authenticatedRouter.get('/market/tags/:tag', getMarketServersByTag);
-
-  // Cloud Market routes
-  authenticatedRouter.get('/cloud/servers', getAllCloudServers);
-  authenticatedRouter.get('/cloud/servers/search', searchCloudServersByQuery);
-  authenticatedRouter.get('/cloud/servers/:name', getCloudServer);
-  authenticatedRouter.get('/cloud/categories', getAllCloudCategories);
-  authenticatedRouter.get('/cloud/categories/:category', getCloudServersByCategory);
-  authenticatedRouter.get('/cloud/tags', getAllCloudTags);
-  authenticatedRouter.get('/cloud/tags/:tag', getCloudServersByTag);
-  authenticatedRouter.get('/cloud/servers/:serverName/tools', getCloudServerToolsList);
-  authenticatedRouter.post('/cloud/servers/:serverName/tools/:toolName/call', callCloudTool);
-
-  // Registry routes (proxy to official MCP registry)
-  authenticatedRouter.get('/registry/servers', getAllRegistryServers);
-  authenticatedRouter.get('/registry/servers/versions', getRegistryServerVersions);
-  authenticatedRouter.get('/registry/servers/version', getRegistryServerVersion);
-
-  // Changelog routes (proxy to mcphub-web changelog API)
-  authenticatedRouter.get('/changelog/update-info', getChangelogUpdateInfoHandler);
-
   // Log routes
   authenticatedRouter.get('/logs', getAllLogs);
   authenticatedRouter.delete('/logs', clearLogs);
@@ -355,18 +293,6 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
 
   // Public configuration endpoint (no auth required to check skipAuth setting)
   app.get(`${config.basePath}/public-config`, getPublicConfig);
-
-  // Public marketplace discovery API (issue #809). Off by default; enable via
-  // systemConfig.discovery.enabled. When disabled, all of these return 404 to
-  // avoid leaking the catalog. Designed for external MCP clients (OpenClaw,
-  // Claude Desktop installers, etc.) to programmatically find servers in the
-  // local market without dashboard auth.
-  app.get('/.well-known/mcp-marketplace', getMarketplaceWellKnown);
-  app.get(`${config.basePath}/discovery/servers`, listDiscoveryServers);
-  app.get(`${config.basePath}/discovery/servers/:name`, getDiscoveryServer);
-  app.get(`${config.basePath}/discovery/servers/:name/install`, getDiscoveryServerInstall);
-  app.get(`${config.basePath}/discovery/categories`, listDiscoveryCategories);
-  app.get(`${config.basePath}/discovery/tags`, listDiscoveryTags);
 
   // OpenAPI generation endpoints
   app.get(`${config.basePath}/api/openapi.json`, getOpenAPISpec);

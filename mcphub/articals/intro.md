@@ -24,7 +24,7 @@
 
 ## 快速上手指南
 
-下面，我们将以一个实例演示如何使用 MCPHub 快速搭建基于高德地图 MCP 服务的行程规划助手。
+下面，我们将以一个实例演示如何使用 MCPHub 快速搭建 MCP 服务。
 
 ### 使用 Docker 部署
 
@@ -36,19 +36,11 @@ docker run -p 3000:3000 samanhappy/mcphub
 
 ### 访问仪表盘
 
-MCPHub 已内置多个常用 MCP 服务，如高德地图、GitHub、Slack、Fetch、Tavily、Playwright 等，开箱即可使用。在浏览器中打开 `http://localhost:3000`，直观的仪表盘将实时显示各个 MCP 服务器的状态，让您轻松管理和监控服务运行情况。
+MCPHub 已内置多个常用 MCP 服务，如 GitHub、Slack、Fetch、Tavily、Playwright 等，开箱即可使用。在浏览器中打开 `http://localhost:3000`，直观的仪表盘将实时显示各个 MCP 服务器的状态，让您轻松管理和监控服务运行情况。
 
 ![仪表盘预览](../assets/dashboard.png)
 
 可以看到这些 MCP 服务都已成功连接并正常运行。
-
-### 配置高德地图
-
-由于高德地图的 MCP 服务需要 API Key，我们需要在仪表盘中进行配置。点击 amap-maps 右侧的 Edit 按钮，在弹出窗口的环境变量部分配置高德地图的 API Key。
-
-![配置高德地图](../assets/amap-edit.png)
-
-点击保存后，MCPHub 将自动重启高德地图的 MCP 服务，使新配置生效。
 
 ### 配置 MCPHub SSE
 
@@ -56,15 +48,7 @@ MCPHub 提供了单一聚合的 MCP Server SSE 端点：`http://localhost:3000/s
 
 ![配置 Cherry Studio](../assets/cherry-mcp.png)
 
-配置成功后，可用工具列表中将显示所有高德 MCP 服务支持的工具功能。
-
-### 使用高德地图 MCP 服务
-
-现在，我们可以在 Cherry Studio 中使用高德地图的 MCP 服务了。选择智源的 Qwen2.5-7B-Instruct 模型，并确保启用 MCP Server 开关，然后输入："我明天要从南京去上海旅游，晚上想住在外滩附近，帮我规划一下交通和酒店行程"，点击发送按钮。
-
-![高德地图行程规划](../assets/amap-result.png)
-
-可以看到，Cherry Studio 在回答过程中调用了高德地图 MCP 服务的多个工具，包括坐标解析、路线规划、周边搜索等，从而实现了一个更强大的行程规划助手。
+配置成功后，可用工具列表中将显示所有已连接 MCP 服务支持的工具功能。
 
 ## 结语
 

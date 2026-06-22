@@ -24,18 +24,18 @@ function makeClient(
 const INSTALL_RESPONSE = {
   success: true,
   data: {
-    name: 'amap-maps',
+    name: 'slack',
     installationType: 'npm',
     availableTypes: ['npm', 'docker'],
     mcpServers: {
-      'amap-maps': {
+      'slack': {
         command: 'npx',
-        args: ['-y', '@amap/mcp-server-amap'],
-        env: { AMAP_MAPS_API_KEY: '<your-api-key>' },
+        args: ['-y', '@modelcontextprotocol/server-slack'],
+        env: { SLACK_BOT_TOKEN: '<your-bot-token>' },
       },
     },
     arguments: {
-      AMAP_MAPS_API_KEY: { description: 'AMap API key', required: true, example: '<your-api-key>' },
+      SLACK_BOT_TOKEN: { description: 'Slack bot token', required: true, example: '<your-bot-token>' },
     },
   },
 };
@@ -51,7 +51,7 @@ describe('install command', () => {
     };
     try {
       await install.run(
-        ['amap-maps', '--dry-run', '--env', 'AMAP_MAPS_API_KEY=abc'],
+        ['slack', '--dry-run', '--env', 'SLACK_BOT_TOKEN=abc'],
         {},
         { sourceClient: source },
       );
@@ -59,7 +59,7 @@ describe('install command', () => {
       (process.stdout as any).write = origWrite;
     }
     const json = JSON.parse(writes.join('').trim());
-    expect(json.mcpServers['amap-maps'].env.AMAP_MAPS_API_KEY).toBe('abc');
+    expect(json.mcpServers['slack'].env.SLACK_BOT_TOKEN).toBe('abc');
   });
 
   it('--to hub POSTs the resolved snippet to /api/servers', async () => {
@@ -68,7 +68,7 @@ describe('install command', () => {
       body: { success: true },
     }));
     await install.run(
-      ['amap-maps', '--to', 'hub', '--env', 'AMAP_MAPS_API_KEY=secret'],
+      ['slack', '--to', 'hub', '--env', 'SLACK_BOT_TOKEN=secret'],
       {},
       { sourceClient: source, destClient: dest },
     );
@@ -76,9 +76,9 @@ describe('install command', () => {
       method: 'POST',
       url: 'http://hub.test/api/servers',
     });
-    expect(destCalls[0].body.name).toBe('amap-maps');
+    expect(destCalls[0].body.name).toBe('slack');
     expect(destCalls[0].body.config.command).toBe('npx');
-    expect(destCalls[0].body.config.env.AMAP_MAPS_API_KEY).toBe('secret');
+    expect(destCalls[0].body.config.env.SLACK_BOT_TOKEN).toBe('secret');
   });
 
   it('--to file merges into existing mcpServers JSON and writes atomically', async () => {
@@ -96,7 +96,7 @@ describe('install command', () => {
       },
     } as any;
     await install.run(
-      ['amap-maps', '--to', 'file', '--out', '/tmp/claude.json', '--env', 'AMAP_MAPS_API_KEY=k'],
+      ['slack', '--to', 'file', '--out', '/tmp/claude.json', '--env', 'SLACK_BOT_TOKEN=k'],
       {},
       { sourceClient: source, fs: fakeFs },
     );
@@ -105,14 +105,14 @@ describe('install command', () => {
     expect(lastRename).toEqual({ from: lastWrite?.path, to: '/tmp/claude.json' });
     const merged = JSON.parse(lastWrite!.data);
     expect(merged.mcpServers.other).toEqual({ command: 'foo' });
-    expect(merged.mcpServers['amap-maps']).toBeDefined();
+    expect(merged.mcpServers['slack']).toBeDefined();
   });
 
   it('--to file refuses to overwrite without --force', async () => {
     const { client: source } = makeClient(() => ({ body: INSTALL_RESPONSE }));
     const fakeFs = {
       existsSync: () => true,
-      readFileSync: () => JSON.stringify({ mcpServers: { 'amap-maps': { command: 'old' } } }),
+      readFileSync: () => JSON.stringify({ mcpServers: { 'slack': { command: 'old' } } }),
       writeFileSync: () => {
         throw new Error('should not be called');
       },
@@ -122,7 +122,7 @@ describe('install command', () => {
     } as any;
     await expect(
       install.run(
-        ['amap-maps', '--to', 'file', '--out', '/tmp/claude.json', '--env', 'AMAP_MAPS_API_KEY=k'],
+        ['slack', '--to', 'file', '--out', '/tmp/claude.json', '--env', 'SLACK_BOT_TOKEN=k'],
         {},
         { sourceClient: source, fs: fakeFs },
       ),
@@ -136,11 +136,11 @@ describe('install command', () => {
     }));
     await install.run(
       [
-        'amap-maps',
+        'slack',
         '--to',
         'hub',
         '--env',
-        'AMAP_MAPS_API_KEY=secret',
+        'SLACK_BOT_TOKEN=secret',
         '--env',
         'DEBUG=1',
       ],
@@ -148,7 +148,7 @@ describe('install command', () => {
       { sourceClient: source, destClient: dest },
     );
     expect(destCalls[0].body.config.env).toEqual({
-      AMAP_MAPS_API_KEY: 'secret',
+      SLACK_BOT_TOKEN: 'secret',
       DEBUG: '1',
     });
   });
@@ -156,8 +156,8 @@ describe('install command', () => {
   it('--yes with missing required env throws with actionable message', async () => {
     const { client: source } = makeClient(() => ({ body: INSTALL_RESPONSE }));
     await expect(
-      install.run(['amap-maps', '--to', 'stdout', '--yes'], {}, { sourceClient: source }),
-    ).rejects.toThrow(/Missing required env values: AMAP_MAPS_API_KEY/);
+      install.run(['slack', '--to', 'stdout', '--yes'], {}, { sourceClient: source }),
+    ).rejects.toThrow(/Missing required env values: SLACK_BOT_TOKEN/);
   });
 
   it('surfaces "no <type> installation" 404 from the marketplace', async () => {
@@ -166,7 +166,7 @@ describe('install command', () => {
       body: { success: false, message: "Server has no 'docker' installation method" },
     }));
     await expect(
-      install.run(['amap-maps', '--type', 'docker', '--to', 'stdout', '--yes'], {}, {
+      install.run(['slack', '--type', 'docker', '--to', 'stdout', '--yes'], {}, {
         sourceClient: source,
       }),
     ).rejects.toThrow(/no 'docker' installation method/);

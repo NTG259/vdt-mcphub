@@ -1,15 +1,5 @@
 {
   "mcpServers": {
-    "amap": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@amap/amap-maps-mcp-server"
-      ],
-      "env": {
-        "AMAP_MAPS_API_KEY": "your-api-key"
-      }
-    },
     "playwright": {
       "command": "npx",
       "args": [
@@ -38,7 +28,7 @@
   "users": [
     {
       "username": "admin",
-      "password": "$2b$10$Vt7krIvjNgyN67LXqly0uOcTpN0LI55cYRbcKC71pUDAP0nJ7RPa.",
+      "password": "$2b$10$Tk.OlVC6Ktyqd5rgZ2d4FeCJ8cYoAQBSVyaUZlSReSnnTGGoGfX1C",
       "isAdmin": true
     }
   ],

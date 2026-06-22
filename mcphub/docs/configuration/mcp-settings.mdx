@@ -205,22 +205,6 @@ The authoritative definition of every field is the `ServerConfig` type in [src/t
 }
 ```
 
-### Map and Location Services
-
-#### Amap (高德地图) Server
-
-```json
-{
-  "amap": {
-    "command": "npx",
-    "args": ["-y", "@amap/amap-maps-mcp-server"],
-    "env": {
-      "AMAP_MAPS_API_KEY": "${AMAP_API_KEY}"
-    }
-  }
-}
-```
-
 <Tip>
   Looking for more servers? The bundled [Market catalog](https://docs.mcphub.app/features/server-management) in the dashboard lists hundreds of known MCP servers with copy-paste-ready configurations.
 </Tip>

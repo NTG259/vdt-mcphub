@@ -225,10 +225,10 @@ describe('mcpService activity logging source IP', () => {
     mockCallTool.mockResolvedValueOnce(rawResult);
 
     const serverInfo = {
-      name: 'amap',
+      name: 'playwright',
       status: 'connected',
       enabled: true,
-      tools: [{ name: 'amap::maps_geo' }],
+      tools: [{ name: 'playwright::browser_navigate' }],
       client: {
         callTool: mockCallTool,
       },
@@ -246,21 +246,21 @@ describe('mcpService activity logging source IP', () => {
         params: {
           name: 'call_tool',
           arguments: {
-            toolName: 'amap::maps_geo',
+            toolName: 'playwright::browser_navigate',
             arguments: rawArguments,
           },
         },
       },
       {
         sessionId: 'session-2',
-        server: 'amap',
+        server: 'playwright',
       },
     );
 
     expect(mockLogToolCall).toHaveBeenCalledWith(
       expect.objectContaining({
-        server: 'amap',
-        tool: 'maps_geo',
+        server: 'playwright',
+        tool: 'browser_navigate',
         status: 'error',
         input: rawArguments,
         output: rawResult,

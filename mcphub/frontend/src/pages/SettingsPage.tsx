@@ -8,7 +8,7 @@ import { useSettingsData } from '@/hooks/useSettingsData';
 import { useToast } from '@/contexts/ToastContext';
 import { PermissionChecker } from '@/components/PermissionChecker';
 import { PERMISSIONS } from '@/constants/permissions';
-import { Copy, Check, Download, Edit, Trash2, RefreshCw, Key, Lock, Cloud, SlidersHorizontal, ShieldCheck, Package, KeyRound, FileDown, X, FileText } from 'lucide-react';
+import { Copy, Check, Download, Edit, Trash2, RefreshCw, Key, Lock, SlidersHorizontal, ShieldCheck, Package, KeyRound, FileDown, X, FileText } from 'lucide-react';
 import type { BearerKey, User } from '@/types';
 import { useServerContext } from '@/contexts/ServerContext';
 import { useGroupData } from '@/hooks/useGroupData';
@@ -372,17 +372,17 @@ const SettingsPage: React.FC = () => {
     strategy: 'auto',
   });
 
-  const [tempMCPRouterConfig, setTempMCPRouterConfig] = useState<{
-    apiKey: string;
-    referer: string;
-    title: string;
-    baseUrl: string;
-  }>({
-    apiKey: '',
-    referer: 'https://www.mcphub.app',
-    title: 'MCPHub',
-    baseUrl: 'https://api.mcprouter.to/v1',
-  });
+  // const [tempMCPRouterConfig, setTempMCPRouterConfig] = useState<{
+  //   apiKey: string;
+  //   referer: string;
+  //   title: string;
+  //   baseUrl: string;
+  // }>({
+  //   apiKey: '',
+  //   referer: 'https://www.mcphub.app',
+  //   title: 'MCPHub',
+  //   baseUrl: 'https://api.mcprouter.to/v1',
+  // });
 
   const [tempNameSeparator, setTempNameSeparator] = useState<string>('-');
   const [showAddBearerKeyForm, setShowAddBearerKeyForm] = useState(false);
@@ -398,7 +398,7 @@ const SettingsPage: React.FC = () => {
     setTempRoutingConfig,
     installConfig: savedInstallConfig,
     toolResultCompressionConfig,
-    mcpRouterConfig,
+    // mcpRouterConfig,
     nameSeparator,
     enableSessionRebuild,
     loading,
@@ -407,7 +407,7 @@ const SettingsPage: React.FC = () => {
     updateInstallConfig,
     updateToolResultCompressionConfig,
     updateToolResultCompressionConfigBatch,
-    updateMCPRouterConfig,
+    // updateMCPRouterConfig,
     updateNameSeparator,
     updateSessionRebuild,
     exportMCPSettings,
@@ -434,17 +434,17 @@ const SettingsPage: React.FC = () => {
     }
   }, [toolResultCompressionConfig]);
 
-  // Update local tempMCPRouterConfig when mcpRouterConfig changes
-  useEffect(() => {
-    if (mcpRouterConfig) {
-      setTempMCPRouterConfig({
-        apiKey: mcpRouterConfig.apiKey || '',
-        referer: mcpRouterConfig.referer || 'https://www.mcphub.app',
-        title: mcpRouterConfig.title || 'MCPHub',
-        baseUrl: mcpRouterConfig.baseUrl || 'https://api.mcprouter.to/v1',
-      });
-    }
-  }, [mcpRouterConfig]);
+  // // Update local tempMCPRouterConfig when mcpRouterConfig changes
+  // useEffect(() => {
+  //   if (mcpRouterConfig) {
+  //     setTempMCPRouterConfig({
+  //       apiKey: mcpRouterConfig.apiKey || '',
+  //       referer: mcpRouterConfig.referer || 'https://www.mcphub.app',
+  //       title: mcpRouterConfig.title || 'MCPHub',
+  //       baseUrl: mcpRouterConfig.baseUrl || 'https://api.mcprouter.to/v1',
+  //     });
+  //   }
+  // }, [mcpRouterConfig]);
 
   // Update local tempNameSeparator when nameSeparator changes
   useEffect(() => {
@@ -485,7 +485,7 @@ const SettingsPage: React.FC = () => {
     routingConfig: false,
     installConfig: false,
     toolResultCompressionConfig: false,
-    mcpRouterConfig: false,
+    // mcpRouterConfig: false,
     nameSeparator: false,
     password: false,
     exportConfig: false,
@@ -497,7 +497,7 @@ const SettingsPage: React.FC = () => {
       | 'routingConfig'
       | 'installConfig'
       | 'toolResultCompressionConfig'
-      | 'mcpRouterConfig'
+      // | 'mcpRouterConfig'
       | 'nameSeparator'
       | 'password'
       | 'exportConfig'
@@ -584,19 +584,19 @@ const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleMCPRouterConfigChange = (
-    key: 'apiKey' | 'referer' | 'title' | 'baseUrl',
-    value: string,
-  ) => {
-    setTempMCPRouterConfig({
-      ...tempMCPRouterConfig,
-      [key]: value,
-    });
-  };
+  // const handleMCPRouterConfigChange = (
+  //   key: 'apiKey' | 'referer' | 'title' | 'baseUrl',
+  //   value: string,
+  // ) => {
+  //   setTempMCPRouterConfig({
+  //     ...tempMCPRouterConfig,
+  //     [key]: value,
+  //   });
+  // };
 
-  const saveMCPRouterConfig = async (key: 'apiKey' | 'referer' | 'title' | 'baseUrl') => {
-    await updateMCPRouterConfig(key, tempMCPRouterConfig[key]);
-  };
+  // const saveMCPRouterConfig = async (key: 'apiKey' | 'referer' | 'title' | 'baseUrl') => {
+  //   await updateMCPRouterConfig(key, tempMCPRouterConfig[key]);
+  // };
 
   const saveNameSeparator = async () => {
     await updateNameSeparator(tempNameSeparator);
@@ -1451,8 +1451,8 @@ const SettingsPage: React.FC = () => {
         </div>
       </PermissionChecker>
 
-      {/* MCPRouter Configuration Settings */}
-      <PermissionChecker permissions={PERMISSIONS.SETTINGS_INSTALL_CONFIG}>
+      {/* MCPRouter Configuration Settings - disabled */}
+      {/* <PermissionChecker permissions={PERMISSIONS.SETTINGS_INSTALL_CONFIG}>
         <div className="hub-card mb-6 overflow-hidden">
           <div
             className="flex justify-between items-center cursor-pointer transition-colors hover:bg-[var(--hub-surface-hover)] py-3 px-5"
@@ -1523,7 +1523,7 @@ const SettingsPage: React.FC = () => {
             </div>
           )}
         </div>
-      </PermissionChecker>
+      </PermissionChecker> */}
 
       {/* System Settings */}
       <PermissionChecker permissions={PERMISSIONS.SETTINGS_SYSTEM_CONFIG}>

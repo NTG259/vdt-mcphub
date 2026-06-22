@@ -112,7 +112,7 @@ Create several servers in a single request. The body contains a `servers` **arra
   {
     "servers": [
       { "name": "fetch", "config": { "type": "stdio", "command": "uvx", "args": ["mcp-server-fetch"] } },
-      { "name": "amap", "config": { "type": "sse", "url": "https://mcp.amap.com/sse?key=..." } }
+      { "name": "slack", "config": { "type": "stdio", "command": "npx", "args": ["-y", "@modelcontextprotocol/server-slack"] } }
     ]
   }
   ```

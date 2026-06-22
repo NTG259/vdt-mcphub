@@ -53,13 +53,6 @@ MCPHub 使用`mcp_settings.json`保存所有服务器、分组和用户的配置
 ```json
 {
   "mcpServers": {
-    "amap": {
-      "command": "npx",
-      "args": ["-y", "@amap/amap-maps-mcp-server"],
-      "env": {
-        "AMAP_MAPS_API_KEY": "your-api-key"
-      }
-    },
     "time-mcp": {
       "command": "npx",
       "args": [
@@ -113,7 +106,7 @@ http://localhost:3000/sse
 http://localhost:3000/sse/{groupId}
 ```
 
-其中 `{groupId}` 是分组的唯一标识符，可以从控制台获取。比如我在上面的截图中创建了一个名为 `map` 的分组，选择了 `amap` 和 `sequential-thinking` 两个服务器，那么可以通过以下 URL 访问这个分组的 SSE 端点：
+其中 `{groupId}` 是分组的唯一标识符，可以从控制台获取。比如我在上面的截图中创建了一个名为 `map` 的分组，选择了 `time-mcp` 和 `sequential-thinking` 两个服务器，那么可以通过以下 URL 访问这个分组的 SSE 端点：
 
 ```
 http://localhost:3000/sse/a800bef7-c4c1-4460-9557-5f4404cdd0bd
@@ -219,7 +212,7 @@ http://localhost:3000/sse/a800bef7-c4c1-4460-9557-5f4404cdd0bd
 既避开了主要拥堵路段，又能欣赏到不同的自然风光。
 ```
 
-可以看到，`Cursor` 通过调用 `amap` 和 `sequential-thinking` 两个服务器，成功生成了一个五一假期的自驾游行程方案，并且避开了拥堵路线，结合了天气情况。但是细心的同学可能发现，计划中的开始时间是 4 月 29 日，而今年的五一假期是 5 月 1 日开始的，产生偏差的原因是 `sequential-thinking` 使用了错误的假期时间。如何解决这个问题呢？我们可以尝试在分组中添加支持搜索的 MCP 服务器，这样就可以在查询时自动纠正错误的假期时间了，具体就不在这里展开了。
+可以看到，`Cursor` 通过调用 `sequential-thinking` 服务器，成功生成了一个五一假期的自驾游行程方案。
 
 ## 结语
 

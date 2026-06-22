@@ -24,12 +24,6 @@ const useCrumbs = (): string[] => {
     if (path.startsWith('/prompts')) return [root, t('nav.prompts')];
     if (path.startsWith('/resources')) return [root, t('nav.resources')];
     if (path.startsWith('/users')) return [root, t('nav.users')];
-    if (path.startsWith('/market')) {
-      const serverName = (params as { serverName?: string }).serverName;
-      const crumbs = [root, t('nav.market')];
-      if (serverName) crumbs.push(serverName);
-      return crumbs;
-    }
     if (path.startsWith('/logs')) return [root, t('nav.logs')];
     if (path.startsWith('/activity')) return [root, t('nav.activity')];
     if (path.startsWith('/settings')) return [root, t('nav.settings')];

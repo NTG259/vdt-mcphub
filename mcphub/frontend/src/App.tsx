@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Route, Routes, Navigate, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -15,17 +15,10 @@ const ServersPage = lazy(() => import('./pages/ServersPage'));
 const GroupsPage = lazy(() => import('./pages/GroupsPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
-const MarketPage = lazy(() => import('./pages/MarketPage'));
 const LogsPage = lazy(() => import('./pages/LogsPage'));
 const ActivityPage = lazy(() => import('./pages/ActivityPage'));
 const PromptsPage = lazy(() => import('./pages/PromptsPage'));
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage'));
-
-// Helper component to redirect cloud server routes to market
-const CloudRedirect: React.FC = () => {
-  const { serverName } = useParams<{ serverName: string }>();
-  return <Navigate to={`/market/${serverName}?tab=cloud`} replace />;
-};
 
 const RouteFallback: React.FC = () => (
   <div className="flex min-h-screen items-center justify-center text-sm text-gray-500">
@@ -62,11 +55,6 @@ function App() {
                       <Route path="/prompts" element={<PromptsPage />} />
                       <Route path="/resources" element={<ResourcesPage />} />
                       <Route path="/users" element={<UsersPage />} />
-                      <Route path="/market" element={<MarketPage />} />
-                      <Route path="/market/:serverName" element={<MarketPage />} />
-                      {/* Legacy cloud routes redirect to market with cloud tab */}
-                      <Route path="/cloud" element={<Navigate to="/market?tab=cloud" replace />} />
-                      <Route path="/cloud/:serverName" element={<CloudRedirect />} />
                       <Route path="/logs" element={<LogsPage />} />
                       <Route path="/activity" element={<ActivityPage />} />
                       <Route path="/settings" element={<SettingsPage />} />

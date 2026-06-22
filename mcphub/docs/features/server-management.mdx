@@ -37,10 +37,6 @@ Edit your `mcp_settings.json` file. Examples for each transport:
       "args": ["mcp-server-fetch"],
       "env": { "USER_AGENT": "MCPHub/1.0" }
     },
-    "amap": {
-      "type": "sse",
-      "url": "https://mcp.amap.com/sse?key=${AMAP_API_KEY}"
-    },
     "weather": {
       "type": "streamable-http",
       "url": "https://example.com/mcp",
@@ -223,27 +219,7 @@ curl -X POST http://localhost:3000/api/servers \
 
   </Accordion>
 
-  <Accordion title="Amap Maps (China)">
-    Chinese mapping and location services:
 
-    ```json
-    {
-      "amap": {
-        "command": "npx",
-        "args": ["-y", "@amap/amap-maps-mcp-server"],
-        "env": {
-          "AMAP_MAPS_API_KEY": "your-api-key"
-        }
-      }
-    }
-    ```
-
-    **Available Tools:**
-    - `search_location`: Search for locations
-    - `get_directions`: Get route directions
-    - `reverse_geocode`: Convert coordinates to addresses
-
-  </Accordion>
 </AccordionGroup>
 
 ## Server Lifecycle Management
