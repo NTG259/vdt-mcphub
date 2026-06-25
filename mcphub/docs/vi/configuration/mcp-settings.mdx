@@ -1,0 +1,631 @@
+---
+title: 'Cấu hình MCP Settings'
+description: 'Cấu hình các MCP server và thiết lập của chúng cho MCPHub'
+---
+
+# Cấu hình MCP Settings
+
+Hướng dẫn này giải thích cách cấu hình các MCP server trong MCPHub sử dụng file `mcp_settings.json` và các cấu hình liên quan.
+
+## Tổng quan các file cấu hình
+
+MCPHub sử dụng một số file cấu hình:
+
+- **`mcp_settings.json`**: Cấu hình cá nhân của bạn về các MCP server đang hoạt động và cấu hình hệ thống
+- **`servers.json`**: Metadata danh mục hàng trăm MCP server có sẵn
+- **`.env`**: Biến môi trường và các khóa bí mật
+
+## Cấu trúc MCP Settings cơ bản
+
+### mcp_settings.json
+
+```json
+{
+  "mcpServers": {
+    "server-name": {
+      "command": "command-to-run",
+      "args": ["arg1", "arg2"],
+      "env": {
+        "ENV_VAR": "value"
+      }
+    }
+  }
+}
+```
+
+### Cấu hình mẫu
+
+```json
+{
+  "mcpServers": {
+    "fetch": {
+      "command": "uvx",
+      "args": ["mcp-server-fetch"],
+      "env": {
+        "USER_AGENT": "MCPHub/1.0"
+      }
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--headless"]
+    },
+    "slack": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-slack"],
+      "env": {
+        "SLACK_BOT_TOKEN": "${SLACK_BOT_TOKEN}",
+        "SLACK_TEAM_ID": "${SLACK_TEAM_ID}"
+      }
+    }
+  }
+}
+```
+
+## Các tùy chọn cấu hình server
+
+Một mục server có dạng `"<server-name>": ServerConfig`. Các trường liên quan phụ thuộc vào loại transport, được chọn bởi `type`.
+
+### Các trường cấp cao nhất
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+| ----- | ---- | -------- | ----------- |
+| `type` | `"stdio" \| "sse" \| "streamable-http" \| "openapi"` | Khuyến nghị | Transport. Mặc định là `stdio` khi bỏ qua nhưng có cung cấp `command`. |
+| `enabled` | boolean | không | Mặc định là `true`. Server bị vô hiệu hóa vẫn nằm trong cấu hình nhưng không được kết nối. |
+| `owner` | string | không | Tên người dùng sở hữu mục này. Mặc định là người dùng tạo hoặc `admin`. Dùng cho các route theo phạm vi người dùng (`/:user/mcp/...`). |
+| `description` | string | không | Mô tả tự do hiển thị trên dashboard. |
+| `options` | object | không | Tùy chọn runtime cho từng server (xem `src/types/index.ts`). |
+| `proxy` | object | không | Cài đặt HTTP proxy tùy chọn (`url`, `noProxy`, v.v.). |
+| `oauth` | object | không | Cài đặt OAuth client phía upstream (dùng khi server upstream yêu cầu OAuth). |
+| `enableKeepAlive` | boolean | không | Cho `sse` / `streamable-http`: bật ping định kỳ. |
+| `keepAliveInterval` | number | không | Khoảng thời gian keep-alive tính bằng mili giây. Mặc định là `60000`. |
+| `tools`, `prompts`, `resources` | object | không | Ghi đè theo từng mục: `{ "<name>": { "enabled": true, "description": "..." } }`. Quản lý qua dashboard hoặc các API endpoint theo từng tài nguyên. |
+
+### `type: "stdio"` (mặc định)
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+| ----- | ---- | -------- | ----------- |
+| `command` | string | có | Chương trình thực thi để khởi chạy. |
+| `args` | string[] | không | Các đối số dòng lệnh. |
+| `env` | object | không | Biến môi trường bổ sung cho tiến trình con. Các placeholder `${ENV}` trong giá trị sẽ được thay thế bằng biến môi trường của tiến trình MCPHub. |
+
+### `type: "sse"` hoặc `type: "streamable-http"`
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+| ----- | ---- | -------- | ----------- |
+| `url` | string | có | URL endpoint phía upstream. |
+| `headers` | object | không | Header tĩnh gửi trong mọi request. |
+| `passthroughHeaders` | string[] | không | Tên các HTTP header đến được chuyển tiếp từ người gọi đến server upstream. |
+
+### `type: "openapi"`
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+| ----- | ---- | -------- | ----------- |
+| `openapi.url` | string | một trong `url`/`schema` | URL của tài liệu OpenAPI mà MCPHub sẽ tải xuống. |
+| `openapi.schema` | object | một trong `url`/`schema` | Tài liệu OpenAPI nội tuyến. |
+| `headers` | object | không | Header tĩnh áp dụng cho các cuộc gọi đi. |
+| `passthroughHeaders` | string[] | không | Header chuyển tiếp từ người gọi. |
+
+Định nghĩa chính thức của mỗi trường là kiểu `ServerConfig` trong [src/types/index.ts](src/types/index.ts) -- tham khảo nếu bạn cần hành vi không được mô tả ở đây.
+
+## Các ví dụ MCP Server phổ biến
+
+### Server Web và API
+
+#### Fetch Server
+
+```json
+{
+  "fetch": {
+    "command": "uvx",
+    "args": ["mcp-server-fetch"],
+    "env": {
+      "USER_AGENT": "MCPHub/1.0",
+      "MAX_REDIRECTS": "10"
+    }
+  }
+}
+```
+
+#### Thu thập web với Playwright
+
+```json
+{
+  "playwright": {
+    "command": "npx",
+    "args": ["@playwright/mcp@latest", "--headless"],
+    "timeout": 60000,
+    "env": {
+      "PLAYWRIGHT_BROWSERS_PATH": "/tmp/browsers"
+    }
+  }
+}
+```
+
+### Server File và Hệ thống
+
+#### Filesystem Server
+
+```json
+{
+  "filesystem": {
+    "command": "npx",
+    "args": ["-y", "@modelcontextprotocol/server-filesystem", "/allowed/path"],
+    "env": {
+      "ALLOWED_OPERATIONS": "read,write,list"
+    }
+  }
+}
+```
+
+#### SQLite Server
+
+```json
+{
+  "sqlite": {
+    "command": "uvx",
+    "args": ["mcp-server-sqlite", "--db-path", "/path/to/database.db"],
+    "env": {
+      "SQLITE_READONLY": "false"
+    }
+  }
+}
+```
+
+### Server Giao tiếp
+
+#### Slack Server
+
+```json
+{
+  "slack": {
+    "command": "npx",
+    "args": ["-y", "@modelcontextprotocol/server-slack"],
+    "env": {
+      "SLACK_BOT_TOKEN": "${SLACK_BOT_TOKEN}",
+      "SLACK_TEAM_ID": "${SLACK_TEAM_ID}",
+      "SLACK_APP_TOKEN": "${SLACK_APP_TOKEN}"
+    }
+  }
+}
+```
+
+### Server Phát triển và API
+
+#### GitHub Server
+
+```json
+{
+  "github": {
+    "command": "npx",
+    "args": ["-y", "@modelcontextprotocol/server-github"],
+    "env": {
+      "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
+    }
+  }
+}
+```
+
+<Tip>
+  Bạn muốn tìm thêm server? Danh mục [Market](https://docs.mcphub.app/vi/features/server-management) tích hợp trong dashboard liệt kê hàng trăm MCP server đã biết với cấu hình sẵn sàng để sao chép và sử dụng.
+</Tip>
+
+## Cấu hình nâng cao
+
+### Thay thế biến môi trường
+
+MCPHub hỗ trợ thay thế biến môi trường bằng cú pháp `${VAR_NAME}`:
+
+```json
+{
+  "mcpServers": {
+    "api-server": {
+      "command": "python",
+      "args": ["-m", "api_server"],
+      "env": {
+        "API_KEY": "${API_KEY}",
+        "API_URL": "${API_BASE_URL}/v1"
+      }
+    }
+  }
+}
+```
+
+### Cấu hình Proxy (proxychains4)
+
+MCPHub hỗ trợ định tuyến lưu lượng mạng của STDIO server qua proxy bằng **proxychains4**. Tính năng này chỉ có sẵn trên **Linux và macOS** (không hỗ trợ Windows).
+
+<Note>
+Để sử dụng tính năng này, bạn phải cài đặt `proxychains4` trên hệ thống của bạn:
+- **Debian/Ubuntu**: `apt install proxychains4`
+- **macOS**: `brew install proxychains-ng`
+- **Arch Linux**: `pacman -S proxychains-ng`
+</Note>
+
+#### Cấu hình Proxy cơ bản
+
+```json
+{
+  "mcpServers": {
+    "fetch-via-proxy": {
+      "command": "uvx",
+      "args": ["mcp-server-fetch"],
+      "proxy": {
+        "enabled": true,
+        "type": "socks5",
+        "host": "127.0.0.1",
+        "port": 1080
+      }
+    }
+  }
+}
+```
+
+#### Các tùy chọn cấu hình Proxy
+
+| Trường       | Kiểu    | Mặc định  | Mô tả                                            |
+| ------------ | ------- | --------- | ------------------------------------------------ |
+| `enabled`    | boolean | `false`   | Bật/tắt định tuyến qua proxy                     |
+| `type`       | string  | `socks5`  | Giao thức proxy: `socks4`, `socks5`, hoặc `http` |
+| `host`       | string  | -         | Tên máy chủ hoặc địa chỉ IP của proxy server     |
+| `port`       | number  | -         | Cổng của proxy server                            |
+| `username`   | string  | -         | Tên người dùng xác thực proxy (tùy chọn)         |
+| `password`   | string  | -         | Mật khẩu xác thực proxy (tùy chọn)               |
+| `configPath` | string  | -         | Đường dẫn đến file cấu hình proxychains4 tùy chỉnh |
+
+#### Proxy với xác thực
+
+```json
+{
+  "mcpServers": {
+    "secure-server": {
+      "command": "npx",
+      "args": ["-y", "@example/mcp-server"],
+      "proxy": {
+        "enabled": true,
+        "type": "http",
+        "host": "proxy.example.com",
+        "port": 8080,
+        "username": "${PROXY_USER}",
+        "password": "${PROXY_PASSWORD}"
+      }
+    }
+  }
+}
+```
+
+#### Sử dụng cấu hình proxychains4 tùy chỉnh
+
+Đối với các trường hợp sử dụng nâng cao, bạn có thể cung cấp file cấu hình proxychains4 của riêng mình:
+
+```json
+{
+  "mcpServers": {
+    "custom-proxy-server": {
+      "command": "python",
+      "args": ["-m", "custom_mcp_server"],
+      "proxy": {
+        "enabled": true,
+        "configPath": "/etc/proxychains4/custom.conf"
+      }
+    }
+  }
+}
+```
+
+<Tip>
+Khi `configPath` được chỉ định, tất cả các cài đặt proxy khác (`type`, `host`, `port`, v.v.) sẽ bị bỏ qua và file cấu hình tùy chỉnh được sử dụng trực tiếp.
+</Tip>
+
+{/* ### Custom Server Scripts
+
+#### Local Python Server
+
+```json
+{
+  "custom-python": {
+    "command": "python",
+    "args": ["./servers/custom_server.py"],
+    "cwd": "/app/custom-servers",
+    "env": {
+      "PYTHONPATH": "/app/custom-servers",
+      "CONFIG_FILE": "./config.json"
+    }
+  }
+}
+```
+
+#### Local Node.js Server
+
+```json
+{
+  "custom-node": {
+    "command": "node",
+    "args": ["./servers/custom-server.js"],
+    "cwd": "/app/custom-servers",
+    "env": {
+      "NODE_ENV": "production"
+    }
+  }
+}
+```
+
+## Server Metadata Configuration
+
+### servers.json
+
+Complement `mcp_settings.json` with server metadata:
+
+```json
+{
+  "servers": {
+    "fetch": {
+      "name": "Fetch Server",
+      "description": "HTTP client for web requests",
+      "category": "web",
+      "tags": ["http", "api", "web"],
+      "version": "1.0.0",
+      "author": "MCPHub Team",
+      "documentation": "https://docs.mcphub.com/servers/fetch",
+      "enabled": true
+    },
+    "playwright": {
+      "name": "Playwright Browser",
+      "description": "Web automation and scraping",
+      "category": "automation",
+      "tags": ["browser", "scraping", "automation"],
+      "version": "2.0.0",
+      "enabled": true
+    }
+  },
+  "groups": {
+    "web-tools": {
+      "name": "Web Tools",
+      "description": "Tools for web interaction",
+      "servers": ["fetch", "playwright"],
+      "access": "public"
+    },
+    "admin-tools": {
+      "name": "Admin Tools",
+      "description": "Administrative utilities",
+      "servers": ["filesystem", "database"],
+      "access": "admin"
+    }
+  }
+}
+``` */}
+
+## Quản lý nhóm
+
+### Cấu hình nhóm
+
+```json
+{
+  "groups": {
+    "production": {
+      "name": "Production Tools",
+      "description": "Stable production servers",
+      "servers": ["fetch", "slack", "github"]
+    },
+    "experimental": {
+      "name": "Experimental Features",
+      "description": "Beta and experimental servers",
+      "servers": ["experimental-ai", "beta-search"]
+    }
+  }
+}
+```
+
+{/* ### Access Control
+
+| Access Level    | Description                |
+| --------------- | -------------------------- |
+| `public`        | No authentication required |
+| `authenticated` | Valid JWT token required   |
+| `admin`         | Admin role required        |
+| `custom`        | Custom permission logic    |
+
+## Dynamic Configuration
+
+### Hot Reloading
+
+MCPHub supports hot reloading of configurations:
+
+```bash
+# Reload configurations without restart
+curl -X POST http://localhost:3000/api/admin/reload-config \
+  -H "Authorization: Bearer your-admin-token"
+``` */}
+
+{/* ### Configuration Validation
+
+MCPHub validates configurations on startup and reload:
+
+```json
+{
+  "validation": {
+    "strict": true,
+    "allowUnknownServers": false,
+    "requireDocumentation": true
+  }
+}
+``` */}
+
+## Cài đặt định tuyến hệ thống
+
+Bạn cũng có thể cấu hình hành vi định tuyến và xác thực runtime trong `systemConfig.routing` của `mcp_settings.json`:
+
+```json
+{
+  "systemConfig": {
+    "routing": {
+      "enableBearerAuth": true,
+      "bearerAuthHeaderName": "X-MCP-Authorization",
+      "jsonBodyLimit": "5mb",
+      "skipAuth": false
+    }
+  }
+}
+```
+
+- `bearerAuthHeaderName` mặc định là `Authorization` và kiểm soát header đến nào MCPHub đọc để xác thực Bearer.
+- Sử dụng header tùy chỉnh như `X-MCP-Authorization` khi server MCP/OpenAPI phía upstream cũng cần chuyển tiếp `Authorization`.
+- `jsonBodyLimit` mặc định là `1mb` và kiểm soát giới hạn bộ phân tích JSON của Express cho các yêu cầu API, bao gồm cả tải lên schema OpenAPI nội tuyến có kích thước lớn.
+
+## Nén kết quả công cụ
+
+MCPHub có thể tự động nén các kết quả công cụ dạng văn bản có kích thước lớn trước khi trả về cho các MCP client. Điều này hữu ích khi các công cụ upstream trả về log lớn, diff, kết quả tìm kiếm, mảng JSON hoặc các khối văn bản dài mà có thể tiêu tốn quá nhiều ngữ cảnh của mô hình.
+
+Nén kết quả công cụ bị tắt theo mặc định. Bật và tinh chỉnh từ **Settings -> Tool Result Compression**, hoặc cấu hình trong `systemConfig.toolResultCompression`:
+
+```json
+{
+  "systemConfig": {
+    "toolResultCompression": {
+      "enabled": false,
+      "minTokens": 2000,
+      "maxOutputTokens": 1200,
+      "strategy": "auto"
+    }
+  }
+}
+```
+
+| Trường | Kiểu | Mặc định | Mô tả |
+| ----- | ---- | ------- | ----------- |
+| `enabled` | boolean | `false` | Bật nén trong suốt cho các kết quả công cụ thành công. |
+| `minTokens` | number | `2000` | Chỉ nén khối văn bản khi số token ước tính đạt hoặc vượt ngưỡng này. |
+| `maxOutputTokens` | number | `1200` | Ngân sách token mục tiêu cho mỗi khối văn bản được nén. |
+| `strategy` | `"auto" \| "json" \| "log" \| "search" \| "diff" \| "text"` | `"auto"` | Chiến lược nén. `auto` tự động phát hiện các định dạng đầu ra có cấu trúc phổ biến. |
+
+Nén chỉ áp dụng cho các phản hồi công cụ thành công. Các phản hồi có `isError: true` được trả về nguyên vẹn, các khối nội dung không phải văn bản được giữ nguyên, và mỗi khối văn bản được đánh giá độc lập. Khi MCPHub nén kết quả, nó sẽ thêm dấu hiệu như sau:
+
+```text
+[mcphub:compressed-tool-result strategy=log original_tokens=9000 compressed_tokens=1200 omitted_lines=240]
+```
+
+Nhật ký hoạt động ghi lại đầu ra upstream gốc trước khi nén, vì vậy quản trị viên có thể kiểm tra kết quả đầy đủ trong MCPHub ngay cả khi client nhận nội dung đã nén.
+
+## Các phương pháp tốt nhất
+
+### Bảo mật
+
+1. **Sử dụng biến môi trường** cho dữ liệu nhạy cảm:
+
+   ```json
+   {
+     "env": {
+       "API_KEY": "${API_KEY}",
+       "DATABASE_PASSWORD": "${DB_PASSWORD}"
+     }
+   }
+   ```
+
+{/* 2. **Limit server permissions**:
+   ```json
+   {
+     "filesystem": {
+       "command": "npx",
+       "args": ["-y", "@modelcontextprotocol/server-filesystem", "/restricted/path"],
+       "env": {
+         "READONLY": "true"
+       }
+     }
+   }
+   ``` */}
+
+{/* ### Performance
+
+1. **Set appropriate timeouts**:
+
+   ```json
+   {
+     "timeout": 30000,
+     "maxRestarts": 3,
+     "restartDelay": 5000
+   }
+   ```
+
+2. **Resource limits**:
+   ```json
+   {
+     "env": {
+       "NODE_OPTIONS": "--max-old-space-size=512",
+       "MEMORY_LIMIT": "512MB"
+     }
+   }
+   ``` */}
+
+{/* ### Monitoring
+
+1. **Enable health checks**:
+
+   ```json
+   {
+     "healthCheck": {
+       "enabled": true,
+       "interval": 30000,
+       "timeout": 5000
+     }
+   }
+   ```
+
+2. **Logging configuration**:
+   ```json
+   {
+     "env": {
+       "LOG_LEVEL": "info",
+       "LOG_FORMAT": "json"
+     }
+   }
+   ``` */}
+
+{/* ## Troubleshooting
+
+### Common Issues
+
+**Server won't start**: Check command and arguments
+
+```bash
+# Test command manually
+uvx mcp-server-fetch
+``` */}
+
+{/* **Environment variables not found**: Verify `.env` file
+
+```bash
+# Check environment
+printenv | grep API_KEY
+```
+
+**Permission errors**: Check file permissions and paths
+
+```bash
+# Verify executable permissions
+ls -la /path/to/server
+``` */}
+
+{/* ### Debug Configuration
+
+Enable debug mode for detailed logging:
+
+```json
+{
+  "debug": {
+    "enabled": true,
+    "logLevel": "debug",
+    "includeEnv": false,
+    "logStartup": true
+  }
+}
+``` */}
+{/* 
+### Validation Errors
+
+Common validation errors and solutions:
+
+1. **Missing required fields**: Add `command` and `args`
+2. **Invalid timeout**: Use number, not string
+3. **Environment variable not found**: Check `.env` file
+4. **Command not found**: Verify installation and PATH */}
+
+Hướng dẫn toàn diện này bao gồm tất cả các khía cạnh cấu hình MCP server trong MCPHub cho các trường hợp sử dụng và môi trường khác nhau.

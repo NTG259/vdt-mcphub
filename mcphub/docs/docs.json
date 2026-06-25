@@ -58,37 +58,47 @@
         ]
       },
       {
-        "tab": "用户文档",
+        "tab": "Tài liệu",
         "groups": [
           {
-            "group": "开始使用",
+            "group": "Bắt đầu",
             "pages": [
-              "zh/index",
-              "zh/quickstart",
-              "zh/installation"
+              "vi/index",
+              "vi/quickstart",
+              "vi/installation"
             ]
           },
           {
-            "group": "核心功能",
+            "group": "Tính năng chính",
             "pages": [
-              "zh/features/server-management",
-              "zh/features/group-management",
-              "zh/features/smart-routing",
-              "zh/features/mcp-apps",
-              "zh/features/oauth",
-              "zh/features/authentication",
-              "zh/features/monitoring",
-              "zh/features/cli"
+              "vi/features/server-management",
+              "vi/features/group-management",
+              "vi/features/smart-routing",
+              "vi/features/mcp-apps",
+              "vi/features/oauth",
+              "vi/features/authentication",
+              "vi/features/monitoring",
+              "vi/features/cli"
             ]
           },
           {
-            "group": "配置指南",
+            "group": "Cấu hình",
             "pages": [
-              "zh/configuration/mcp-settings",
-              "zh/configuration/environment-variables",
-              "zh/configuration/docker-setup",
-              "zh/configuration/nginx",
-              "zh/configuration/database-configuration"
+              "vi/configuration/mcp-settings",
+              "vi/configuration/environment-variables",
+              "vi/configuration/docker-setup",
+              "vi/configuration/nginx",
+              "vi/configuration/database-configuration"
+            ]
+          },
+          {
+            "group": "Phát triển",
+            "pages": [
+              "vi/development",
+              "vi/development/getting-started",
+              "vi/development/architecture",
+              "vi/development/embedding-lifecycle",
+              "vi/development/contributing"
             ]
           }
         ]
@@ -128,35 +138,35 @@
         ]
       },
       {
-        "tab": "接口",
+        "tab": "API (VI)",
         "groups": [
           {
-            "group": "MCP 端点",
+            "group": "Điểm cuối MCP",
             "pages": [
-              "zh/api-reference/introduction",
-              "zh/api-reference/mcp-http",
-              "zh/api-reference/mcp-sse",
-              "zh/api-reference/smart-routing"
+              "vi/api-reference/introduction",
+              "vi/api-reference/mcp-http",
+              "vi/api-reference/mcp-sse",
+              "vi/api-reference/smart-routing"
             ]
           },
           {
-            "group": "OpenAPI 端点",
+            "group": "Điểm cuối OpenAPI",
             "pages": [
-              "zh/api-reference/openapi"
+              "vi/api-reference/openapi"
             ]
           },
           {
-            "group": "管理端点",
+            "group": "Điểm cuối quản lý",
             "pages": [
-              "zh/api-reference/servers",
-              "zh/api-reference/groups",
-              "zh/api-reference/users",
-              "zh/api-reference/tools",
-              "zh/api-reference/prompts",
-              "zh/api-reference/auth",
-              "zh/api-reference/logs",
-              "zh/api-reference/config",
-              "zh/api-reference/system"
+              "vi/api-reference/servers",
+              "vi/api-reference/groups",
+              "vi/api-reference/users",
+              "vi/api-reference/tools",
+              "vi/api-reference/prompts",
+              "vi/api-reference/auth",
+              "vi/api-reference/logs",
+              "vi/api-reference/config",
+              "vi/api-reference/system"
             ]
           }
         ]

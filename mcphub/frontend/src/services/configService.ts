@@ -1,4 +1,4 @@
-import { apiGet, fetchWithInterceptors } from '../utils/fetchInterceptor';
+import { fetchWithInterceptors } from '../utils/fetchInterceptor';
 import { getBasePath } from '../utils/runtime';
 
 export interface SystemConfig {
@@ -30,14 +30,6 @@ export interface PublicConfigResponse {
   data?: {
     skipAuth?: boolean;
     permissions?: any;
-  };
-  message?: string;
-}
-
-export interface SystemConfigResponse {
-  success: boolean;
-  data?: {
-    systemConfig?: SystemConfig;
   };
   message?: string;
 }
@@ -74,35 +66,3 @@ export const getPublicConfig = async (): Promise<{
   }
 };
 
-/**
- * Get system configuration without authentication
- * This function tries to get the system configuration first without auth,
- * and if that fails (likely due to auth requirements), it returns null
- */
-export const getSystemConfigPublic = async (): Promise<SystemConfig | null> => {
-  try {
-    const response = await apiGet<SystemConfigResponse>('/settings');
-
-    if (response.success) {
-      return response.data?.systemConfig || null;
-    }
-
-    return null;
-  } catch (error) {
-    console.debug('Failed to get system config without auth:', error);
-    return null;
-  }
-};
-
-/**
- * Check if dashboard login should be skipped based on system configuration
- */
-export const shouldSkipAuth = async (): Promise<boolean> => {
-  try {
-    const config = await getPublicConfig();
-    return config.skipAuth;
-  } catch (error) {
-    console.debug('Failed to check skipAuth setting:', error);
-    return false;
-  }
-};

@@ -1,0 +1,237 @@
+---
+title: 'CLI'
+description: 'Quản lý instance mcphub đang chạy và gọi các công cụ MCP từ terminal'
+---
+
+## Tổng quan
+
+Binary `mcphub` đồng thời là CLI cho hub đang chạy. Gọi `mcphub` không có tham số để khởi động server (hành vi ban đầu); truyền một subcommand để điều khiển hub từ xa (hoặc local) qua HTTP API.
+
+```bash
+mcphub --help                    # liệt kê mọi subcommand
+mcphub <command> [options]       # chạy lệnh CLI
+mcphub                            # chế độ cũ: khởi động server (không thay đổi)
+```
+
+CLI được đóng gói cùng gói npm với server — không cần cài đặt thêm gì.
+
+## Đăng nhập
+
+```bash
+mcphub login --url http://localhost:3000 --username admin --password ********
+```
+
+JWT được cache trong file thông tin xác thực tuân thủ XDG với quyền `0600`:
+
+- macOS/Linux: `$XDG_DATA_HOME/mcphub/credentials.json` (mặc định `~/.local/share/mcphub/credentials.json`)
+- Cũ: `~/.mcphub/credentials.json` vẫn được sử dụng khi đã tồn tại
+
+Hỗ trợ nhiều **profile**, cho phép một shell có thể nhắm đến `staging`, `prod`, v.v. cùng lúc:
+
+```bash
+mcphub login --profile staging --url https://staging.hub.example
+mcphub config use prod
+mcphub config list
+```
+
+Bạn cũng có thể bỏ qua file thông tin xác thực hoàn toàn:
+
+| Ghi đè | Nguồn |
+| -------- | ------------------- |
+| Cờ `--url`, `--token`, `--bearer` | theo lệnh |
+| Biến môi trường `MCPHUB_URL`, `MCPHUB_TOKEN`, `MCPHUB_TOKEN_KIND` | phiên shell / CI |
+| Profile đang hoạt động trong `credentials.json` | mặc định |
+
+Thứ tự phân giải: cờ → biến môi trường → profile đang hoạt động.
+
+## Tùy chọn toàn cục
+
+| Tùy chọn | Mục đích |
+| ------ | ------- |
+| `--url <url>` | Ghi đè URL cơ sở của profile đang hoạt động |
+| `--token <token>` | Ghi đè token của profile đang hoạt động |
+| `--bearer` | Coi `--token` là bearer key (mặc định là JWT qua `x-auth-token`) |
+| `--profile <name>` | Chọn profile đã lưu khác ngoài `current` |
+| `--json` | In JSON thay vì bảng thân thiện với người dùng |
+| `--debug` | In stack trace khi lỗi |
+
+## Các lệnh
+
+### `servers`
+
+```bash
+mcphub servers list
+mcphub servers get <name>
+
+# Thêm từ file JSON:
+mcphub servers add fetch --from-file ./fetch.json
+
+# Hoặc inline (--arg / --env có thể lặp lại):
+mcphub servers add fetch \
+  --type stdio --command uvx \
+  --arg mcp-server-fetch \
+  --env USER_AGENT=mcphub
+
+mcphub servers remove fetch
+mcphub servers toggle fetch --on
+mcphub servers reload fetch
+```
+
+### `groups`
+
+```bash
+mcphub groups list
+mcphub groups add dev --description "developer tools"
+mcphub groups add-server dev fetch
+mcphub groups remove-server dev fetch
+mcphub groups remove dev
+```
+
+`<group>` chấp nhận UUID hoặc tên dễ đọc; CLI phân giải tên thành id bằng cách liệt kê nhóm trước.
+
+### `keys`
+
+Quản lý bearer key. Admin quản lý khóa cấp hệ thống và cấp người dùng; người dùng thường quản lý khóa cấp người dùng của riêng mình.
+
+```bash
+mcphub keys list
+mcphub keys create --name ci --access-type all
+mcphub keys create --name dev-only --access-type groups --groups dev,staging
+mcphub keys delete <id>
+```
+
+Token do hub tạo được in ra một lần khi `create` — hãy sao chép trước khi chuyển đi.
+
+### `tools` — khám phá những gì có thể gọi
+
+`tools` là chỉ mục thân thiện với agent cho `call`: nó trả lời **những công cụ nào tồn tại, mỗi công cụ nhận tham số gì, server nào chứa nó** mà không cần phân tích thủ công JSON từ `servers list`.
+
+```bash
+# Danh sách phẳng mọi công cụ trên mọi server đã kết nối.
+mcphub tools list
+mcphub tools list --json                       # đọc được bằng máy, không có schema
+mcphub tools list --schema --json              # bao gồm inputSchema của mỗi công cụ
+mcphub tools list --server fetch               # giới hạn cho một server
+mcphub tools list --enabled-only
+
+# Kiểm tra một công cụ: mô tả, bảng tham số, input schema đầy đủ, lệnh mẫu.
+mcphub tools get fetch_url
+mcphub tools get fetch_url --server fetch      # phân biệt khi hai server cung cấp cùng tên
+mcphub tools schema fetch_url                  # bí danh cho `get`
+```
+
+Chế độ xem văn bản `tools get` in bảng tham số đánh dấu khóa nào là `required`, theo sau bởi JSON schema đầy đủ và ví dụ `mcphub call ...` sẵn sàng dán với các tham số bắt buộc đã điền.
+
+### `call`
+
+Gọi công cụ MCP đến hub của profile đang hoạt động. Mặc định sử dụng `/mcp/$smart` để định tuyến thông minh chọn đúng công cụ. Quy trình agent được khuyến nghị là **`tools list` → `tools get` → `call`**.
+
+```bash
+# 1. Tìm một công cụ
+mcphub tools list --json | jq '.[] | select(.name | contains("fetch"))'
+
+# 2. Kiểm tra schema của nó
+mcphub tools get fetch_url --json | jq '.inputSchema'
+
+# 3. Gọi nó
+mcphub call fetch_url url=https://example.com timeout=30
+mcphub call fetch_url url=https://example.com --server fetch        # ghim vào server cụ thể
+mcphub call my_tool --group dev nested='{"a":1}'
+mcphub call my_tool --params-json '{"deep":{"v":1}}'
+```
+
+Thứ tự ưu tiên định tuyến trong `call`: `--smart` > `--server <name>` > `--group <name>` > mặc định (`$smart`). Cả ba đều phân giải đến cùng endpoint `/mcp/<slug>`; `--server` là cặp tự nhiên cho kết quả đầu ra `tools list`/`tools get`.
+
+Chuyển đổi kiểu đối số `key=value`:
+
+| Dạng | Kết quả |
+| ---- | ------ |
+| `n=42`, `f=1.5` | số |
+| `b=true`, `b=false` | boolean |
+| `x=null` | `null` |
+| `obj={"a":1}`, `arr=[1,2]` | JSON được phân tích |
+| `payload=@./body.json` | JSON tải từ file |
+| `phone=0123` | giữ nguyên dạng chuỗi `"0123"` (bảo vệ số 0 đầu) |
+| bất kỳ giá trị khác | chuỗi |
+
+Truyền `--no-coerce` để coi mọi giá trị là chuỗi.
+
+### `export`
+
+Tải `mcp_settings.json` từ hub đang chạy.
+
+```bash
+mcphub export --out backup.json
+mcphub export > backup.json
+```
+
+### `discover` / `install` (marketplace)
+
+Khi hub có `systemConfig.discovery.enabled = true`, CLI có thể duyệt marketplace công khai và cài đặt server vào hub của bạn hoặc trực tiếp vào file cấu hình phía client.
+
+```bash
+# Duyệt hub của profile đang hoạt động
+mcphub discover --search github --limit 10
+mcphub discover info playwright
+mcphub discover categories
+mcphub discover tags
+
+# Cài đặt vào hub đang hoạt động (POST /api/servers)
+mcphub install playwright
+
+# Cài đặt từ hub khác vào hub đang hoạt động
+mcphub install some-server --remote https://hub.example.com --yes
+
+# Chạy thử: chỉ in đoạn mcpServers
+mcphub install playwright --dry-run
+
+# Cài đặt vào file cấu hình Claude Desktop / OpenClaw-style
+mcphub install playwright --to file --out ~/Library/Application\ Support/Claude/claude_desktop_config.json
+```
+
+Ghi chú:
+
+- `--type` chọn phương thức cài đặt (`npm`, `docker`, `uvx`, `pip`, `binary`). Nếu bỏ qua, hub chọn phương thức đầu tiên có sẵn; nếu loại yêu cầu không tồn tại, CLI liệt kê các phương thức thay thế.
+- `--env KEY=VAL` (có thể lặp lại) chèn giá trị môi trường — cả khóa được khai báo trước và khóa bổ sung đều được gộp vào khối `env` kết quả.
+- `--to file` ghi nguyên tử (file tạm + đổi tên), nên việc ghi bị lỗi không thể làm hỏng cấu hình client.
+
+## Mã thoát
+
+| Mã | Ý nghĩa |
+| ---- | ------- |
+| `0` | Thành công |
+| `1` | Lỗi sử dụng (cờ sai, thiếu tham số, trạng thái chưa ủy quyền) |
+| `2` | Lỗi API (phản hồi non-2xx từ hub) |
+
+## Công thức cho agent tự trị
+
+Mọi lệnh đều hỗ trợ `--json` và đọc `MCPHUB_URL` / `MCPHUB_TOKEN`, nên agent có thể điều khiển toàn bộ vòng lặp discover → call từ JSON:
+
+```bash
+export MCPHUB_URL=http://localhost:3000
+export MCPHUB_TOKEN=$JWT
+
+# 1. liệt kê công cụ
+mcphub tools list --json > tools.json
+
+# 2. chọn một và đọc schema
+mcphub tools get fetch_url --json > schema.json
+
+# 3. xây dựng payload từ schema và gọi
+mcphub call fetch_url --params-json "$(jq -n '{url:"https://example.com"}')" --json
+```
+
+Phản hồi `tools list --json` cố ý phẳng (`{server, serverStatus, name, description, enabled}`) để agent có thể lọc trong một lượt mà không cần duyệt cấu trúc `servers[*].tools[*]` lồng nhau.
+
+## Scripting và CI
+
+CLI thân thiện với JSON: `--json` được hỗ trợ bởi mọi lệnh, và `MCPHUB_URL` / `MCPHUB_TOKEN` giúp dễ dàng bỏ qua file thông tin xác thực trong CI.
+
+```bash
+export MCPHUB_URL=https://hub.example.com
+export MCPHUB_TOKEN=$CI_HUB_TOKEN
+
+mcphub servers list --json | jq '.[] | select(.status != "connected") | .name'
+```
+
+Với xác thực bearer key trong CI, thêm `MCPHUB_TOKEN_KIND=bearer` (hoặc `--bearer`). Lưu ý rằng chỉ khóa bearer cấp hệ thống với `accessType=all` mới ủy quyền cho bề mặt quản lý `/api/*`. Khóa hệ thống có phạm vi và khóa cấp người dùng chỉ dành cho MCP transport.

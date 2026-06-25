@@ -1,0 +1,425 @@
+---
+title: 'Vòng đời Embedding'
+description: 'Luồng đánh chỉ mục đầy đủ cho tool embedding, bao gồm trigger, hàng đợi, điều tiết tốc độ, retry, request tới provider và lưu trữ trong database.'
+---
+
+## Tổng quan
+
+Trang này ghi lại toàn bộ vòng đời embedding trong MCPHub, từ thời điểm đánh chỉ mục được kích hoạt cho đến khi vector được lưu vào PostgreSQL. Nó cũng bao gồm thực thi request tới provider, điều tiết tốc độ thích ứng, hành vi retry, tuần tự hóa dựa trên hàng đợi và logic đồng bộ hóa lại được sử dụng khi kích thước vector thay đổi.
+
+Vòng đời này áp dụng cho hai trường hợp sử dụng chính:
+
+- Đánh chỉ mục tool, nơi MCPHub tạo embedding cho các MCP tool và lưu trữ chúng trong vector database.
+- Embedding truy vấn, nơi MCPHub tạo embedding cho truy vấn tìm kiếm của người dùng để thực hiện tìm kiếm tương đồng ngữ nghĩa.
+
+Đường dẫn lưu trữ database chỉ tồn tại cho đánh chỉ mục tool. Embedding truy vấn được tạo theo yêu cầu và sử dụng ngay lập tức cho tìm kiếm.
+
+## Khi nào việc tạo Embedding bắt đầu
+
+Việc tạo embedding có thể bắt đầu từ nhiều điểm vào:
+
+1. Khi một MCP server kết nối thành công và MCPHub tải danh sách tool của nó.
+2. Khi một MCP server tái kết nối và các tool được tải lại.
+3. Khi một server dựa trên OpenAPI được khởi tạo thành công.
+4. Khi một tool đơn lẻ được đồng bộ lại rõ ràng.
+5. Khi cấu hình Smart Routing thay đổi và MCPHub kích hoạt đồng bộ toàn bộ cho tất cả server đã kết nối.
+6. Khi một lần đồng bộ lại toàn bộ được lên lịch vì kích thước embedding đã cấu hình không còn khớp với schema database.
+7. Khi Smart Routing xử lý truy vấn của người dùng và cần embedding cho tìm kiếm ngữ nghĩa.
+
+## Luồng Xử lý Đầu-Cuối
+
+```mermaid
+flowchart TD
+  A[Embedding trigger] --> B{Trigger type}
+  B -->|Tool indexing| C[Collect tool metadata]
+  B -->|Search query| D[Prepare user query text]
+
+  C --> E[Build searchable text from tool name, description, and schema fields]
+  D --> F[Call searchToolsByVector]
+  F --> G[Generate query embedding]
+
+  E --> H[Generate embedding]
+  G --> H
+
+  H --> I[Normalize whitespace]
+  I --> J{Provider selection}
+
+  J -->|Azure OpenAI| K[Azure truncation using configured Azure embedding model]
+  J -->|OpenAI-compatible| L[Token truncation with provider-aware safety margin]
+  J -->|No usable provider key| M[Fallback embedding generation]
+
+  K --> N[Submit provider request through shared queue]
+  L --> O[Choose float or base64 encoding]
+  O --> N
+  M --> P{Call purpose}
+
+  N --> Q[Apply adaptive pacing delay]
+  Q --> R[Execute request with retry policy]
+  R --> S{Request succeeded}
+  S -->|No| T[Log curated error details and propagate failure]
+  S -->|Yes| U[Decode provider response]
+
+  U --> P
+  P -->|Query embedding| V[Run vector similarity search]
+  P -->|Tool indexing| W[Check database vector dimensions once per server sync]
+
+  W --> X{Dimensions compatible}
+  X -->|No| Y[Clear incompatible rows, alter vector column type, recreate index]
+  X -->|Yes| Z[Persist tool embedding with metadata]
+  Y --> Z
+
+  Z --> AA{Dimensions changed during sync}
+  AA -->|Yes| AB[Schedule full embeddings resync]
+  AA -->|No| AC[Finish current sync]
+  AB --> AC
+  V --> AD[Return ranked matching tools]
+```
+
+## Luồng Đánh chỉ mục Tool
+
+Đánh chỉ mục tool bắt đầu trong tầng vòng đời server sau khi phát hiện tool thành công. MCPHub xây dựng nội dung văn bản có thể tìm kiếm cho mỗi tool bằng cách kết hợp:
+
+- Tên tool
+- Mô tả tool
+- Tên các thuộc tính schema cấp cao
+- Tên các thuộc tính input schema lồng nhau
+
+Văn bản có thể tìm kiếm đó trở thành đầu vào cho embedding provider hoặc bộ tạo embedding dự phòng.
+
+### Thuộc tính Quan trọng
+
+Mỗi tool được xử lý riêng lẻ, nhưng các cuộc gọi tới provider không được thực thi độc lập. Tất cả request embedding tới provider chia sẻ một hàng đợi, nghĩa là các lần đồng bộ song song không thể bỏ qua giới hạn tốc độ.
+
+## Luồng Embedding Truy vấn
+
+Truy vấn tìm kiếm sử dụng cùng bộ tạo embedding như đánh chỉ mục tool. Điều này quan trọng vì:
+
+- Request thời gian truy vấn sử dụng cùng quy tắc chọn provider.
+- Request thời gian truy vấn sử dụng cùng hàng đợi.
+- Request thời gian truy vấn sử dụng cùng logic điều tiết tốc độ và retry.
+
+Điều này giữ cho mẫu request nhất quán dù MCPHub đang đánh chỉ mục tool hay tìm kiếm chúng.
+
+Sự khác biệt chính là embedding truy vấn không được ghi vào database. Chúng được tạo, dùng cho tìm kiếm tương đồng, sau đó bị loại bỏ.
+
+## Chọn Provider và Xây dựng Request
+
+MCPHub hiện hỗ trợ ba đường dẫn thực thi chính:
+
+### 1. Đường dẫn Azure OpenAI
+
+- Xác thực Azure endpoint, API key, API version và deployment name.
+- Cắt ngắn văn bản sử dụng Azure embedding model đã cấu hình.
+- Gửi HTTP request trực tiếp với axios.
+- Bọc provider request với hàng đợi chung và logic retry.
+
+### 2. Đường dẫn tương thích OpenAI
+
+- Tải cài đặt provider Smart Routing.
+- Chuẩn hóa khoảng trắng trước khi tokenize.
+- Áp dụng cắt ngắn token dựa trên embedding model đã cấu hình.
+- Áp dụng thêm hệ số an toàn token cho các provider như SiliconFlow, nơi số lượng token cục bộ và phía server có thể khác nhau đôi chút.
+- Xác định yêu cầu embedding ở định dạng float hay base64.
+- Sử dụng OpenAI SDK client cho cuộc gọi provider.
+- Bọc provider request với hàng đợi chung và logic retry.
+
+Nếu cắt ngắn token thất bại trong đường dẫn này, MCPHub chuyển sang cắt ngắn dựa trên ký tự theo heuristic để tránh mất toàn bộ thao tác embedding.
+
+### 3. Đường dẫn Embedding Dự phòng
+
+Nếu thiếu provider key bắt buộc, MCPHub tạo vector dự phòng chiều thấp xác định cục bộ.
+
+Đường dẫn dự phòng này:
+
+- Không gọi bất kỳ embedding provider bên ngoài nào.
+- Không sử dụng hàng đợi provider chung.
+- Vẫn tạo ra vector có thể lưu trong PostgreSQL.
+- Có thể kích hoạt không khớp kích thước nếu database hiện mong đợi kích thước vector khác.
+
+## Hàng đợi Chung, Điều tiết Tốc độ và Retry
+
+Cơ chế bảo vệ quan trọng nhất trong pipeline embedding là hàng đợi chung. Mọi request embedding được hỗ trợ bởi provider đều đi qua một chuỗi promise. Điều này đảm bảo rằng các công việc đồng bộ song song không thể gửi request đồng thời và vô tình bỏ qua quy tắc điều tiết tốc độ.
+
+### Quy trình con Hàng đợi và Retry
+
+```mermaid
+flowchart TD
+  A[Provider-backed embedding request] --> B[Append operation to shared queue tail]
+  B --> C[Read current adaptive pacing delay]
+  C --> D[Compute elapsed time since last provider call]
+  D --> E{Need additional wait}
+  E -->|Yes| F[Sleep for remaining pacing interval]
+  E -->|No| G[Continue immediately]
+  F --> H[Update lastEmbeddingCallAt timestamp]
+  G --> H
+  H --> I[Run executeWithRetry]
+  I --> J{Operation succeeded}
+  J -->|Yes| K[Resolve queue item]
+  J -->|No| L[Extract status code and headers]
+  L --> M{Retryable status}
+  M -->|No| N[Reject and propagate error]
+  M -->|Yes| P{Status is 403 or 429}
+  P -->|Yes| Q[Increase adaptive pacing delay]
+  Q --> Q1{Retry-After header present?}
+  Q1 -->|Yes| Q2["Honor Retry-After wait unconditionally"]
+  Q1 -->|No| Q3{"63s wait within 5-min budget?"}
+  Q3 -->|No| N
+  Q3 -->|Yes| Q4[Wait 63s]
+  Q2 --> U[Sleep and retry]
+  Q4 --> U
+  P -->|No| R{Exponential attempts < 7?}
+  R -->|No| N
+  R -->|Yes| R2["Use sequence delay (4s→8s→16s→30s→60s→120s→240s)"]
+  R2 --> U
+  U --> I
+  K --> V[Advance queue tail]
+  N --> V
+```
+
+### Quy tắc Điều tiết Tốc độ
+
+Hệ thống điều tiết tốc độ là thích ứng và căn chỉnh chính xác với cửa sổ giới hạn tốc độ của provider (thường là RPM 1 phút):
+
+- MCPHub bắt đầu với **độ trễ cơ sở 0ms** giữa các cuộc gọi provider theo mặc định. Không có thời gian chờ phòng ngừa — hệ thống phản ứng với phản hồi giới hạn tốc độ thay vì đoán trước.
+- Khi phát hiện lỗi 403 hoặc 429, độ trễ điều tiết nhảy ngay lập tức lên **63000ms**.
+- Độ trễ đó vẫn có hiệu lực cho các cuộc gọi provider trong hàng đợi tiếp theo khi phản hồi giới hạn tốc độ tiếp tục.
+- Sau **63 giây** không có lỗi giới hạn tốc độ mới, độ trễ **được đặt lại ngay lập tức** về mức cơ sở đã cấu hình.
+
+**Tại sao lại là những giá trị cụ thể này?**
+
+- **Bước 63s / tối đa 63s**: Một lỗi 403/429 đơn lẻ được coi là tín hiệu rằng thử lại sớm hơn không hữu ích, vì vậy MCPHub chuyển sang chế độ bảo vệ toàn phần ngay lập tức.
+- **Thời gian hồi phục 63s**: Điều này theo dõi cửa sổ đặt lại RPM 1 phút với biên an toàn nhỏ trước khi trở lại throughput bình thường.
+- **Ưu tiên Retry-After**: Nếu provider trả về `Retry-After`, MCPHub tuân theo giá trị đó thay vì áp dụng phương án dự phòng 63 giây cục bộ.
+
+Chiến lược này coi throttling của provider như trạng thái nhị phân thay vì trạng thái dần dần. Ví dụ:
+- **Trạng thái bình thường**: độ trễ điều tiết `0ms`
+- **Sau lỗi 403/429 đầu tiên**: độ trễ điều tiết `63000ms`
+- **Sau 63s không có lỗi 403/429 mới**: Trở lại ngay mức cơ sở (mặc định `0ms`)
+
+Độ trễ cơ sở có thể được đặt thành giá trị khác 0 trong cài đặt Smart Routing cho các provider yêu cầu khoảng cách cố định tối thiểu giữa các request. Mặc định 0ms tối đa hóa throughput khi provider hợp tác, trong khi cơ chế thích ứng xử lý throttling một cách phản ứng.
+
+### Chiến lược Retry
+
+MCPHub sử dụng các chiến lược retry khác nhau tùy thuộc vào loại lỗi, phản ánh rằng lỗi giới hạn tốc độ và lỗi hạ tầng có đặc tính khác nhau cơ bản.
+
+**Đối với lỗi giới hạn tốc độ (403/429):**
+- Nếu server cung cấp header `Retry-After`, MCPHub tuân theo **vô điều kiện** — không có ngân sách lần thử hay ngân sách thời gian nào ghi đè chỉ thị của server.
+- Nếu không có `Retry-After`, MCPHub áp dụng thời gian hồi phục 63 giây cho mỗi lần retry, giới hạn bởi **ngân sách tổng 5 phút**. Điều này ngăn retry vô hạn khi provider không cung cấp hướng dẫn.
+
+**Đối với lỗi hạ tầng (503/504):**
+- MCPHub sử dụng **chuỗi lũy thừa cố định** gồm đúng 7 lần thử: 4s, 8s, 16s, 30s, 60s, 120s, 240s.
+- Không áp đặt ngân sách thời gian — tất cả 7 lần thử luôn được thực hiện bất kể thời gian đã trôi qua.
+- Jitter ngẫu nhiên được thêm vào mỗi độ trễ để ngăn hiệu ứng thundering herd.
+
+Cách tiếp cận này đặc biệt thiết thực cho các provider có giới hạn tốc độ như SiliconFlow (10 RPM), vì:
+
+Lưu ý quan trọng: trong quá trình thử nghiệm MCPHub, SiliconFlow đã được quan sát trả về HTTP 403 với thông báo "RPM limit exceeded. Please complete identity verification to lift the restriction." ở request thứ 11 được thực hiện trong một phút hoặc ít hơn. Hành vi này được coi là đặc tính runtime quan sát được, không phải hợp đồng được tài liệu hóa, vì tài liệu chính thức của SiliconFlow hiện không ghi nhận giới hạn hoặc mẫu phản hồi cụ thể này.
+
+1. Lỗi 403/429 đầu tiên được kiểm tra ngay lập tức về `Retry-After`.
+2. Nếu không có, hệ thống đợi 63 giây (đảm bảo cửa sổ cứng 60 giây đã qua).
+3. Nếu lần thử tiếp theo bị giới hạn tốc độ lần nữa, MCPHub lặp lại cùng quy tắc: `Retry-After` nếu có, nếu không thì đợi thêm 63 giây.
+4. Không có `Retry-After`, thao tác thất bại dứt khoát khi ngân sách 5 phút cạn kiệt.
+
+### Quy tắc Retry
+
+Retry chỉ áp dụng cho các status code cụ thể:
+
+- 403 (Forbidden / Rate Limit)
+- 429 (Too Many Requests)
+- 503 (Service Unavailable)
+- 504 (Gateway Timeout)
+
+Đối với các lỗi có thể retry, MCPHub sử dụng chiến lược retry theo status code:
+
+#### 1. Lỗi Giới hạn Tốc độ (403/429) - Ưu tiên Thông tin từ Server
+
+Khi xảy ra lỗi 403/429, MCPHub:
+
+1. **Mỗi lần thất bại 403/429**: Kiểm tra header phản hồi `Retry-After`.
+  - Nếu có, tuân theo thời gian chờ của server **vô điều kiện** — không áp dụng ngân sách thời gian.
+  - Nếu không có, áp dụng thời gian hồi phục cứng 63 giây như phương án dự phòng cục bộ.
+2. Retry cùng provider request sau khi chờ.
+3. Lặp lại cùng quy tắc cho lỗi 403/429 tiếp theo.
+4. Khi không có `Retry-After`: dừng khi lần chờ 63s tiếp theo vượt quá ngân sách retry 5 phút.
+
+Chiến lược này luôn tôn trọng chính sách giới hạn tốc độ phía server và bảo vệ khỏi retry vô hạn khi server không cung cấp hướng dẫn.
+
+#### 2. Lỗi Server (503/504) - Exponential Backoff
+
+Đối với lỗi server tạm thời:
+
+1. Sử dụng chuỗi lũy thừa cố định: 4s, 8s, 16s, 30s, 60s, 120s, 240s — đúng 7 lần retry.
+2. Không áp đặt ngân sách thời gian. Tất cả 7 lần thử luôn được thực hiện, bất kể tổng thời gian đã trôi qua (~8 phút tối đa khi toàn bộ chuỗi được dùng hết).
+3. Không áp dụng thời gian hồi phục giới hạn tốc độ 63 giây.
+
+#### Ví dụ Chuỗi Retry cho SiliconFlow (10 RPM, không có header Retry-After)
+
+Ví dụ này phản ánh hành vi SiliconFlow quan sát được mô tả ở trên, bao gồm phản hồi 403 không được tài liệu hóa ở request thứ 11 trong một phút trong thực tế. Không nên đọc đây là đảm bảo chính thức của provider.
+
+```
+Attempt 1: 403/429 → No Retry-After found → Wait 63s → Retry
+Attempt 2: 403/429 → No Retry-After found → Wait 63s → Retry
+Attempt 3: 403/429 → No Retry-After found → Wait 63s → Retry
+Attempt 4: 403/429 → No Retry-After found → Wait 63s → Retry
+Attempt 5: next 63s wait would exceed 5-minute budget → fail
+Total: at most 4 waits of 63s within a 5-minute retry budget
+```
+
+Khi lần chờ 63s tiếp theo đẩy tổng thời gian retry tích lũy vượt quá 5 phút, MCPHub ghi log lỗi với chẩn đoán chi tiết và ném lại lỗi. Điều này cung cấp deadline cứng trong khi vẫn cho thao tác nhiều cơ hội retry.
+
+## Ghi Log Lỗi Trong Request Embedding
+
+Khi một provider request thất bại sau các lần retry, MCPHub phát ra log chẩn đoán có cấu trúc thay vì dump toàn bộ đối tượng lỗi thô. Các trường được ghi bao gồm:
+
+- Tên lỗi
+- Thông báo
+- Status được trích xuất
+- Mã provider khi có sẵn
+- Status phản hồi khi có sẵn
+- Thông báo lỗi provider lồng nhau khi có sẵn
+- Request ID khi có trong header phản hồi
+
+Việc ghi log được chọn lọc này giữ log dễ đọc trong khi vẫn bảo toàn các tín hiệu debug quan trọng nhất.
+
+## Luồng Lưu trữ Database
+
+Đối với đánh chỉ mục tool, mỗi embedding thành công được lưu trữ cùng với:
+
+- Loại entity
+- Định danh tool tổ hợp
+- Văn bản có thể tìm kiếm
+- Vector embedding
+- Metadata tool, bao gồm tên server, tên tool, mô tả và input schema
+- Định danh embedding model
+
+Bước lưu trữ xảy ra sau khi vector embedding đã được tạo. Thao tác ghi database không phải là một phần của hàng đợi provider.
+
+### Đồng bộ Hai Pha Ưu tiên Bộ nhớ (Đánh chỉ mục Tool)
+
+Để tránh timeout kết nối database và cải thiện báo cáo tiến trình trên UI, đánh chỉ mục tool hiện chạy theo quy trình hai pha:
+
+- Pha 1 — Tạo trong bộ nhớ: MCPHub tuần tự tạo embedding cho tất cả tool của một server và model nhất định, giữ kết quả trong bộ nhớ. Các sự kiện tiến trình được phát ra trong pha này để UI cập nhật dần trong khi các cuộc gọi provider chạy lâu đang diễn ra.
+- Pha 2 — Lưu vào DB: Sau khi tất cả embedding được tạo, MCPHub thăm dò kết nối database, thực hiện một lần kiểm tra tương thích kích thước, sau đó ghi embedding trong vòng lặp chặt. Gộp các lần ghi sau khi tạo ngăn kết nối DB nhàn rỗi bị cũ trong thời gian chờ provider dài.
+
+Ngoài ra, tối ưu hóa kiểm tra bỏ qua tránh việc tạo lại không cần thiết. Trước Pha 1, MCPHub:
+
+- Đếm các embedding hiện có cho đúng tiền tố server và model như kiểm tra nhanh chi phí thấp.
+- Chỉ khi số lượng đó khớp với số tool hiện tại, tải danh tính tool đã lưu và so sánh với các content ID mong đợi.
+- Xác minh hash xác định của tập tool được lưu trong metadata embedding cho mỗi dòng được truy xuất. Hash được tạo từ danh sách tool hiện tại (tên, mô tả và input schema) nên chỉ số lượng bằng nhau không gây ra bỏ qua sai.
+
+Chỉ khi cả hai điều kiện đều thỏa mãn, MCPHub mới bỏ qua việc tạo lại:
+
+- Khớp chính xác tập content ID (cùng ID, cùng số lượng).
+- Mỗi dòng được truy xuất mang `toolSetHash` bằng hash mong đợi cho danh sách tool hiện tại.
+
+Báo cáo tiến trình cũng cố ý không đối xứng giữa hai pha:
+
+- Pha 1 phát ra cập nhật `in_progress` dần dần cho mỗi tool được tạo.
+- Pha 2 không phát ra tiến trình lưu trữ từng tool; nó phát ra một sự kiện `completed` duy nhất sau khi tất cả embedding đã được lưu.
+- Nếu một trong hai pha thất bại, MCPHub phát ra sự kiện tiến trình `error` trước khi lan truyền lỗi để UI không bị kẹt ở trạng thái đang xử lý.
+
+
+### Xác thực Kích thước và Quản lý Schema
+
+Trước khi lưu embedding tool đầu tiên của một lần đồng bộ server, MCPHub xác thực rằng cột vector trong database có thể lưu trữ độ dài vector đã tạo.
+
+```mermaid
+flowchart TD
+  A[First successful tool embedding for current server sync] --> B[Inspect vector column dimensions]
+  B --> C[Optionally inspect existing rows for recorded dimensions]
+  C --> D{Dimensions match generated embedding}
+  D -->|Yes| E[Continue with normal save]
+  D -->|No| F{Database has no dimensions yet}
+  F -->|Yes| G[Prepare fresh schema for current dimensions]
+  F -->|No| H[Delete incompatible rows]
+  G --> I[Drop existing vector index if present]
+  H --> I
+  I --> J{Dimensions are 2000 or less}
+  J -->|Yes| K[Alter column type to vector with target dimensions]
+  J -->|No| L[Alter column type to halfvec with target dimensions]
+  K --> M[Create best available vector index]
+  L --> M
+  M --> N{Index creation succeeded}
+  N -->|Yes| O[Mark dimensions reset for current sync]
+  N -->|No| P[Continue without optimized index]
+  O --> E
+  P --> E
+```
+
+### Chiến lược Index
+
+MCPHub chọn chiến lược index dựa trên kích thước vector:
+
+- Đến 2000 chiều: vector chuẩn với HNSW, với IVFFlat là phương án dự phòng.
+- 2001 đến 4000 chiều: halfvec với HNSW khi được pgvector hỗ trợ.
+- Hơn 4000 chiều: không tạo vector index tối ưu.
+
+Nếu kích thước thay đổi trong một lần đồng bộ server, MCPHub lên lịch đồng bộ lại toàn bộ để tất cả embedding tool hiện có được tạo lại nhất quán theo schema mới.
+
+Khi database chưa có kích thước vector trước đó được cấu hình, MCPHub coi đó là thiết lập lần đầu. Trong trường hợp này, nó cập nhật schema nhưng không lên lịch đồng bộ lại toàn bộ, vì không có dữ liệu lịch sử không tương thích cần tạo lại.
+
+## Hành vi Đồng bộ lại Toàn bộ
+
+Đồng bộ lại toàn bộ được bảo vệ cố ý để MCPHub không lên lịch nhiều công việc giống nhau cùng lúc.
+
+Bộ lập lịch sử dụng hai cờ:
+
+- Một cờ để chỉ ra rằng đồng bộ lại đã được lên lịch.
+- Một cờ để chỉ ra rằng đồng bộ lại đang chạy.
+
+Khi bộ lập lịch kích hoạt, MCPHub:
+
+1. Liệt kê tất cả server đã biết.
+2. Chỉ chọn các server đã kết nối hiện đang cung cấp tool.
+3. Chạy lại đánh chỉ mục tool cho mỗi server đủ điều kiện.
+
+Điều này làm cho việc thay đổi kích thước trở nên an toàn, ngay cả khi các embedding trước đó được tạo bằng provider, model hoặc đường dẫn dự phòng khác.
+
+## Ghi chú Thực tế
+
+### Tại sao Hàng đợi Tồn tại
+
+Không có hàng đợi chung, hai thao tác đồng bộ song song có thể cùng chờ cùng khoảng điều tiết rồi gửi request cùng lúc. Điều đó sẽ đánh bại mục đích của điều tiết tốc độ thích ứng. Hàng đợi ngăn chặn điều này bằng cách đảm bảo chỉ có một request embedding được hỗ trợ bởi provider đang thực thi tại một thời điểm.
+
+### Tại sao Retry và Điều tiết Tốc độ Tách biệt
+
+Điều tiết tốc độ kiểm soát tốc độ cơ sở của các cuộc gọi mới. Retry xử lý lỗi tạm thời sau khi một cuộc gọi đã được thực hiện. MCPHub giữ cả hai cơ chế vì giới hạn tốc độ của provider và sự không ổn định upstream là các vấn đề liên quan nhưng không giống nhau.
+
+Chiến lược retry nhận biết giới hạn tốc độ được triển khai trên nền điều tiết tốc độ: khi phát hiện giới hạn tốc độ (403/429), logic retry kiểm tra header `Retry-After` và áp dụng ngay, hoặc sử dụng phương án dự phòng 63 giây cho lần retry đó. Nếu lần retry sau bị giới hạn tốc độ lần nữa, MCPHub áp dụng lại cùng quy tắc. Điều này cho phép retry tôn trọng chính xác thời gian cửa sổ mà server yêu cầu, trong khi điều tiết tốc độ đảm bảo tốc độ request cơ sở bền vững qua tất cả thao tác.
+
+### Tại sao Chiến lược Retry Khác nhau theo Loại Lỗi
+
+**Lỗi giới hạn tốc độ (403/429 không có Retry-After): ngân sách dựa trên thời gian**
+
+Số lần thử cố định không đáng tin cậy ở đây vì số lần retry cần thiết phụ thuộc vào cửa sổ quota của provider. Ngân sách 5 phút thay vào đó:
+
+- Đặt deadline cứng mà không cần số lượng tối đa được điều chỉnh riêng.
+- Co giãn tự nhiên: provider với cửa sổ 2 phút vừa ~2 lần retry; provider với cửa sổ 60 giây nghiêm ngặt vừa ~4 lần.
+- Header `Retry-After` bỏ qua hoàn toàn ngân sách, vì vậy server luôn có tiếng nói cuối cùng.
+
+**Lỗi hạ tầng (503/504): cố định 7 lần thử**
+
+Ngân sách thời gian không phù hợp ở đây vì:
+
+- Chuỗi lũy thừa (4s->8s->16s->30s->60s->120s->240s) đã có tổng chi phí được xác định rõ (~8 phút cho tất cả 7 lần thử).
+- Số lần cố định dễ dự đoán hơn "retry cho đến N phút" khi các khoảng chờ đã biết trước.
+- Ngân sách thời gian có thể cắt ngắn chuỗi một cách không thể đoán trước tùy thuộc vào jitter tích lũy.
+
+### Tại sao Embedding Truy vấn Sử dụng Cùng Hàng đợi
+
+Lưu lượng tìm kiếm và lưu lượng đánh chỉ mục đều tiêu thụ quota provider. Đặt chúng sau cùng hàng đợi tránh tình huống request tìm kiếm bỏ đói quá trình đánh chỉ mục, hoặc đánh chỉ mục làm tràn provider trong khi truy vấn người dùng cũng đang chạy.
+
+### Tại sao Embedding Dự phòng Vẫn Quan trọng
+
+Vector dự phòng có chất lượng thấp hơn embedding do provider tạo, nhưng chúng giữ Smart Routing hoạt động khi thiếu thông tin xác thực provider hoặc không khả dụng. Chúng cũng cho phép duy trì pipeline database nhất quán ngay cả khi dịch vụ embedding bên ngoài tạm thời không được sử dụng.
+
+## Tóm tắt
+
+Vòng đời embedding trong MCPHub được xây dựng xung quanh bốn ý tưởng cốt lõi:
+
+1. Nhiều trigger có thể bắt đầu đánh chỉ mục hoặc tạo embedding truy vấn.
+2. Tất cả request embedding được hỗ trợ bởi provider đi qua một hàng đợi tuần tự.
+3. Điều tiết tốc độ thích ứng và retry có giới hạn bảo vệ hệ thống khỏi throttling của provider và lỗi tạm thời.
+4. Lưu trữ database bao gồm xác thực kích thước và quản lý index để vector đã lưu luôn có thể truy vấn và nhất quán về cấu trúc.
+
+Cùng nhau, các cơ chế này cho phép MCPHub đánh chỉ mục tool liên tục, tìm kiếm ngữ nghĩa, chịu được giới hạn provider và giữ vector store đồng bộ với cấu hình embedding model đang hoạt động.

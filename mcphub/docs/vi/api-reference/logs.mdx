@@ -1,0 +1,81 @@
+---
+title: "Nhật ký"
+description: "Truy cập và quản lý nhật ký server."
+---
+
+import { Card, Cards } from 'mintlify';
+
+<Card
+  title="GET /api/logs"
+  href="#lay-tat-ca-nhat-ky"
+>
+  Lấy tất cả nhật ký.
+</Card>
+
+<Card
+  title="DELETE /api/logs"
+  href="#xoa-nhat-ky"
+>
+  Xóa tất cả nhật ký.
+</Card>
+
+<Card
+  title="GET /api/logs/stream"
+  href="#truyen-nhat-ky"
+>
+  Truyền nhật ký theo thời gian thực.
+</Card>
+
+---
+
+### Lấy tất cả Nhật ký
+
+Truy xuất tất cả nhật ký đã lưu.
+
+- **Endpoint**: `/api/logs`
+- **Method**: `GET`
+- **Phản hồi Thành công**:
+  ```json
+  {
+    "success": true,
+    "data": [
+      {
+        "timestamp": "2023-10-27T10:00:00.000Z",
+        "level": "info",
+        "message": "Server started successfully.",
+        "service": "system"
+      }
+    ]
+  }
+  ```
+
+---
+
+### Xóa Nhật ký
+
+Xóa tất cả nhật ký đã lưu.
+
+- **Endpoint**: `/api/logs`
+- **Method**: `DELETE`
+- **Phản hồi Thành công**:
+  ```json
+  {
+    "success": true,
+    "message": "Logs cleared successfully"
+  }
+  ```
+
+---
+
+### Truyền Nhật ký
+
+Truyền nhật ký theo thời gian thực sử dụng Server-Sent Events (SSE). Kết nối sẽ được duy trì mở, và các mục nhật ký mới sẽ được gửi khi chúng xuất hiện.
+
+- **Endpoint**: `/api/logs/stream`
+- **Method**: `GET`
+- **Định dạng Phản hồi**: Luồng gửi các sự kiện với trường `data` chứa đối tượng JSON. Sự kiện đầu tiên có `type: 'initial'` và chứa tất cả nhật ký lịch sử. Các sự kiện tiếp theo có `type: 'log'` và chứa một mục nhật ký mới.
+
+- **Ví dụ Sự kiện**:
+  ```
+  data: {"type":"log","log":{"timestamp":"2023-10-27T10:00:05.000Z","level":"debug","message":"Processing request for /api/some-endpoint","service":"mcp-server"}}
+  ```

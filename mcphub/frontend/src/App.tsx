@@ -18,7 +18,9 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const LogsPage = lazy(() => import('./pages/LogsPage'));
 const ActivityPage = lazy(() => import('./pages/ActivityPage'));
 const PromptsPage = lazy(() => import('./pages/PromptsPage'));
+const SkillsPage = lazy(() => import('./pages/SkillsPage'));
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage'));
+const TestingPage = lazy(() => import('./pages/TestingPage'));
 
 const RouteFallback: React.FC = () => (
   <div className="flex min-h-screen items-center justify-center text-sm text-gray-500">
@@ -53,7 +55,9 @@ function App() {
                       <Route path="/servers" element={<ServersPage />} />
                       <Route path="/groups" element={<GroupsPage />} />
                       <Route path="/prompts" element={<PromptsPage />} />
+                      <Route path="/skills" element={<SkillsPage />} />
                       <Route path="/resources" element={<ResourcesPage />} />
+                      <Route path="/testing" element={<TestingPage />} />
                       <Route path="/users" element={<UsersPage />} />
                       <Route path="/logs" element={<LogsPage />} />
                       <Route path="/activity" element={<ActivityPage />} />

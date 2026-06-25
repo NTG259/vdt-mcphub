@@ -76,14 +76,21 @@ export class BuiltinPromptDaoImpl extends JsonFileBaseDao implements BuiltinProm
     const index = prompts.findIndex((p) => p.id === id);
     if (index === -1) return null;
 
-    // If name is being changed, check for duplicates
-    if (data.name && data.name !== prompts[index].name) {
-      if (prompts.find((p) => p.name === data.name)) {
-        throw new Error(`Builtin prompt with name '${data.name}' already exists`);
-      }
+    // Name is immutable for skills
+    if (data.name !== undefined && data.name !== prompts[index].name) {
+      throw new Error(`Field 'name' is immutable and cannot be changed`);
     }
 
-    prompts[index] = { ...prompts[index], ...data };
+    const merged = { ...prompts[index] };
+    for (const [key, value] of Object.entries(data)) {
+      if (value === undefined) continue;
+      if (value === null) {
+        delete (merged as any)[key];
+      } else {
+        (merged as any)[key] = value;
+      }
+    }
+    prompts[index] = merged;
     await this.savePrompts(prompts);
     return prompts[index];
   }

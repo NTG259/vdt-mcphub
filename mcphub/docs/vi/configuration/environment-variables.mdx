@@ -1,0 +1,193 @@
+---
+title: 'Biến môi trường'
+description: 'Cấu hình MCPHub bằng biến môi trường'
+---
+
+MCPHub đọc các biến môi trường sau khi khởi động. Danh sách chính thức là tất cả những gì xuất hiện trong `process.env.*` ở `src/`; trang này tóm tắt mọi thứ hiện đang được đọc bởi mã nguồn trên nhánh `main`.
+
+## Ứng dụng cốt lõi
+
+| Biến | Mặc định | Mô tả |
+| --- | --- | --- |
+| `PORT` | `3000` | Cổng HTTP server. |
+| `BASE_PATH` | `''` | Tiền tố đường dẫn khi MCPHub được phục vụ dưới một đường dẫn con (ví dụ `/mcphub`). |
+| `DEFAULT_REQUEST_TIMEOUT` | `60000` | Thời gian chờ yêu cầu mặc định (ms) cho các yêu cầu MCP server upstream khi server không đặt `options.timeout`. |
+| `INIT_TIMEOUT` | `300000` | Thời gian chờ ban đầu (ms) được sử dụng khi khởi động các MCP server upstream. |
+| `READONLY` | `false` | Từ chối các yêu cầu API dashboard có thay đổi dữ liệu. `GET` và `${basePath}/tools/*` vẫn được cho phép. |
+| `DISABLE_WEB` | `false` | Bỏ qua việc phục vụ dashboard tích hợp. Các route API và MCP transport vẫn hoạt động. |
+| `TRUST_PROXY` | tự động | Cài đặt `trust proxy` của Express. Chấp nhận `true`, `false`, số bước (`1`, `2`, ...), hoặc tên như `loopback,linklocal,uniquelocal`. Mặc định là `1` trong Docker/Kubernetes, `false` trong các trường hợp khác. |
+| `MCPHUB_SETTING_PATH` | `mcp_settings.json` | Ghi đè đường dẫn của file cài đặt được sử dụng bởi chế độ lưu trữ file. |
+| `NODE_ENV` | `development` | `development` / `production` / `test`. |
+| `DEBUG` | `false` | Đặt thành `true` để bật ghi log chi tiết khi tìm đường dẫn frontend. |
+
+## Xác thực
+
+| Biến | Mặc định | Mô tả |
+| --- | --- | --- |
+| `ADMIN_PASSWORD` | ngẫu nhiên | Mật khẩu được tạo cho người dùng `admin` khởi tạo khi chưa có người dùng nào. Nếu không đặt, mật khẩu ngẫu nhiên 24 ký tự được tạo và in ra log. |
+| `JWT_SECRET` | ngẫu nhiên theo tiến trình | Khóa bí mật dùng để ký JWT được phát hành bởi `/api/auth/login`. Xem cảnh báo bên dưới -- giá trị này **phải** được đặt rõ ràng trong mọi môi trường không phải development. |
+
+<Warning>
+  **`JWT_SECRET` phải được đặt thành một giá trị cố định, có entropy cao (>= 32 byte ngẫu nhiên) trong môi trường staging và production.** Nếu để trống, MCPHub tạo khóa bí mật ngẫu nhiên mới mỗi khi tiến trình khởi động, có nghĩa là: mỗi lần khởi động lại sẽ vô hiệu hóa tất cả phiên và bearer token đang tồn tại; các instance chạy song song không thể chia sẻ phiên vì mỗi bản sao ký bằng khóa riêng; và việc khởi động lại CI / container sẽ âm thầm đăng xuất mọi người. Tạo một giá trị bằng `openssl rand -hex 32` và lưu trữ trong trình quản lý bí mật của bạn. Xử lý nó như bất kỳ khóa mật mã dài hạn nào khác -- việc xoay vòng yêu cầu vô hiệu hóa các JWT đang tồn tại.
+</Warning>
+
+### Better Auth (đăng nhập mạng xã hội tùy chọn)
+
+Better Auth được khởi tạo một lần khi tiến trình khởi động trong `src/betterAuth.ts`. Vì vậy, việc thay đổi bất kỳ cài đặt Better Auth nào vẫn yêu cầu khởi động lại.
+
+Đối với các cài đặt Better Auth không bí mật, MCPHub giải quyết giá trị theo thứ tự sau:
+
+1. Biến môi trường `BETTER_AUTH_*`
+2. `systemConfig.auth.betterAuth` (từ `mcp_settings.json` hoặc cấu hình hệ thống lưu trong database)
+3. Giá trị mặc định tích hợp
+
+Thông tin xác thực của nhà cung cấp chỉ được cấu hình qua biến môi trường.
+
+<Note>
+  Better Auth hiện tại yêu cầu lưu trữ bằng PostgreSQL trong MCPHub. Trong thực tế, điều này có nghĩa là `DB_URL` phải được cấu hình; chế độ chỉ dùng file không hỗ trợ phiên Better Auth.
+</Note>
+
+| Biến | Mô tả |
+| --- | --- |
+| `BETTER_AUTH_ENABLED` | Công tắc chính cho Better Auth. Better Auth vẫn tự động bị vô hiệu hóa khi MCPHub không ở chế độ database hoặc khi không có nhà cung cấp nào có đủ thông tin xác thực. |
+| `BETTER_AUTH_URL` | URL cơ sở công khai dùng để xây dựng URI chuyển hướng của Better Auth. Giá trị này hiện có ưu tiên hơn `systemConfig.install.baseUrl`. Origin của nó cũng được tự động thêm vào danh sách origin tin cậy. |
+| `BETTER_AUTH_BASE_PATH` | Đường dẫn mount cho trình xử lý Better Auth. Mặc định là `/api/auth/better`. |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | Các origin bổ sung được phép bắt đầu luồng đăng nhập Better Auth. Chấp nhận danh sách phân cách bằng dấu phẩy, khoảng trắng, hoặc mảng JSON. Khi bỏ qua, MCPHub vẫn tự động tin cậy các origin từ `BETTER_AUTH_URL` và `systemConfig.install.baseUrl`. |
+| `BETTER_AUTH_GOOGLE_ENABLED` | Bật hoặc tắt nhà cung cấp Google sau khi có thông tin xác thực. Mặc định là `true`. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Thông tin xác thực ứng dụng Google OAuth. |
+| `BETTER_AUTH_GITHUB_ENABLED` | Bật hoặc tắt nhà cung cấp GitHub sau khi có thông tin xác thực. Mặc định là `true`. |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Thông tin xác thực ứng dụng GitHub OAuth. |
+| `BETTER_AUTH_OIDC_ENABLED` | Bật hoặc tắt nhà cung cấp OIDC chung. Mặc định là `false`. |
+| `BETTER_AUTH_OIDC_PROVIDER_ID` | Định danh nhà cung cấp được truyền cho plugin OAuth chung của Better Auth. Mặc định là `oidc`. |
+| `BETTER_AUTH_OIDC_DISCOVERY_URL` | URL Discovery cho nhà phát hành OIDC nội bộ (ví dụ Keycloak, Authentik, hoặc Dex). |
+| `OIDC_DISCOVERY_URL` | Bí danh cũ cho `BETTER_AUTH_OIDC_DISCOVERY_URL`. Vẫn hữu ích cho việc nội suy `${OIDC_DISCOVERY_URL}` trong `mcp_settings.json`. |
+| `BETTER_AUTH_OIDC_SCOPES` | Các scope tùy chỉnh được yêu cầu cho nhà cung cấp OIDC nội bộ. Chấp nhận danh sách phân cách bằng dấu phẩy, khoảng trắng, hoặc mảng JSON. Mặc định là `openid profile email`. |
+| `BETTER_AUTH_OIDC_PKCE` | Bật hoặc tắt PKCE cho nhà cung cấp OIDC nội bộ. Mặc định là `true`. |
+| `BETTER_AUTH_OIDC_PROMPT` | Tham số `prompt` tùy chọn cho nhà cung cấp OIDC nội bộ (`login`, `consent`, `select_account`, v.v.). |
+| `OIDC_CLIENT_ID` / `OIDC_CLIENT_SECRET` | Thông tin xác thực client cho nhà cung cấp OIDC nội bộ như Keycloak, Authentik, hoặc Dex. |
+
+Bạn vẫn có thể lưu các cài đặt Better Auth không bí mật trong `systemConfig.auth.betterAuth`, nhưng các biến `BETTER_AUTH_*` hiện sẽ ghi đè các giá trị đó khi khởi động. Ví dụ đầy đủ chỉ dùng biến môi trường cho OIDC nội bộ như sau:
+
+```env
+BETTER_AUTH_ENABLED=true
+BETTER_AUTH_URL=https://mcphub.example.com
+BETTER_AUTH_BASE_PATH=/api/auth/better
+BETTER_AUTH_TRUSTED_ORIGINS=https://dashboard.example.com,https://admin.example.com
+
+BETTER_AUTH_OIDC_ENABLED=true
+BETTER_AUTH_OIDC_PROVIDER_ID=local-oidc
+BETTER_AUTH_OIDC_DISCOVERY_URL=https://auth.example.com/.well-known/openid-configuration
+BETTER_AUTH_OIDC_SCOPES=openid,profile,email
+BETTER_AUTH_OIDC_PKCE=true
+BETTER_AUTH_OIDC_PROMPT=login
+OIDC_CLIENT_ID=your-oidc-client-id
+OIDC_CLIENT_SECRET=your-oidc-client-secret
+```
+
+## Lưu trữ
+
+MCPHub chọn lưu trữ file hoặc database khi khởi động:
+
+```
+useDatabase = (USE_DB === 'true') OR (USE_DB unset AND DB_URL is set)
+```
+
+| Biến | Mặc định | Mô tả |
+| --- | --- | --- |
+| `USE_DB` | không đặt | Bắt buộc chế độ database (`true`) hoặc chế độ file (`false`). |
+| `DB_URL` | không đặt | URL kết nối PostgreSQL. Bắt buộc cho chế độ database. |
+| `USE_DAO_LAYER` | không đặt | Bắt buộc tầng DAO ngay cả trong chế độ file (nâng cao; thường không cần thiết). |
+| `DB_POOL_SIZE` | `10` | Kích thước pool kết nối TypeORM tối đa. |
+| `DB_POOL_IDLE_TIMEOUT` | `30000` | Thời gian chờ kết nối pool nhàn rỗi (ms). |
+| `DB_CONNECTION_TIMEOUT` | `30000` | Thời gian chờ kết nối ban đầu (ms). |
+| `DB_CONNECTION_RETRY_DELAY` | `2000` | Độ trễ cơ sở giữa các lần thử lại kết nối (ms). |
+| `DB_MAX_CONNECTION_RETRIES` | `5` | Số lần thử lại kết nối tối đa khi khởi động. |
+| `DB_ENABLE_HEALTH_CHECK` | `true` | Chạy kiểm tra sức khỏe DB định kỳ (được sử dụng bởi `/health`). |
+| `DB_HEALTH_CHECK_INTERVAL` | `30000` | Khoảng thời gian kiểm tra sức khỏe (ms). |
+
+Xem [Cấu hình Database](/vi/configuration/database-configuration) để biết hướng dẫn thiết lập đầy đủ.
+
+## Smart Routing và embeddings
+
+Smart Routing thực hiện tìm kiếm vector trên các công cụ upstream để chỉ hiển thị một số ít công cụ phù hợp nhất cho một truy vấn nhất định. Nó yêu cầu Postgres + pgvector và một endpoint embedding.
+
+| Biến | Mặc định | Mô tả |
+| --- | --- | --- |
+| `SMART_ROUTING_ENABLED` | `false` | Công tắc chính cho smart routing. |
+| `SMART_ROUTING_EMBEDDING_PROVIDER` | `openai` | Nhà cung cấp embedding. Hiện tại là `openai` hoặc `azure_openai`. |
+| `SMART_ROUTING_EMBEDDING_ENCODING_FORMAT` | mặc định của nhà cung cấp | Ghi đè `encoding_format` được truyền đến API embedding. |
+| `SMART_ROUTING_BASE_PACING_DELAY_MS` | `0` | Độ trễ cơ sở (ms) áp dụng giữa các yêu cầu embedding để tránh giới hạn tốc độ. |
+| `SMART_ROUTING_PROGRESSIVE_DISCLOSURE` | không đặt | Khi đặt, hiển thị metadata công cụ tiết lộ dần dần (xem tài liệu Smart Routing). |
+| `SMART_ROUTING_SERVER_DESCRIPTION_MODE` | `names` | Kiểm soát cách `search_tools` liệt kê các server khả dụng: `names` chỉ hiện tên server, `full` bao gồm cả mô tả/hướng dẫn server khi có. |
+| `EMBEDDING_MODEL` | `text-embedding-3-small` | Tên mô hình embedding. |
+| `EMBEDDING_MAX_TOKENS` | theo mô hình | Ghi đè giới hạn cắt token trước khi embedding. Hữu ích để khớp với kích thước batch của server suy luận nội bộ. |
+
+### OpenAI
+
+| Biến | Mô tả |
+| --- | --- |
+| `OPENAI_API_KEY` | Khóa API. |
+| `OPENAI_API_BASE_URL` | Ghi đè URL cơ sở (đặt giá trị này cho bất kỳ endpoint tương thích OpenAI nào, ví dụ LocalAI). |
+
+### Azure OpenAI
+
+| Biến | Mô tả |
+| --- | --- |
+| `AZURE_OPENAI_API_KEY` | Khóa API. |
+| `AZURE_OPENAI_ENDPOINT` | Endpoint tài nguyên (ví dụ `https://my-resource.openai.azure.com`). |
+| `AZURE_OPENAI_API_VERSION` | Phiên bản API (ví dụ `2024-02-01`). |
+| `AZURE_OPENAI_EMBEDDING_DEPLOYMENT` | Tên deployment. |
+| `AZURE_OPENAI_EMBEDDING_MODEL` | Mô hình OpenAI cơ sở mà deployment ánh xạ tới (ví dụ `text-embedding-3-small`). Được sử dụng để chọn tokenizer và giới hạn. |
+
+## MCPRouter (danh mục upstream tùy chọn)
+
+| Biến | Mô tả |
+| --- | --- |
+| `MCPROUTER_API_KEY` | Khóa API cho danh mục MCPRouter cloud. |
+| `MCPROUTER_API_BASE` | Ghi đè URL cơ sở API (mặc định `https://api.mcprouter.to/v1`). |
+| `MCPROUTER_REFERER` | Header `Referer` tùy chọn gửi trong các yêu cầu MCPRouter. |
+| `MCPROUTER_TITLE` | Header `Title` tùy chọn gửi trong các yêu cầu MCPRouter. |
+
+## Ví dụ cấu hình
+
+### Môi trường phát triển
+
+```env
+NODE_ENV=development
+PORT=3000
+JWT_SECRET=dev-secret-key
+```
+
+### Môi trường production với database + Smart Routing
+
+```env
+NODE_ENV=production
+PORT=3000
+BASE_PATH=
+JWT_SECRET=replace-with-32+-random-bytes
+
+USE_DB=true
+DB_URL=postgresql://mcphub:secret@db:5432/mcphub
+
+SMART_ROUTING_ENABLED=true
+OPENAI_API_KEY=sk-...
+EMBEDDING_MODEL=text-embedding-3-small
+```
+
+## Thứ tự tải
+
+MCPHub tải biến theo thứ tự sau; nguồn sau ghi đè nguồn trước:
+
+1. Biến môi trường hệ thống.
+2. `.env.local` (được gitignore).
+3. `.env.{NODE_ENV}` (ví dụ `.env.production`).
+4. `.env`.
+
+`dotenv-expand` được bật, nên phép nội suy `${VAR}` hoạt động trong các file `.env*`.
+
+## Các phương pháp bảo mật tốt nhất
+
+1. Không bao giờ commit bí mật -- các file `.env*` được gitignore theo mặc định; hãy giữ nguyên như vậy.
+2. Luôn đặt `JWT_SECRET` rõ ràng trong môi trường production.
+3. Xoay vòng các bearer key (`/api/auth/keys`) và OAuth client secret định kỳ.
+4. Sử dụng Docker / Kubernetes secrets cho việc triển khai container thay vì dùng tham số `-e` thô.

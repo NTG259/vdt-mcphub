@@ -1,4 +1,4 @@
-import { addInterceptor, removeInterceptor, type FetchInterceptor } from './fetchInterceptor';
+import { addInterceptor, type FetchInterceptor } from './fetchInterceptor';
 
 // Token key in localStorage
 const TOKEN_KEY = 'mcphub_token';
@@ -64,11 +64,6 @@ export const installAuthInterceptor = (): void => {
   addInterceptor(authInterceptor);
 };
 
-// Uninstall the auth interceptor
-export const uninstallAuthInterceptor = (): void => {
-  removeInterceptor(authInterceptor);
-};
-
 // Logging interceptor for development
 export const loggingInterceptor: FetchInterceptor = {
   request: async (url: string, config: RequestInit) => {
@@ -94,7 +89,3 @@ export const installLoggingInterceptor = (): void => {
   }
 };
 
-// Uninstall the logging interceptor
-export const uninstallLoggingInterceptor = (): void => {
-  removeInterceptor(loggingInterceptor);
-};

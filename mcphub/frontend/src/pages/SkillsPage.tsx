@@ -1,0 +1,848 @@
+import React, { useState, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { BuiltinPrompt, BuiltinResource, PromptArgument } from '@/types';
+import { useBuiltinPromptData } from '@/hooks/useBuiltinPromptData';
+import { useBuiltinResourceData } from '@/hooks/useBuiltinResourceData';
+import { useAuth } from '@/contexts/AuthContext';
+import {
+  Edit,
+  Trash,
+  Plus,
+  Wand2,
+  X,
+  ChevronDown,
+  ChevronRight,
+  FlaskConical,
+  Search,
+} from 'lucide-react';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { StatusDot } from '@/components/ui/StatusDot';
+
+function slugify(text: string): string {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/[\s]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+interface SkillFormDialogProps {
+  prompt?: BuiltinPrompt | null;
+  resources: BuiltinResource[];
+  onSave: (data: Omit<BuiltinPrompt, 'id'>) => Promise<{ success: boolean; message?: string }>;
+  onCancel: () => void;
+}
+
+const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
+  prompt,
+  resources,
+  onSave,
+  onCancel,
+}) => {
+  const { t } = useTranslation();
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const isEditing = !!prompt;
+
+  const [title, setTitle] = useState(prompt?.title || '');
+  const [name, setName] = useState(prompt?.name || '');
+  const [nameManuallyEdited, setNameManuallyEdited] = useState(isEditing);
+  const [description, setDescription] = useState(prompt?.description || '');
+  const [template, setTemplate] = useState(prompt?.template || '');
+  const [enabled, setEnabled] = useState(isEditing ? prompt?.enabled !== false : false);
+  const [args, setArgs] = useState<PromptArgument[]>(prompt?.arguments || []);
+  const [selectedResources, setSelectedResources] = useState<string[]>(prompt?.resources || []);
+  const [tags, setTags] = useState<string[]>(prompt?.tags || []);
+  const [newTag, setNewTag] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const handleTitleChange = (value: string) => {
+    setTitle(value);
+    if (!nameManuallyEdited && !isEditing) {
+      setName(slugify(value));
+    }
+  };
+
+  const handleAddArg = () => {
+    setArgs([...args, { name: '', description: '', required: false }]);
+  };
+
+  const handleRemoveArg = (index: number) => {
+    setArgs(args.filter((_, i) => i !== index));
+  };
+
+  const handleArgChange = (index: number, field: keyof PromptArgument, value: string | boolean) => {
+    setArgs(args.map((a, i) => (i === index ? { ...a, [field]: value } : a)));
+  };
+
+  const handleAddTag = () => {
+    const tag = newTag.trim().toLowerCase();
+    if (tag && !tags.includes(tag)) {
+      setTags([...tags, tag]);
+      setNewTag('');
+    }
+  };
+
+  const handleRemoveTag = (tag: string) => {
+    setTags(tags.filter((t) => t !== tag));
+  };
+
+  const handleToggleResource = (uri: string) => {
+    setSelectedResources((prev) =>
+      prev.includes(uri) ? prev.filter((r) => r !== uri) : [...prev, uri],
+    );
+  };
+
+  const warnings = useMemo(() => {
+    const msgs: string[] = [];
+    const placeholders = new Set<string>();
+    let match;
+    const re = /\{\{(\w+)\}\}/g;
+    while ((match = re.exec(template)) !== null) {
+      placeholders.add(match[1]);
+    }
+    const argNames = new Set(args.map((a) => a.name.trim()).filter(Boolean));
+    for (const ph of placeholders) {
+      if (!argNames.has(ph)) {
+        msgs.push(t('skills.warningPlaceholderNoArg', { name: ph }));
+      }
+    }
+    for (const an of argNames) {
+      if (!placeholders.has(an)) {
+        msgs.push(t('skills.warningArgUnused', { name: an }));
+      }
+    }
+    const seenNames = new Set<string>();
+    for (const a of args) {
+      const n = a.name.trim();
+      if (n && seenNames.has(n)) {
+        msgs.push(t('skills.warningArgDuplicate', { name: n }));
+      }
+      if (n) seenNames.add(n);
+    }
+    return msgs;
+  }, [template, args, t]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!title.trim()) {
+      setError(t('skills.titleRequired'));
+      return;
+    }
+    if (!name.trim()) {
+      setError(t('skills.nameRequired'));
+      return;
+    }
+    if (!template.trim()) {
+      setError(t('skills.instructionsRequired'));
+      return;
+    }
+
+    const trimmedArgs = args
+      .map((a) => ({ ...a, name: a.name.trim() }))
+      .filter((a) => a.name);
+    const argNameSet = new Set<string>();
+    for (const a of trimmedArgs) {
+      if (argNameSet.has(a.name)) {
+        setError(t('skills.warningArgDuplicate', { name: a.name }));
+        return;
+      }
+      argNameSet.add(a.name);
+    }
+
+    setIsSubmitting(true);
+    try {
+      const data: Omit<BuiltinPrompt, 'id'> = {
+        type: 'skill',
+        name: name.trim(),
+        title: title.trim(),
+        description: description.trim() || (isEditing ? null as any : undefined),
+        template,
+        arguments: trimmedArgs.length > 0 ? trimmedArgs : (isEditing ? [] : undefined),
+        enabled,
+        resources: selectedResources.length > 0 ? selectedResources : (isEditing ? [] : undefined),
+        tags: tags.length > 0 ? tags : (isEditing ? [] : undefined),
+      };
+      const result = await onSave(data);
+      if (!result.success) {
+        setError(result.message || t('skills.saveError'));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('skills.saveError'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const enabledResources = resources.filter((r) => r.enabled !== false);
+
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-gray-800 p-8 rounded-xl shadow-2xl max-w-3xl w-full mx-4 border border-gray-100 dark:border-gray-700 max-h-[90vh] overflow-y-auto">
+        <form onSubmit={handleSubmit}>
+          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6">
+            {isEditing ? t('skills.edit') : t('skills.addNew')}
+          </h2>
+
+          {error && (
+            <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded-md">
+              <p className="text-sm font-medium">{error}</p>
+            </div>
+          )}
+
+          <div className="space-y-5">
+            {/* Title */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('skills.title')} <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={title}
+                onChange={(e) => handleTitleChange(e.target.value)}
+                placeholder={t('skills.titlePlaceholder')}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200"
+                required
+                disabled={isSubmitting}
+              />
+            </div>
+
+            {/* Description */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('skills.description')}
+              </label>
+              <input
+                type="text"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={t('skills.descriptionPlaceholder')}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200"
+                disabled={isSubmitting}
+              />
+            </div>
+
+            {/* Instructions (template) */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('skills.instructions')} <span className="text-red-500">*</span>
+              </label>
+              <textarea
+                value={template}
+                onChange={(e) => setTemplate(e.target.value)}
+                placeholder={t('skills.instructionsPlaceholder')}
+                rows={6}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm transition-all duration-200"
+                required
+                disabled={isSubmitting}
+              />
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {t('skills.instructionsHint')}
+              </p>
+            </div>
+
+            {/* Resources */}
+            {enabledResources.length > 0 && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                  {t('skills.resources')}
+                </label>
+                <div className="space-y-1.5">
+                  {enabledResources.map((r) => (
+                    <label
+                      key={r.id}
+                      className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedResources.includes(r.uri)}
+                        onChange={() => handleToggleResource(r.uri)}
+                        disabled={isSubmitting}
+                        className="text-blue-600"
+                      />
+                      <span>{r.name || r.uri}</span>
+                      {r.name && (
+                        <span className="hub-mono text-xs" style={{ color: 'var(--hub-ink-3)' }}>
+                          {r.uri}
+                        </span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Tags */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('skills.tags')}
+              </label>
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {tags.map((tag) => (
+                  <span key={tag} className="hub-tag accent flex items-center gap-1" style={{ fontSize: 11 }}>
+                    {tag}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveTag(tag)}
+                      className="hover:opacity-70"
+                      disabled={isSubmitting}
+                    >
+                      <X size={10} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newTag}
+                  onChange={(e) => setNewTag(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddTag();
+                    }
+                  }}
+                  placeholder={t('skills.tagPlaceholder')}
+                  className="flex-1 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  disabled={isSubmitting}
+                />
+                <button
+                  type="button"
+                  onClick={handleAddTag}
+                  className="hub-btn sm"
+                  disabled={isSubmitting || !newTag.trim()}
+                >
+                  {t('skills.addTag')}
+                </button>
+              </div>
+            </div>
+
+            {/* Arguments (Input Contract) */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {t('skills.inputContract')}
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAddArg}
+                  className="text-blue-600 hover:text-blue-800 text-sm flex items-center"
+                  disabled={isSubmitting}
+                >
+                  <Plus size={14} className="mr-1" />
+                  {t('skills.addArgument')}
+                </button>
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                {t('skills.inputContractHint')}
+              </p>
+              {args.map((arg, index) => (
+                <div key={index} className="flex items-start gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={arg.name}
+                    onChange={(e) => handleArgChange(index, 'name', e.target.value)}
+                    placeholder={t('skills.argName')}
+                    className="flex-1 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    disabled={isSubmitting}
+                  />
+                  <input
+                    type="text"
+                    value={arg.description || ''}
+                    onChange={(e) => handleArgChange(index, 'description', e.target.value)}
+                    placeholder={t('skills.argDescription')}
+                    className="flex-1 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    disabled={isSubmitting}
+                  />
+                  <label className="flex items-center text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                    <input
+                      type="checkbox"
+                      checked={arg.required || false}
+                      onChange={(e) => handleArgChange(index, 'required', e.target.checked)}
+                      className="mr-1"
+                      disabled={isSubmitting}
+                    />
+                    {t('skills.argRequired')}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveArg(index)}
+                    className="text-red-500 hover:text-red-700 p-1"
+                    disabled={isSubmitting}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            {/* Enabled */}
+            <div className="flex items-center pt-2">
+              <input
+                type="checkbox"
+                id="enabled"
+                checked={enabled}
+                onChange={(e) => setEnabled(e.target.checked)}
+                className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                disabled={isSubmitting}
+              />
+              <label
+                htmlFor="enabled"
+                className="ml-2 block text-sm text-gray-700 dark:text-gray-300"
+              >
+                {t('skills.enabled')}
+              </label>
+            </div>
+
+            {/* Advanced — technical name */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                className="flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+              >
+                {showAdvanced ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                {t('skills.advanced')}
+              </button>
+              {showAdvanced && (
+                <div className="mt-2 p-3 rounded-lg border border-gray-200 dark:border-gray-600" style={{ background: 'var(--hub-bg-2)' }}>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    {t('skills.technicalName')}
+                  </label>
+                  <input
+                    type="text"
+                    value={name}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setNameManuallyEdited(true);
+                    }}
+                    placeholder={t('skills.namePlaceholder')}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200 hub-mono text-sm"
+                    disabled={isSubmitting || isEditing}
+                  />
+                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                    {t('skills.technicalNameHint')}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {warnings.length > 0 && (
+            <div className="mt-4 p-3 rounded-lg border border-yellow-300 bg-yellow-50 dark:bg-yellow-900/20 dark:border-yellow-700">
+              {warnings.map((w, i) => (
+                <p key={i} className="text-xs text-yellow-700 dark:text-yellow-400">{w}</p>
+              ))}
+            </div>
+          )}
+
+          <div className="flex justify-end space-x-2 mt-6">
+            <button type="button" onClick={onCancel} className="hub-btn" disabled={isSubmitting}>
+              {t('common.cancel')}
+            </button>
+            <button type="submit" disabled={isSubmitting} className="hub-btn primary">
+              {isSubmitting ? t('common.saving') : t('common.save')}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+const SkillsPage: React.FC = () => {
+  const { t } = useTranslation();
+  const { auth } = useAuth();
+  const { prompts, loading, error, setError, addPrompt, editPrompt, removePrompt } =
+    useBuiltinPromptData();
+  const { resources } = useBuiltinResourceData();
+
+  const [showForm, setShowForm] = useState(false);
+  const [editingPrompt, setEditingPrompt] = useState<BuiltinPrompt | null>(null);
+  const [promptToDelete, setPromptToDelete] = useState<BuiltinPrompt | null>(null);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+
+  // Filters
+  const [filterTag, setFilterTag] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const isAdmin = auth.user?.isAdmin;
+
+  const skills = useMemo(() => prompts.filter((p) => p.type === 'skill'), [prompts]);
+
+  const allTags = useMemo(() => {
+    const tagSet = new Set<string>();
+    skills.forEach((p) => p.tags?.forEach((tag) => tagSet.add(tag)));
+    return Array.from(tagSet).sort();
+  }, [skills]);
+
+  const filteredSkills = useMemo(() => {
+    return skills.filter((p) => {
+      if (filterTag && (!p.tags || !p.tags.includes(filterTag))) return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        const matches =
+          p.name.toLowerCase().includes(q) ||
+          (p.title || '').toLowerCase().includes(q) ||
+          (p.description || '').toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      return true;
+    });
+  }, [skills, filterTag, searchQuery]);
+
+  const resourcesByUri = useMemo(() => {
+    const map = new Map<string, BuiltinResource>();
+    resources.forEach((r) => map.set(r.uri, r));
+    return map;
+  }, [resources]);
+
+  const toggleExpand = (id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleCreate = async (data: Omit<BuiltinPrompt, 'id'>) => {
+    const result = await addPrompt(data);
+    if (result.success) {
+      setShowForm(false);
+    }
+    return result;
+  };
+
+  const handleEdit = async (data: Omit<BuiltinPrompt, 'id'>) => {
+    if (!editingPrompt) return { success: false, message: 'No skill selected' };
+    const result = await editPrompt(editingPrompt.id, data);
+    if (result.success) {
+      setEditingPrompt(null);
+    }
+    return result;
+  };
+
+  const handleConfirmDelete = async () => {
+    if (promptToDelete) {
+      await removePrompt(promptToDelete.id);
+      setPromptToDelete(null);
+    }
+  };
+
+  return (
+    <div>
+      <div className="flex items-end justify-between gap-4 mb-6">
+        <div>
+          <h1 className="hub-h1">{t('pages.skills.title')}</h1>
+          <p className="hub-sub">
+            <span className="hub-num">{skills.length}</span> {t('nav.skills').toLowerCase()}
+          </p>
+        </div>
+        {isAdmin && (
+          <button onClick={() => setShowForm(true)} className="hub-btn primary">
+            <Plus size={13} /> {t('skills.add')}
+          </button>
+        )}
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        {allTags.length > 0 && (
+          <select
+            value={filterTag}
+            onChange={(e) => setFilterTag(e.target.value)}
+            className="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">{t('skills.filterAllTags')}</option>
+            {allTags.map((tag) => (
+              <option key={tag} value={tag}>
+                {tag}
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="relative flex-1 min-w-[180px]">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t('skills.searchPlaceholder')}
+            className="w-full pl-8 pr-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+      </div>
+
+      {error && (
+        <div
+          className="hub-card flex items-center justify-between gap-3 mb-4"
+          style={{
+            padding: '10px 14px',
+            borderColor: 'oklch(0.85 0.1 25)',
+            background: 'oklch(0.97 0.03 25)',
+            color: 'oklch(0.4 0.18 25)',
+          }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <X size={14} className="flex-shrink-0" />
+            <span className="truncate text-[13px]">{error}</span>
+          </div>
+          <button className="hub-icon-btn sm" onClick={() => setError(null)}>
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="hub-card p-10 text-center" style={{ color: 'var(--hub-ink-3)' }}>
+          {t('app.loading')}
+        </div>
+      ) : filteredSkills.length === 0 ? (
+        <div className="hub-card p-10 text-center" style={{ color: 'var(--hub-ink-3)' }}>
+          <div className="flex flex-col items-center gap-3">
+            <div
+              className="grid place-items-center"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 10,
+                border: '1px solid var(--hub-line)',
+                background: 'var(--hub-bg-2)',
+              }}
+            >
+              <Wand2 size={18} />
+            </div>
+            <div className="font-medium" style={{ color: 'var(--hub-ink-2)', fontSize: 13 }}>
+              {t('skills.noSkills')}
+            </div>
+            {isAdmin && (
+              <button
+                onClick={() => setShowForm(true)}
+                className="hub-btn ghost sm"
+                style={{ color: 'var(--hub-accent)' }}
+              >
+                {t('skills.addFirst')}
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="hub-card overflow-hidden">
+          {filteredSkills.map((skill, idx) => {
+            const isExpanded = expandedIds.has(skill.id);
+            const enabled = skill.enabled !== false;
+            return (
+              <div
+                key={skill.id}
+                style={{ borderTop: idx === 0 ? 0 : '1px solid var(--hub-line-2)' }}
+              >
+                <div
+                  className="flex items-center justify-between cursor-pointer transition-colors hover:bg-[var(--hub-surface-hover)]"
+                  style={{ padding: '12px 16px' }}
+                  onClick={() => toggleExpand(skill.id)}
+                >
+                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                    <ChevronDown
+                      size={12}
+                      style={{
+                        color: 'var(--hub-ink-3)',
+                        transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+                        transition: 'transform 0.15s',
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className="font-medium truncate"
+                          style={{
+                            fontSize: 13.5,
+                            color: enabled ? 'var(--hub-ink)' : 'var(--hub-ink-3)',
+                          }}
+                        >
+                          {skill.title || skill.name}
+                        </span>
+                        <span
+                          className="hub-mono"
+                          style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}
+                        >
+                          {skill.name}
+                        </span>
+                        <StatusDot
+                          kind={enabled ? 'ok' : 'muted'}
+                          label={enabled ? t('skills.active') : t('skills.inactive')}
+                        />
+                      </div>
+                      {skill.description && (
+                        <div
+                          className="truncate mt-0.5"
+                          style={{ fontSize: 12, color: 'var(--hub-ink-3)' }}
+                        >
+                          {skill.description}
+                        </div>
+                      )}
+                      {/* Tags */}
+                      {skill.tags && skill.tags.length > 0 && (
+                        <div
+                          className="flex items-center gap-1.5 mt-1 flex-wrap"
+                          style={{ fontSize: 11.5 }}
+                        >
+                          {skill.tags.map((tag) => (
+                            <span key={tag} className="hub-tag" style={{ fontSize: 10 }}>
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {/* Resources */}
+                      {skill.resources && skill.resources.length > 0 && (
+                        <div
+                          className="truncate mt-0.5"
+                          style={{ fontSize: 11.5, color: 'var(--hub-ink-3)' }}
+                        >
+                          {t('skills.resources')}:{' '}
+                          {skill.resources
+                            .map((uri) => {
+                              const r = resourcesByUri.get(uri);
+                              return r?.name || uri;
+                            })
+                            .join(', ')}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 ml-3">
+                    {isAdmin && (
+                      <>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingPrompt(skill);
+                          }}
+                          className="hub-icon-btn sm"
+                          title={t('skills.edit')}
+                        >
+                          <Edit size={13} />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setPromptToDelete(skill);
+                          }}
+                          className="hub-icon-btn sm"
+                          title={t('skills.delete')}
+                          style={{ color: 'var(--hub-err)' }}
+                        >
+                          <Trash size={13} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                {isExpanded && (
+                  <div
+                    style={{
+                      padding: '12px 16px 14px 38px',
+                      background: 'var(--hub-bg-2)',
+                      borderTop: '1px solid var(--hub-line-2)',
+                    }}
+                  >
+                    <div>
+                      <div className="hub-sect" style={{ marginBottom: 5 }}>
+                        {t('skills.instructions')}
+                      </div>
+                      <pre
+                        className="hub-mono"
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--hub-ink-2)',
+                          background: 'var(--hub-surface)',
+                          border: '1px solid var(--hub-line)',
+                          borderRadius: 7,
+                          padding: 10,
+                          overflowX: 'auto',
+                          whiteSpace: 'pre-wrap',
+                          margin: 0,
+                        }}
+                      >
+                        {skill.template}
+                      </pre>
+                    </div>
+                    {skill.arguments && skill.arguments.length > 0 && (
+                      <div className="mt-3">
+                        <div className="hub-sect" style={{ marginBottom: 5 }}>
+                          {t('skills.inputContract')}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {skill.arguments.map((arg, i) => (
+                            <div key={i} className="flex items-center gap-1.5 text-[12px]">
+                              <code
+                                className="hub-mono hub-tag accent"
+                                style={{ fontSize: 11 }}
+                              >
+                                {'{{' + arg.name + '}}'}
+                              </code>
+                              {arg.required && (
+                                <span style={{ color: 'var(--hub-err)', fontSize: 11 }}>*</span>
+                              )}
+                              {arg.description && (
+                                <span style={{ color: 'var(--hub-ink-3)' }}>
+                                  — {arg.description}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Add form dialog */}
+      {showForm && (
+        <SkillFormDialog
+          resources={resources}
+          onSave={handleCreate}
+          onCancel={() => setShowForm(false)}
+        />
+      )}
+
+      {/* Edit form dialog */}
+      {editingPrompt && (
+        <SkillFormDialog
+          prompt={editingPrompt}
+          resources={resources}
+          onSave={handleEdit}
+          onCancel={() => setEditingPrompt(null)}
+        />
+      )}
+
+      {/* Delete confirmation */}
+      <ConfirmDialog
+        isOpen={!!promptToDelete}
+        onClose={() => setPromptToDelete(null)}
+        onConfirm={handleConfirmDelete}
+        title={t('skills.confirmDelete')}
+        message={t('skills.deleteWarning', { name: promptToDelete?.name || '' })}
+        variant="danger"
+      />
+    </div>
+  );
+};
+
+export default SkillsPage;

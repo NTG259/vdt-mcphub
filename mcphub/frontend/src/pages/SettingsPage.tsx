@@ -372,18 +372,6 @@ const SettingsPage: React.FC = () => {
     strategy: 'auto',
   });
 
-  // const [tempMCPRouterConfig, setTempMCPRouterConfig] = useState<{
-  //   apiKey: string;
-  //   referer: string;
-  //   title: string;
-  //   baseUrl: string;
-  // }>({
-  //   apiKey: '',
-  //   referer: 'https://www.mcphub.app',
-  //   title: 'MCPHub',
-  //   baseUrl: 'https://api.mcprouter.to/v1',
-  // });
-
   const [tempNameSeparator, setTempNameSeparator] = useState<string>('-');
   const [showAddBearerKeyForm, setShowAddBearerKeyForm] = useState(false);
   const [createdBearerToken, setCreatedBearerToken] = useState('');
@@ -398,7 +386,6 @@ const SettingsPage: React.FC = () => {
     setTempRoutingConfig,
     installConfig: savedInstallConfig,
     toolResultCompressionConfig,
-    // mcpRouterConfig,
     nameSeparator,
     enableSessionRebuild,
     loading,
@@ -407,7 +394,6 @@ const SettingsPage: React.FC = () => {
     updateInstallConfig,
     updateToolResultCompressionConfig,
     updateToolResultCompressionConfigBatch,
-    // updateMCPRouterConfig,
     updateNameSeparator,
     updateSessionRebuild,
     exportMCPSettings,
@@ -433,18 +419,6 @@ const SettingsPage: React.FC = () => {
       });
     }
   }, [toolResultCompressionConfig]);
-
-  // // Update local tempMCPRouterConfig when mcpRouterConfig changes
-  // useEffect(() => {
-  //   if (mcpRouterConfig) {
-  //     setTempMCPRouterConfig({
-  //       apiKey: mcpRouterConfig.apiKey || '',
-  //       referer: mcpRouterConfig.referer || 'https://www.mcphub.app',
-  //       title: mcpRouterConfig.title || 'MCPHub',
-  //       baseUrl: mcpRouterConfig.baseUrl || 'https://api.mcprouter.to/v1',
-  //     });
-  //   }
-  // }, [mcpRouterConfig]);
 
   // Update local tempNameSeparator when nameSeparator changes
   useEffect(() => {
@@ -485,7 +459,6 @@ const SettingsPage: React.FC = () => {
     routingConfig: false,
     installConfig: false,
     toolResultCompressionConfig: false,
-    // mcpRouterConfig: false,
     nameSeparator: false,
     password: false,
     exportConfig: false,
@@ -497,7 +470,6 @@ const SettingsPage: React.FC = () => {
       | 'routingConfig'
       | 'installConfig'
       | 'toolResultCompressionConfig'
-      // | 'mcpRouterConfig'
       | 'nameSeparator'
       | 'password'
       | 'exportConfig'
@@ -583,20 +555,6 @@ const SettingsPage: React.FC = () => {
       setIsClearingCache(false);
     }
   };
-
-  // const handleMCPRouterConfigChange = (
-  //   key: 'apiKey' | 'referer' | 'title' | 'baseUrl',
-  //   value: string,
-  // ) => {
-  //   setTempMCPRouterConfig({
-  //     ...tempMCPRouterConfig,
-  //     [key]: value,
-  //   });
-  // };
-
-  // const saveMCPRouterConfig = async (key: 'apiKey' | 'referer' | 'title' | 'baseUrl') => {
-  //   await updateMCPRouterConfig(key, tempMCPRouterConfig[key]);
-  // };
 
   const saveNameSeparator = async () => {
     await updateNameSeparator(tempNameSeparator);

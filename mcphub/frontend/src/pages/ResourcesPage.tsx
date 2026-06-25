@@ -1,20 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BuiltinResource } from '@/types';
+import { BuiltinResource, ResourceType } from '@/types';
 import { useBuiltinResourceData } from '@/hooks/useBuiltinResourceData';
 import { useAuth } from '@/contexts/AuthContext';
-import { Edit, Trash, Plus, FileText, X, ChevronDown } from 'lucide-react';
+import { Edit, Trash, Plus, FileText, X, ChevronDown, Search } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { StatusDot } from '@/components/ui/StatusDot';
 
-// Form dialog for creating/editing a built-in resource
 interface ResourceFormDialogProps {
   resource?: BuiltinResource | null;
   onSave: (data: Omit<BuiltinResource, 'id'>) => Promise<{ success: boolean; message?: string }>;
   onCancel: () => void;
 }
 
-const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({ resource, onSave, onCancel }) => {
+const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
+  resource,
+  onSave,
+  onCancel,
+}) => {
   const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -25,6 +28,7 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({ resource, onSav
   const [mimeType, setMimeType] = useState(resource?.mimeType || 'text/plain');
   const [content, setContent] = useState(resource?.content || '');
   const [enabled, setEnabled] = useState(resource?.enabled !== false);
+  const [resourceType, setResourceType] = useState<ResourceType>(resource?.type || 'static');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,14 +45,16 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({ resource, onSav
 
     setIsSubmitting(true);
     try {
-      const result = await onSave({
+      const data: Omit<BuiltinResource, 'id'> = {
         uri: uri.trim(),
         name: name.trim() || undefined,
         description: description.trim() || undefined,
         mimeType: mimeType.trim() || 'text/plain',
         content,
         enabled,
-      });
+        type: resourceType,
+      };
+      const result = await onSave(data);
       if (!result.success) {
         setError(result.message || t('builtinResources.saveError'));
       }
@@ -74,6 +80,37 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({ resource, onSav
           )}
 
           <div className="space-y-5">
+            {/* Type selection */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                {t('common.type')}
+              </label>
+              <div className="flex gap-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="resourceType"
+                    checked={resourceType === 'static'}
+                    onChange={() => setResourceType('static')}
+                    disabled={isSubmitting}
+                    className="text-blue-600"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Static</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="resourceType"
+                    checked={resourceType === 'safety'}
+                    onChange={() => setResourceType('safety')}
+                    disabled={isSubmitting}
+                    className="text-blue-600"
+                  />
+                  <span className="text-sm text-gray-700 dark:text-gray-300">Safety</span>
+                </label>
+              </div>
+            </div>
+
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 {t('builtinResources.uri')} <span className="text-red-500">*</span>
@@ -155,26 +192,20 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({ resource, onSav
                 className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
                 disabled={isSubmitting}
               />
-              <label htmlFor="enabled" className="ml-2 block text-sm text-gray-700 dark:text-gray-300">
+              <label
+                htmlFor="enabled"
+                className="ml-2 block text-sm text-gray-700 dark:text-gray-300"
+              >
                 {t('builtinResources.enabled')}
               </label>
             </div>
           </div>
 
           <div className="flex justify-end space-x-2 mt-6">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="hub-btn"
-              disabled={isSubmitting}
-            >
+            <button type="button" onClick={onCancel} className="hub-btn" disabled={isSubmitting}>
               {t('common.cancel')}
             </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="hub-btn primary"
-            >
+            <button type="submit" disabled={isSubmitting} className="hub-btn primary">
               {isSubmitting ? t('common.saving') : t('common.save')}
             </button>
           </div>
@@ -187,22 +218,32 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({ resource, onSav
 const ResourcesPage: React.FC = () => {
   const { t } = useTranslation();
   const { auth } = useAuth();
-  const {
-    resources,
-    loading,
-    error,
-    setError,
-    addResource,
-    editResource,
-    removeResource,
-  } = useBuiltinResourceData();
+  const { resources, loading, error, setError, addResource, editResource, removeResource } =
+    useBuiltinResourceData();
 
   const [showForm, setShowForm] = useState(false);
   const [editingResource, setEditingResource] = useState<BuiltinResource | null>(null);
   const [resourceToDelete, setResourceToDelete] = useState<BuiltinResource | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [filterType, setFilterType] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const isAdmin = auth.user?.isAdmin;
+
+  const filteredResources = useMemo(() => {
+    return resources.filter((r) => {
+      if (filterType && (r.type || 'static') !== filterType) return false;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        const matches =
+          r.uri.toLowerCase().includes(q) ||
+          (r.name || '').toLowerCase().includes(q) ||
+          (r.description || '').toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      return true;
+    });
+  }, [resources, filterType, searchQuery]);
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => {
@@ -243,7 +284,8 @@ const ResourcesPage: React.FC = () => {
         <div>
           <h1 className="hub-h1">{t('pages.resources.title')}</h1>
           <p className="hub-sub">
-            <span className="hub-num">{resources.length}</span> {t('nav.resources').toLowerCase()}
+            <span className="hub-num">{resources.length}</span>{' '}
+            {t('nav.resources').toLowerCase()}
           </p>
         </div>
         {isAdmin && (
@@ -251,6 +293,32 @@ const ResourcesPage: React.FC = () => {
             <Plus size={13} /> {t('builtinResources.add')}
           </button>
         )}
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <select
+          value={filterType}
+          onChange={(e) => setFilterType(e.target.value)}
+          className="px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">All Types</option>
+          <option value="safety">Safety</option>
+          <option value="static">Static</option>
+        </select>
+        <div className="relative flex-1 min-w-[180px]">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search resources..."
+            className="w-full pl-8 pr-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
       </div>
 
       {error && (
@@ -277,7 +345,7 @@ const ResourcesPage: React.FC = () => {
         <div className="hub-card p-10 text-center" style={{ color: 'var(--hub-ink-3)' }}>
           {t('app.loading')}
         </div>
-      ) : resources.length === 0 ? (
+      ) : filteredResources.length === 0 ? (
         <div className="hub-card p-10 text-center" style={{ color: 'var(--hub-ink-3)' }}>
           <div className="flex flex-col items-center gap-3">
             <div
@@ -308,9 +376,11 @@ const ResourcesPage: React.FC = () => {
         </div>
       ) : (
         <div className="hub-card overflow-hidden">
-          {resources.map((resource, idx) => {
+          {filteredResources.map((resource, idx) => {
             const isExpanded = expandedIds.has(resource.id);
             const enabled = resource.enabled !== false;
+            const rType = resource.type || 'static';
+            const isSafety = rType === 'safety';
             return (
               <div
                 key={resource.id}
@@ -350,6 +420,20 @@ const ResourcesPage: React.FC = () => {
                             {resource.uri}
                           </span>
                         )}
+                        {/* Type badge */}
+                        <span
+                          className="hub-tag"
+                          style={{
+                            fontSize: 10,
+                            ...(isSafety && {
+                              background: 'oklch(0.93 0.08 145)',
+                              color: 'oklch(0.35 0.15 145)',
+                              borderColor: 'oklch(0.85 0.1 145)',
+                            }),
+                          }}
+                        >
+                          {rType}
+                        </span>
                         <StatusDot
                           kind={enabled ? 'ok' : 'muted'}
                           label={
@@ -439,7 +523,10 @@ const ResourcesPage: React.FC = () => {
 
       {/* Add form dialog */}
       {showForm && (
-        <ResourceFormDialog onSave={handleCreate} onCancel={() => setShowForm(false)} />
+        <ResourceFormDialog
+          onSave={handleCreate}
+          onCancel={() => setShowForm(false)}
+        />
       )}
 
       {/* Edit form dialog */}
@@ -457,7 +544,9 @@ const ResourcesPage: React.FC = () => {
         onClose={() => setResourceToDelete(null)}
         onConfirm={handleConfirmDelete}
         title={t('builtinResources.confirmDelete')}
-        message={t('builtinResources.deleteWarning', { name: resourceToDelete?.name || resourceToDelete?.uri || '' })}
+        message={t('builtinResources.deleteWarning', {
+          name: resourceToDelete?.name || resourceToDelete?.uri || '',
+        })}
         variant="danger"
       />
     </div>

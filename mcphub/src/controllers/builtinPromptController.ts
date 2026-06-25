@@ -1,10 +1,120 @@
 import { Request, Response } from 'express';
-import { ApiResponse, BuiltinPrompt } from '../types/index.js';
-import { getBuiltinPromptDao } from '../dao/index.js';
+import { ApiResponse, BuiltinPrompt, PromptArgument } from '../types/index.js';
+import { getBuiltinPromptDao, getBuiltinResourceDao } from '../dao/index.js';
 
-/**
- * List all built-in prompts
- */
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/;
+const ALLOWED_FIELDS = ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'resources', 'tags'] as const;
+
+function isAdmin(req: Request): boolean {
+  return !!(req as any).user?.isAdmin;
+}
+
+function normalizeTags(tags: unknown): string[] | null {
+  if (tags === null) return null;
+  if (!Array.isArray(tags)) return null;
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const t of tags) {
+    if (typeof t !== 'string') continue;
+    const normalized = t.trim().toLowerCase();
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      result.push(normalized);
+    }
+  }
+  return result;
+}
+
+function validateArguments(args: unknown): { valid: boolean; message?: string; cleaned?: PromptArgument[] } {
+  if (args === null) return { valid: true, cleaned: undefined };
+  if (!Array.isArray(args)) return { valid: false, message: 'arguments must be an array' };
+  const names = new Set<string>();
+  const cleaned: PromptArgument[] = [];
+  for (const arg of args) {
+    if (typeof arg !== 'object' || arg === null) {
+      return { valid: false, message: 'each argument must be an object' };
+    }
+    const a = arg as Record<string, unknown>;
+    if (typeof a.name !== 'string' || !a.name.trim()) {
+      return { valid: false, message: 'each argument must have a non-empty name' };
+    }
+    const trimmedName = a.name.trim();
+    if (names.has(trimmedName)) {
+      return { valid: false, message: `duplicate argument name '${trimmedName}'` };
+    }
+    if (a.title !== undefined && typeof a.title !== 'string') {
+      return { valid: false, message: 'argument title must be a string' };
+    }
+    if (a.description !== undefined && typeof a.description !== 'string') {
+      return { valid: false, message: 'argument description must be a string' };
+    }
+    if (a.required !== undefined && typeof a.required !== 'boolean') {
+      return { valid: false, message: 'argument required must be a boolean' };
+    }
+    names.add(trimmedName);
+    cleaned.push({
+      name: trimmedName,
+      title: typeof a.title === 'string' ? a.title : undefined,
+      description: typeof a.description === 'string' ? a.description : undefined,
+      required: typeof a.required === 'boolean' ? a.required : undefined,
+    });
+  }
+  return { valid: true, cleaned };
+}
+
+function dedupeUris(uris: string[]): string[] {
+  return [...new Set(uris)];
+}
+
+async function validateResourceUris(uris: string[]): Promise<string[]> {
+  const missing: string[] = [];
+  const resourceDao = getBuiltinResourceDao();
+  for (const uri of uris) {
+    const resource = await resourceDao.findByUri(uri);
+    if (!resource) missing.push(uri);
+  }
+  return missing;
+}
+
+async function checkDisabledResources(uris: string[]): Promise<string[]> {
+  const resourceDao = getBuiltinResourceDao();
+  const disabled: string[] = [];
+  for (const uri of uris) {
+    const resource = await resourceDao.findByUri(uri);
+    if (resource && resource.enabled === false) {
+      disabled.push(uri);
+    }
+  }
+  return disabled;
+}
+
+function buildCreateDto(body: Record<string, unknown>): Omit<BuiltinPrompt, 'id'> {
+  const promptType = (body.type as string) || 'template';
+  const dto: Omit<BuiltinPrompt, 'id'> = {
+    name: body.name as string,
+    template: body.template as string,
+    type: promptType as BuiltinPrompt['type'],
+    enabled: promptType === 'skill' ? false : (body.enabled !== false),
+  };
+  if (body.title !== undefined && body.title !== null) dto.title = body.title as string;
+  if (body.description !== undefined && body.description !== null) dto.description = body.description as string;
+  if (body.arguments !== undefined) dto.arguments = body.arguments as PromptArgument[];
+  if (body.resources !== undefined) dto.resources = body.resources as string[];
+  if (body.tags !== undefined) dto.tags = body.tags as string[];
+  if (body.enabled !== undefined) dto.enabled = body.enabled as boolean;
+  return dto;
+}
+
+function buildUpdateDto(body: Record<string, unknown>): Partial<Omit<BuiltinPrompt, 'id'>> {
+  const dto: Partial<Omit<BuiltinPrompt, 'id'>> = {};
+  for (const key of ALLOWED_FIELDS) {
+    if (key in body) {
+      (dto as any)[key] = body[key];
+    }
+  }
+  return dto;
+}
+
 export const listBuiltinPrompts = async (_req: Request, res: Response): Promise<void> => {
   try {
     const prompts = await getBuiltinPromptDao().findAll();
@@ -22,15 +132,12 @@ export const listBuiltinPrompts = async (_req: Request, res: Response): Promise<
   }
 };
 
-/**
- * Get a single built-in prompt by ID
- */
 export const getBuiltinPrompt = async (req: Request, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const prompt = await getBuiltinPromptDao().findById(id);
     if (!prompt) {
-      res.status(404).json({ success: false, message: 'Built-in prompt not found' });
+      res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });
       return;
     }
     const response: ApiResponse<BuiltinPrompt> = { success: true, data: prompt };
@@ -44,69 +151,307 @@ export const getBuiltinPrompt = async (req: Request, res: Response): Promise<voi
   }
 };
 
-/**
- * Create a new built-in prompt
- */
 export const createBuiltinPrompt = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { name, title, description, template, arguments: args, enabled } = req.body;
-    if (!name || !template) {
-      res.status(400).json({ success: false, message: 'name and template are required' });
+    if (!isAdmin(req)) {
+      res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Admin access required' });
       return;
     }
-    const prompt = await getBuiltinPromptDao().create({
-      name,
-      title,
-      description,
-      template,
-      arguments: args,
-      enabled: enabled !== false,
-    });
+
+    const body = { ...req.body };
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const template = typeof body.template === 'string' ? body.template.trim() : '';
+    const title = typeof body.title === 'string' ? body.title.trim() : '';
+
+    if (!name) {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'name is required' });
+      return;
+    }
+    if (!SLUG_PATTERN.test(name)) {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'name must be a lowercase slug (a-z, 0-9, hyphens, cannot start or end with hyphen)' });
+      return;
+    }
+    if (!template) {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'template is required and cannot be blank' });
+      return;
+    }
+
+    const promptType = body.type || 'template';
+    if (promptType !== 'skill' && promptType !== 'template') {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: "type must be 'skill' or 'template'" });
+      return;
+    }
+
+    if (promptType === 'skill' && !title) {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: "title is required when type is 'skill'" });
+      return;
+    }
+
+    if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'description must be a string or null' });
+      return;
+    }
+
+    if (body.enabled !== undefined && typeof body.enabled !== 'boolean') {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'enabled must be a boolean' });
+      return;
+    }
+
+    if (body.arguments !== undefined && body.arguments !== null) {
+      const argResult = validateArguments(body.arguments);
+      if (!argResult.valid) {
+        res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: argResult.message });
+        return;
+      }
+      body.arguments = argResult.cleaned;
+    }
+
+    if (body.resources !== undefined && body.resources !== null) {
+      if (!Array.isArray(body.resources) || body.resources.some((r: unknown) => typeof r !== 'string')) {
+        res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'resources must be an array of URI strings' });
+        return;
+      }
+      body.resources = body.resources.map((r: string) => r.trim());
+      if (body.resources.some((r: string) => !r)) {
+        res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'resource URIs must be non-empty strings' });
+        return;
+      }
+      body.resources = dedupeUris(body.resources);
+      if (body.resources.length > 0) {
+        const missing = await validateResourceUris(body.resources);
+        if (missing.length > 0) {
+          res.status(400).json({
+            success: false,
+            code: 'VALIDATION_ERROR',
+            message: 'Referenced resource URIs do not exist',
+            details: { missingUris: missing },
+          });
+          return;
+        }
+      }
+    }
+
+    if (body.tags !== undefined && body.tags !== null) {
+      if (!Array.isArray(body.tags)) {
+        res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'tags must be an array of strings' });
+        return;
+      }
+      if (body.tags.some((t: unknown) => typeof t !== 'string')) {
+        res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'tags must be an array of strings' });
+        return;
+      }
+      body.tags = normalizeTags(body.tags);
+    }
+
+    const dto = buildCreateDto({ ...body, name, template, title: title || undefined, type: promptType });
+
+    const effectiveEnabled = dto.enabled;
+    if (effectiveEnabled === true && Array.isArray(dto.resources) && dto.resources.length > 0) {
+      const disabledUris = await checkDisabledResources(dto.resources);
+      if (disabledUris.length > 0) {
+        res.status(409).json({
+          success: false,
+          code: 'RESOURCE_DISABLED',
+          message: 'Cannot enable skill with disabled resources',
+          details: { disabledUris },
+        });
+        return;
+      }
+    }
+
+    const prompt = await getBuiltinPromptDao().create(dto);
     const response: ApiResponse<BuiltinPrompt> = { success: true, data: prompt };
     res.status(201).json(response);
   } catch (error) {
     console.error('Error creating built-in prompt:', error);
-    const status = error instanceof Error && error.message.includes('already exists') ? 409 : 500;
-    res.status(status).json({
+    if (error instanceof Error && error.message.includes('already exists')) {
+      res.status(409).json({ success: false, code: 'DUPLICATE_NAME', message: error.message });
+      return;
+    }
+    res.status(500).json({
       success: false,
       message: error instanceof Error ? error.message : 'Failed to create built-in prompt',
     });
   }
 };
 
-/**
- * Update an existing built-in prompt
- */
 export const updateBuiltinPrompt = async (req: Request, res: Response): Promise<void> => {
   try {
+    if (!isAdmin(req)) {
+      res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Admin access required' });
+      return;
+    }
+
     const { id } = req.params;
-    const updates = req.body;
-    const prompt = await getBuiltinPromptDao().update(id, updates);
+    const body = { ...req.body };
+
+    const existing = await getBuiltinPromptDao().findById(id);
+    if (!existing) {
+      res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });
+      return;
+    }
+
+    if (body.name !== undefined && body.name !== existing.name) {
+      res.status(400).json({ success: false, code: 'FIELD_IMMUTABLE', message: "Field 'name' is immutable and cannot be changed" });
+      return;
+    }
+
+    if (body.type !== undefined && body.type !== 'skill' && body.type !== 'template') {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: "type must be 'skill' or 'template'" });
+      return;
+    }
+
+    if ('title' in body && body.title !== null && body.title !== undefined) {
+      const trimmedTitle = typeof body.title === 'string' ? body.title.trim() : '';
+      if (!trimmedTitle) {
+        const effectiveType = body.type ?? existing.type;
+        if (effectiveType === 'skill') {
+          res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: "title is required when type is 'skill'" });
+          return;
+        }
+      }
+      body.title = trimmedTitle || undefined;
+    }
+
+    if ('template' in body) {
+      const trimmedTemplate = typeof body.template === 'string' ? body.template.trim() : '';
+      if (!trimmedTemplate) {
+        res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'template cannot be blank' });
+        return;
+      }
+      body.template = trimmedTemplate;
+    }
+
+    if (body.enabled !== undefined && typeof body.enabled !== 'boolean') {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'enabled must be a boolean' });
+      return;
+    }
+
+    const effectiveType = body.type ?? existing.type;
+    if (effectiveType === 'skill') {
+      const effectiveTitle = ('title' in body) ? body.title : existing.title;
+      if (!effectiveTitle) {
+        res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: "title is required when type is 'skill'" });
+        return;
+      }
+    }
+
+    if ('arguments' in body) {
+      if (body.arguments === null) {
+        body.arguments = null;
+      } else {
+        const argResult = validateArguments(body.arguments);
+        if (!argResult.valid) {
+          res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: argResult.message });
+          return;
+        }
+        body.arguments = argResult.cleaned ?? null;
+      }
+    }
+
+    if ('resources' in body) {
+      if (body.resources === null) {
+        body.resources = null;
+      } else {
+        if (!Array.isArray(body.resources) || body.resources.some((r: unknown) => typeof r !== 'string')) {
+          res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'resources must be an array of URI strings' });
+          return;
+        }
+        body.resources = body.resources.map((r: string) => r.trim());
+        if (body.resources.some((r: string) => !r)) {
+          res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'resource URIs must be non-empty strings' });
+          return;
+        }
+        body.resources = dedupeUris(body.resources);
+        if (body.resources.length > 0) {
+          const missing = await validateResourceUris(body.resources);
+          if (missing.length > 0) {
+            res.status(400).json({
+              success: false,
+              code: 'VALIDATION_ERROR',
+              message: 'Referenced resource URIs do not exist',
+              details: { missingUris: missing },
+            });
+            return;
+          }
+        }
+      }
+    }
+
+    if ('tags' in body) {
+      if (body.tags === null) {
+        body.tags = null;
+      } else {
+        if (!Array.isArray(body.tags)) {
+          res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'tags must be an array of strings' });
+          return;
+        }
+        if (body.tags.some((t: unknown) => typeof t !== 'string')) {
+          res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'tags must be an array of strings' });
+          return;
+        }
+        body.tags = normalizeTags(body.tags);
+      }
+    }
+
+    if ('description' in body) {
+      if (body.description !== null && body.description !== undefined && typeof body.description !== 'string') {
+        res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'description must be a string or null' });
+        return;
+      }
+      if (typeof body.description === 'string') {
+        body.description = body.description.trim();
+      }
+    }
+
+    const dto = buildUpdateDto(body);
+
+    const willBeEnabled = dto.enabled !== undefined ? dto.enabled : existing.enabled;
+    const effectiveResources = 'resources' in dto ? dto.resources : existing.resources;
+    if (willBeEnabled === true && Array.isArray(effectiveResources) && effectiveResources.length > 0) {
+      const disabledUris = await checkDisabledResources(effectiveResources);
+      if (disabledUris.length > 0) {
+        res.status(409).json({
+          success: false,
+          code: 'RESOURCE_DISABLED',
+          message: 'Cannot enable skill with disabled resources',
+          details: { disabledUris },
+        });
+        return;
+      }
+    }
+
+    const prompt = await getBuiltinPromptDao().update(id, dto);
     if (!prompt) {
-      res.status(404).json({ success: false, message: 'Built-in prompt not found' });
+      res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });
       return;
     }
     const response: ApiResponse<BuiltinPrompt> = { success: true, data: prompt };
     res.json(response);
   } catch (error) {
     console.error('Error updating built-in prompt:', error);
-    const status = error instanceof Error && error.message.includes('already exists') ? 409 : 500;
-    res.status(status).json({
+    if (error instanceof Error && error.message.includes('immutable')) {
+      res.status(400).json({ success: false, code: 'FIELD_IMMUTABLE', message: error.message });
+      return;
+    }
+    res.status(500).json({
       success: false,
       message: error instanceof Error ? error.message : 'Failed to update built-in prompt',
     });
   }
 };
 
-/**
- * Delete a built-in prompt
- */
 export const deleteBuiltinPrompt = async (req: Request, res: Response): Promise<void> => {
   try {
+    if (!isAdmin(req)) {
+      res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Admin access required' });
+      return;
+    }
+
     const { id } = req.params;
     const deleted = await getBuiltinPromptDao().delete(id);
     if (!deleted) {
-      res.status(404).json({ success: false, message: 'Built-in prompt not found' });
+      res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });
       return;
     }
     res.json({ success: true, message: 'Built-in prompt deleted' });

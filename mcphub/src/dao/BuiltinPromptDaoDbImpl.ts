@@ -23,6 +23,9 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       template: entity.template,
       arguments: entity.arguments,
       enabled: entity.enabled,
+      type: entity.type as BuiltinPromptModel['type'],
+      resources: entity.resources,
+      tags: entity.tags,
     };
   }
 
@@ -58,7 +61,10 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       description: data.description,
       template: data.template,
       arguments: data.arguments,
-      enabled: data.enabled ?? true,
+      enabled: data.enabled !== undefined ? data.enabled : true,
+      type: data.type,
+      resources: data.resources,
+      tags: data.tags,
     } as any);
 
     return this.toModel(entity);
@@ -73,21 +79,17 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       return null;
     }
 
-    if (data.name && data.name !== existing.name) {
-      const duplicate = await this.repository.findByName(data.name);
-      if (duplicate) {
-        throw new Error(`Builtin prompt with name '${data.name}' already exists`);
-      }
+    if (data.name !== undefined && data.name !== existing.name) {
+      throw new Error(`Field 'name' is immutable and cannot be changed`);
     }
 
-    const updated = await this.repository.update(id, {
-      name: data.name,
-      title: data.title,
-      description: data.description,
-      template: data.template,
-      arguments: data.arguments,
-      enabled: data.enabled,
-    } as any);
+    const updatePayload: Record<string, unknown> = {};
+    for (const key of ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'resources', 'tags'] as const) {
+      if ((data as any)[key] === undefined) continue;
+      updatePayload[key] = (data as any)[key] === null ? null : (data as any)[key];
+    }
+
+    const updated = await this.repository.update(id, updatePayload as any);
 
     return updated ? this.toModel(updated) : null;
   }

@@ -1,0 +1,131 @@
+---
+title: "Cấu hình"
+description: "Quản lý và truy xuất cấu hình toàn hệ thống."
+---
+
+import { Card, Cards } from 'mintlify';
+
+<Card title="PUT /api/system-config" href="#cap-nhat-cau-hinh-he-thong">Cập nhật cấu hình hệ thống chính.</Card>
+<Card title="GET /api/settings" href="#lay-tat-ca-cai-dat">Lấy tất cả cài đặt hệ thống, bao gồm servers và nhóm.</Card>
+<Card title="GET /config" href="#lay-cau-hinh-runtime">Lấy cấu hình runtime công khai cho frontend.</Card>
+<Card title="GET /public-config" href="#lay-cau-hinh-cong-khai">Lấy cấu hình công khai để kiểm tra bỏ qua xác thực.</Card>
+
+---
+
+### Cập nhật Cấu hình Hệ thống
+
+Cập nhật các phần khác nhau của cấu hình hệ thống. Bạn chỉ cần cung cấp các khóa cho các phần muốn cập nhật.
+
+- **Endpoint**: `/api/system-config`
+- **Method**: `PUT`
+- **Body**: Một đối tượng JSON chứa một hoặc nhiều khóa cấp cao nhất sau: `routing`, `install`, `smartRouting`, `toolResultCompression`, `mcpRouter`.
+
+#### Cấu hình Định tuyến (`routing`)
+
+- `enableGlobalRoute` (boolean): Bật hoặc tắt route toàn cục `/api/mcp`.
+- `enableGroupNameRoute` (boolean): Bật hoặc tắt định tuyến theo nhóm (ví dụ: `/api/mcp/group/:groupName`).
+- `enableBearerAuth` (boolean): Yêu cầu xác thực bearer token cho các MCP endpoint (mặc định: `true`).
+- `bearerAuthKey` (string): Khóa bearer cũ (chỉ dùng cho di chuyển một lần).
+- `bearerAuthHeaderName` (string): Tên header dùng để nhận thông tin xác thực MCP bearer (mặc định: `Authorization`). Thay đổi khi các header passthrough upstream cũng sử dụng `Authorization`.
+- `jsonBodyLimit` (string): Giới hạn kích thước body JSON của Express (mặc định: `1mb`). Điều này cũng áp dụng cho các schema OpenAPI nội tuyến lớn.
+- `skipAuth` (boolean): Nếu true, bỏ qua yêu cầu đăng nhập dashboard/web API để frontend có thể gọi các route `/api` mà không cần session token. Người dùng dashboard chưa xác thực được coi là admin `guest` tích hợp, vì vậy chỉ bật tùy chọn này trong môi trường tin cậy. Điều này **không** tắt xác thực MCP endpoint.
+
+#### Cấu hình Cài đặt (`install`)
+
+- `pythonIndexUrl` (string): URL cơ sở của Python Package Index (PyPI) dùng cho cài đặt.
+- `npmRegistry` (string): URL của npm registry dùng cho cài đặt.
+- `baseUrl` (string): URL cơ sở công khai của instance MCPHub này, dùng cho các yêu cầu MCP và URL callback OAuth.
+
+#### Cấu hình Định tuyến Thông minh (`smartRouting`)
+
+- `enabled` (boolean): Bật hoặc tắt tính năng Smart Routing.
+- `dbUrl` (string): URL kết nối database để lưu trữ embeddings.
+- `openaiApiBaseUrl` (string): URL cơ sở cho API tương thích OpenAI để tạo embeddings.
+- `openaiApiKey` (string): Khóa API cho dịch vụ embeddings.
+- `openaiApiEmbeddingModel` (string): Tên mô hình embedding sử dụng.
+
+#### Cấu hình Nén Kết quả Công cụ (`toolResultCompression`)
+
+- `enabled` (boolean): Bật nén trong suốt cho các kết quả công cụ thành công.
+- `minTokens` (number): Chỉ nén các khối văn bản có số token ước tính bằng hoặc vượt ngưỡng này. Mặc định: `2000`.
+- `maxOutputTokens` (number): Ngân sách token mục tiêu cho mỗi khối văn bản đã nén. Mặc định: `1200`.
+- `strategy` (string): Chiến lược nén. Các giá trị cho phép: `auto`, `json`, `log`, `search`, `diff`, `text`. Mặc định: `auto`.
+
+Nén chỉ áp dụng cho các phản hồi công cụ thành công. Các phản hồi `isError: true` và khối nội dung không phải văn bản được trả về không thay đổi. Ghi nhật ký hoạt động lưu kết quả upstream gốc trước khi nén.
+
+#### Cấu hình MCP Router (`mcpRouter`)
+
+- `apiKey` (string): Khóa API cho dịch vụ MCP Router.
+- `referer` (string): Header referer sử dụng cho các yêu cầu MCP Router.
+- `title` (string): Tiêu đề hiển thị cho instance này trên MCP Router.
+- `baseUrl` (string): URL cơ sở cho MCP Router API.
+
+- **Ví dụ Yêu cầu**:
+  ```json
+  {
+    "routing": {
+      "enableBearerAuth": true,
+      "bearerAuthHeaderName": "X-MCP-Authorization",
+      "jsonBodyLimit": "5mb",
+      "skipAuth": false
+    },
+    "smartRouting": {
+      "enabled": true,
+      "dbUrl": "postgresql://user:pass@host:port/db"
+    },
+    "toolResultCompression": {
+      "enabled": true,
+      "minTokens": 2000,
+      "maxOutputTokens": 1200,
+      "strategy": "auto"
+    }
+  }
+  ```
+
+---
+
+### Lấy tất cả Cài đặt
+
+Truy xuất toàn bộ đối tượng cài đặt của instance, bao gồm tất cả cấu hình server, nhóm và cài đặt hệ thống. Đây là kết xuất toàn diện của file `mcp_settings.json`.
+
+- **Endpoint**: `/api/settings`
+- **Method**: `GET`
+
+---
+
+### Lấy Cấu hình Runtime
+
+Truy xuất cấu hình runtime thiết yếu cần thiết cho ứng dụng frontend. Endpoint này không yêu cầu xác thực.
+
+- **Endpoint**: `/config`
+- **Method**: `GET`
+- **Phản hồi Thành công**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "basePath": "",
+      "version": "1.0.0",
+      "name": "MCPHub"
+    }
+  }
+  ```
+
+---
+
+### Lấy Cấu hình Công khai
+
+Truy xuất cấu hình công khai, chủ yếu để kiểm tra xem xác thực có bị bỏ qua không. Điều này cho phép frontend điều chỉnh hành vi trước khi người dùng đăng nhập. Endpoint này không yêu cầu xác thực.
+
+- **Endpoint**: `/public-config`
+- **Method**: `GET`
+- **Phản hồi Thành công**:
+  ```json
+  {
+    "success": true,
+    "data": {
+      "skipAuth": false,
+      "permissions": {}
+    }
+  }
+  ```

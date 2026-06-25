@@ -44,19 +44,6 @@ export const addInterceptor = (interceptor: FetchInterceptor): void => {
   interceptors.push(interceptor);
 };
 
-// Remove an interceptor
-export const removeInterceptor = (interceptor: FetchInterceptor): void => {
-  const index = interceptors.indexOf(interceptor);
-  if (index > -1) {
-    interceptors.splice(index, 1);
-  }
-};
-
-// Clear all interceptors
-export const clearInterceptors = (): void => {
-  interceptors.length = 0;
-};
-
 // Enhanced fetch function with interceptors
 export const fetchWithInterceptors = async (
   input: string | URL | Request,
@@ -198,17 +185,3 @@ export const apiPut = <T = any>(
 export const apiDelete = <T = any>(endpoint: string, init: Omit<RequestInit, 'method'> = {}) =>
   apiRequest<T>(endpoint, { ...init, method: 'DELETE' });
 
-export const apiPatch = <T = any>(
-  endpoint: string,
-  data?: any,
-  init: Omit<RequestInit, 'method' | 'body'> = {},
-) =>
-  apiRequest<T>(endpoint, {
-    ...init,
-    method: 'PATCH',
-    headers: {
-      'Content-Type': 'application/json',
-      ...init.headers,
-    },
-    body: data ? JSON.stringify(data) : undefined,
-  });

@@ -1465,6 +1465,10 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
       systemConfig.auth.betterAuth = {};
     }
 
+    if (!systemConfig.oauthServer) {
+      systemConfig.oauthServer = {};
+    }
+
     if (routing) {
       if (typeof routing.enableGlobalRoute === 'boolean') {
         systemConfig.routing.enableGlobalRoute = routing.enableGlobalRoute;

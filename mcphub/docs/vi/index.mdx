@@ -1,0 +1,95 @@
+---
+title: MCPHub
+description: 'Trung tâm Hợp nhất cho các Máy chủ Model Context Protocol (MCP)'
+---
+
+{/* <img className="block dark:hidden" src="/images/hero-light.png" alt="Hero Light" />
+<img className="hidden dark:block" src="/images/hero-dark.png" alt="Hero Dark" /> */}
+
+# Chào mừng đến với MCPHub
+
+MCPHub giúp bạn dễ dàng quản lý và mở rộng nhiều máy chủ MCP (Model Context Protocol) bằng cách tổ chức chúng thành các điểm cuối Streamable HTTP (SSE) linh hoạt — hỗ trợ truy cập tất cả máy chủ, từng máy chủ riêng lẻ, hoặc các nhóm máy chủ logic.
+
+## Tính năng chính
+
+<CardGroup cols={2}>
+  <Card title="Quản lý Hợp nhất" icon="server" href="/vi/features/server-management">
+    Quản lý tập trung nhiều máy chủ MCP với cấu hình có thể thay đổi nóng
+  </Card>
+  <Card title="Quản lý Nhóm" icon="users" href="/vi/features/group-management">
+    Tổ chức máy chủ thành các nhóm logic để kiểm soát truy cập hiệu quả
+  </Card>
+  <Card title="Định tuyến Thông minh" icon="route" href="/vi/features/smart-routing">
+    Khám phá công cụ bằng AI sử dụng tìm kiếm ngữ nghĩa vector
+  </Card>
+  <Card title="Nén Kết quả Công cụ" icon="file-text" href="/vi/configuration/mcp-settings#nén-kết-quả-công-cụ">
+    Tự động giảm kích thước đầu ra văn bản lớn của công cụ trước khi gửi đến client
+  </Card>
+  <Card title="Giám sát Thời gian thực" icon="chart-line" href="/vi/features/monitoring">
+    Giám sát trạng thái và hiệu suất máy chủ từ bảng điều khiển hợp nhất
+  </Card>
+</CardGroup>
+
+## Bắt đầu nhanh
+
+Chạy MCPHub trong vài phút với Docker:
+
+```bash
+docker run -p 3000:3000 samanhappy/mcphub
+```
+
+Hoặc với cấu hình tùy chỉnh:
+
+```bash
+docker run -p 3000:3000 -v $(pwd)/mcp_settings.json:/app/mcp_settings.json samanhappy/mcphub
+```
+
+Truy cập bảng điều khiển tại `http://localhost:3000` với tên đăng nhập `admin`. Khi khởi chạy lần đầu, mật khẩu ngẫu nhiên được tạo và in ra log máy chủ. Đặt biến môi trường `ADMIN_PASSWORD` để sử dụng mật khẩu tùy chỉnh.
+
+## Khái niệm Cốt lõi
+
+### Điểm cuối MCP
+
+MCPHub cung cấp nhiều cách để truy cập máy chủ MCP của bạn:
+
+- **Truy cập Hợp nhất**: `http://localhost:3000/mcp` - Truy cập tất cả máy chủ
+- **Truy cập Nhóm**: `http://localhost:3000/mcp/{group}` - Truy cập nhóm cụ thể
+- **Truy cập Máy chủ**: `http://localhost:3000/mcp/{server}` - Truy cập máy chủ riêng lẻ
+- **Định tuyến Thông minh**: `http://localhost:3000/mcp/$smart` - Khám phá công cụ bằng AI
+
+### Hỗ trợ Giao thức
+
+- **HTTP MCP**: Giao diện HTTP streamable hiện đại (khuyến nghị)
+- **SSE**: Server-Sent Events cho tương thích ngược
+- **stdio**: Giao thức MCP gốc để giao tiếp với máy chủ
+
+## Bắt đầu
+
+<CardGroup cols={2}>
+  <Card title="Hướng dẫn Bắt đầu nhanh" icon="rocket" href="/vi/quickstart">
+    Chạy MCPHub trong 5 phút
+  </Card>
+  <Card title="Hướng dẫn Cài đặt" icon="download" href="/vi/installation">
+    Hướng dẫn cài đặt chi tiết cho mọi nền tảng
+  </Card>
+  <Card title="Cấu hình" icon="cog" href="/vi/configuration/mcp-settings">
+    Tìm hiểu cách cấu hình máy chủ MCP của bạn
+  </Card>
+  <Card title="Tham khảo API" icon="code" href="/vi/api-reference/introduction">
+    Tài liệu API đầy đủ
+  </Card>
+</CardGroup>
+
+## Cộng đồng & Hỗ trợ
+
+<CardGroup cols={3}>
+  <Card title="GitHub" icon="github" href="https://github.com/samanhappy/mcphub">
+    Mã nguồn và theo dõi vấn đề
+  </Card>
+  <Card title="Discord" icon="discord" href="https://discord.gg/c8GKyzyFF">
+    Tham gia thảo luận cộng đồng
+  </Card>
+  <Card title="Tài trợ" icon="heart" href="https://ko-fi.com/samanhappy">
+    Hỗ trợ phát triển dự án
+  </Card>
+</CardGroup>

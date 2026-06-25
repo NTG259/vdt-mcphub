@@ -1,0 +1,143 @@
+---
+title: "Người dùng"
+description: "Quản lý tài khoản người dùng nội bộ trong MCPHub."
+---
+
+Các endpoint này quản lý người dùng username/password nội bộ được lưu trong `mcp_settings.json` (hoặc bảng `mcphub_user` khi backend database được kích hoạt). Tất cả endpoint yêu cầu admin đã xác thực (`isAdmin: true`).
+
+Đối với các tài khoản OAuth/mạng xã hội được tạo qua Better Auth, xem `/api/better-auth/*` — các bản ghi đó nằm trong bảng riêng và không được quản lý thông qua API này.
+
+<Card title="GET /api/users" href="#lay-tat-ca-nguoi-dung">Liệt kê tất cả người dùng.</Card>
+<Card title="GET /api/users/:username" href="#lay-mot-nguoi-dung">Lấy một người dùng.</Card>
+<Card title="POST /api/users" href="#tao-nguoi-dung">Tạo người dùng.</Card>
+<Card title="PUT /api/users/:username" href="#cap-nhat-nguoi-dung">Cập nhật người dùng.</Card>
+<Card title="DELETE /api/users/:username" href="#xoa-nguoi-dung">Xóa người dùng.</Card>
+<Card title="GET /api/users-stats" href="#lay-thong-ke-nguoi-dung">Thống kê tổng hợp người dùng.</Card>
+
+---
+
+### Lấy tất cả Người dùng
+
+- **Endpoint**: `GET /api/users`
+- **Xác thực**: Bắt buộc (chỉ admin)
+- **Phản hồi**: Trường `password` được loại bỏ khỏi mỗi bản ghi.
+
+```json
+{
+  "success": true,
+  "data": [
+    { "username": "admin", "isAdmin": true },
+    { "username": "alice", "isAdmin": false }
+  ]
+}
+```
+
+---
+
+### Lấy một Người dùng
+
+- **Endpoint**: `GET /api/users/:username`
+- **Xác thực**: Bắt buộc (chỉ admin)
+- **Phản hồi**:
+
+```json
+{
+  "success": true,
+  "data": { "username": "alice", "isAdmin": false }
+}
+```
+
+Trả về `404` nếu người dùng không tồn tại.
+
+---
+
+### Tạo Người dùng
+
+- **Endpoint**: `POST /api/users`
+- **Xác thực**: Bắt buộc (chỉ admin)
+- **Body**:
+
+```json
+{
+  "username": "alice",
+  "password": "P@ssw0rd-123",
+  "isAdmin": false
+}
+```
+
+| Trường | Kiểu | Bắt buộc | Mô tả |
+| ----- | ---- | -------- | ----------- |
+| `username` | string | có | Phải là duy nhất. |
+| `password` | string | có | Phải thỏa mãn chính sách mật khẩu đã cấu hình (xem `src/utils/passwordValidation.ts`). |
+| `isAdmin` | boolean | không | Mặc định là `false`. |
+
+- Trả về `400` nếu thiếu `username`/`password`, mật khẩu quá yếu, hoặc username đã tồn tại.
+- Trả về `201` với người dùng mới (đã loại bỏ password) khi thành công.
+
+<Note>
+  Mô hình người dùng không có danh sách `servers` hoặc `groups` riêng cho từng người dùng. Quyền xem server được quyết định bởi trường `owner` trên mỗi server và thành viên nhóm được ghi nhận trên chính nhóm đó. Xem [Quản lý Nhóm](/vi/features/group-management) và [MCP Settings](/vi/configuration/mcp-settings).
+</Note>
+
+---
+
+### Cập nhật Người dùng
+
+- **Endpoint**: `PUT /api/users/:username`
+- **Xác thực**: Bắt buộc (chỉ admin)
+- **Body** (ít nhất một trường là bắt buộc):
+
+```json
+{
+  "isAdmin": true,
+  "newPassword": "Newp@ssw0rd"
+}
+```
+
+| Trường | Kiểu | Mô tả |
+| ----- | ---- | ----------- |
+| `isAdmin` | boolean | Thăng cấp/hạ cấp người dùng. |
+| `newPassword` | string | Thay đổi mật khẩu người dùng. Phải thỏa mãn chính sách mật khẩu. |
+
+- Trả về `400` nếu không cung cấp trường nào, mật khẩu không đạt yêu cầu, hoặc yêu cầu sẽ hạ cấp admin cuối cùng.
+- Trả về `404` nếu username không tồn tại.
+
+<Warning>
+  Username là khóa chính — để đổi tên người dùng, hãy xóa và tạo lại. Các trường hồ sơ khác (email, tên hiển thị, v.v.) hiện không được hỗ trợ trên mô hình người dùng nội bộ.
+</Warning>
+
+---
+
+### Xóa Người dùng
+
+- **Endpoint**: `DELETE /api/users/:username`
+- **Xác thực**: Bắt buộc (chỉ admin)
+- **Hạn chế**:
+  - Bạn không thể xóa tài khoản của chính mình.
+  - Bạn không thể xóa admin cuối cùng.
+
+```json
+{
+  "success": true,
+  "message": "User deleted successfully"
+}
+```
+
+---
+
+### Lấy Thống kê Người dùng
+
+- **Endpoint**: `GET /api/users-stats`
+- **Xác thực**: Bắt buộc (chỉ admin)
+
+```json
+{
+  "success": true,
+  "data": {
+    "totalUsers": 5,
+    "adminUsers": 1,
+    "regularUsers": 4
+  }
+}
+```
+
+Endpoint thống kê chỉ báo cáo số lượng tổng hợp; không có phân tích theo server hoặc nhóm.

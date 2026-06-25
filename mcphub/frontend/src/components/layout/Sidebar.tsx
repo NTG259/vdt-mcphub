@@ -8,9 +8,10 @@ import {
   Route as RouteIcon,
   Settings as SettingsIcon,
   FileText,
-  MessageSquare,
+  Wand2,
   Activity,
   ScrollText,
+  FlaskConical,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useServerContext } from '@/contexts/ServerContext';
@@ -63,7 +64,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed }) => {
       icon: <RouteIcon className="h-4 w-4" />,
       badge: groups.length || undefined,
     },
-    { path: '/prompts', label: t('nav.prompts'), icon: <MessageSquare className="h-4 w-4" /> },
+    { path: '/skills', label: t('nav.skills'), icon: <Wand2 className="h-4 w-4" /> },
     { path: '/resources', label: t('nav.resources'), icon: <FileText className="h-4 w-4" /> },
   ];
 
@@ -77,6 +78,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed }) => {
     ...(canViewSystemLogs(auth.user)
       ? [{ path: '/logs', label: t('nav.logs'), icon: <ScrollText className="h-4 w-4" /> }]
       : []),
+    { path: '/testing', label: t('nav.testing'), icon: <FlaskConical className="h-4 w-4" /> },
     { path: '/settings', label: t('nav.settings'), icon: <SettingsIcon className="h-4 w-4" /> },
   ];
 

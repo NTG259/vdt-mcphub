@@ -78,6 +78,137 @@ describe('BuiltinPromptDaoDbImpl', () => {
       }),
     ).rejects.toThrow("Builtin prompt with name 'summarize' already exists");
   });
+
+  it('should create skill with type, resources, and tags', async () => {
+    const dao = new BuiltinPromptDaoDbImpl();
+    mockPromptRepository.findByName.mockResolvedValue(null);
+    mockPromptRepository.create.mockResolvedValue({
+      id: 'skill-1',
+      name: 'test-backend',
+      title: 'Test Backend',
+      template: 'Run tests',
+      type: 'skill',
+      resources: ['resource://testing/env'],
+      tags: ['testing', 'backend'],
+      enabled: false,
+    });
+
+    const created = await dao.create({
+      name: 'test-backend',
+      title: 'Test Backend',
+      template: 'Run tests',
+      type: 'skill',
+      resources: ['resource://testing/env'],
+      tags: ['testing', 'backend'],
+      enabled: false,
+    });
+
+    expect(mockPromptRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'skill',
+        resources: ['resource://testing/env'],
+        tags: ['testing', 'backend'],
+      }),
+    );
+    expect(created.type).toBe('skill');
+    expect(created.resources).toEqual(['resource://testing/env']);
+    expect(created.tags).toEqual(['testing', 'backend']);
+  });
+
+  it('should map type, resources, tags from entity to model', async () => {
+    const dao = new BuiltinPromptDaoDbImpl();
+    mockPromptRepository.findAll.mockResolvedValue([
+      {
+        id: 'skill-1',
+        name: 'test-backend',
+        title: 'Test Backend',
+        template: 'Run tests',
+        type: 'skill',
+        resources: ['resource://testing/env'],
+        tags: ['testing'],
+        enabled: true,
+      },
+    ]);
+
+    const results = await dao.findAll();
+
+    expect(results[0].type).toBe('skill');
+    expect(results[0].resources).toEqual(['resource://testing/env']);
+    expect(results[0].tags).toEqual(['testing']);
+  });
+
+  it('should reject immutable name change on update', async () => {
+    const dao = new BuiltinPromptDaoDbImpl();
+    mockPromptRepository.findById.mockResolvedValue({
+      id: 'skill-1',
+      name: 'original',
+      template: 'x',
+    });
+
+    await expect(dao.update('skill-1', { name: 'changed' })).rejects.toThrow(
+      "Field 'name' is immutable",
+    );
+  });
+
+  it('should update only provided fields', async () => {
+    const dao = new BuiltinPromptDaoDbImpl();
+    mockPromptRepository.findById.mockResolvedValue({
+      id: 'skill-1',
+      name: 'test',
+      template: 'old',
+      type: 'skill',
+      tags: ['old-tag'],
+      enabled: true,
+    });
+    mockPromptRepository.update.mockResolvedValue({
+      id: 'skill-1',
+      name: 'test',
+      template: 'old',
+      type: 'skill',
+      tags: ['new-tag'],
+      enabled: true,
+    });
+
+    await dao.update('skill-1', { tags: ['new-tag'] });
+
+    expect(mockPromptRepository.update).toHaveBeenCalledWith(
+      'skill-1',
+      expect.objectContaining({ tags: ['new-tag'] }),
+    );
+    const updatePayload = mockPromptRepository.update.mock.calls[0][1];
+    expect(updatePayload).not.toHaveProperty('template');
+    expect(updatePayload).not.toHaveProperty('type');
+  });
+
+  it('should pass null values to repository for clearing fields', async () => {
+    const dao = new BuiltinPromptDaoDbImpl();
+    mockPromptRepository.findById.mockResolvedValue({
+      id: 'skill-1', name: 'test', template: 'x', description: 'old', tags: ['old'], enabled: true,
+    });
+    mockPromptRepository.update.mockResolvedValue({
+      id: 'skill-1', name: 'test', template: 'x', enabled: true,
+    });
+
+    await dao.update('skill-1', { description: null as any, tags: null as any });
+
+    const updatePayload = mockPromptRepository.update.mock.calls[0][1];
+    expect(updatePayload).toHaveProperty('description', null);
+    expect(updatePayload).toHaveProperty('tags', null);
+  });
+
+  it('should use explicit enabled value from data, not default to true', async () => {
+    const dao = new BuiltinPromptDaoDbImpl();
+    mockPromptRepository.findByName.mockResolvedValue(null);
+    mockPromptRepository.create.mockImplementation(async (data: any) => ({ id: 'uuid', ...data }));
+
+    const created = await dao.create({
+      name: 'my-skill', template: 'x', type: 'skill', enabled: false,
+    });
+
+    expect(mockPromptRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ enabled: false }),
+    );
+  });
 });
 
 describe('BuiltinResourceDaoDbImpl', () => {

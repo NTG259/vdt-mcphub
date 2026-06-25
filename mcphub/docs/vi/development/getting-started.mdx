@@ -1,0 +1,244 @@
+---
+title: 'Bắt đầu Phát triển'
+description: 'Tìm hiểu cách thiết lập môi trường phát triển cho MCPHub'
+---
+
+# Bắt đầu Phát triển
+
+Hướng dẫn này sẽ giúp bạn thiết lập môi trường phát triển để đóng góp cho MCPHub.
+
+## Yêu cầu
+
+Trước khi bắt đầu, hãy đảm bảo bạn đã cài đặt các công cụ sau:
+
+- **Node.js** (phiên bản 18 trở lên)
+- **pnpm** (trình quản lý package được khuyến nghị)
+- **Git**
+- **Docker** (tùy chọn, để phát triển trong container)
+
+## Thiết lập Môi trường Phát triển
+
+### 1. Clone Repository
+
+```bash
+git clone https://github.com/your-username/mcphub.git
+cd mcphub
+```
+
+### 2. Cài đặt Dependencies
+
+```bash
+pnpm install
+```
+
+### 3. Cấu hình Môi trường
+
+Tạo file `.env` trong thư mục gốc:
+
+```bash
+cp .env.example .env
+```
+
+Cấu hình các biến môi trường sau:
+
+```env
+# Server Configuration
+PORT=3000
+NODE_ENV=development
+
+# Database Configuration
+DB_URL=postgresql://username:password@localhost:5432/mcphub
+
+# JWT Configuration
+JWT_SECRET=your-secret-key
+JWT_EXPIRES_IN=24h
+
+# OpenAI Configuration (for smart routing)
+OPENAI_API_KEY=your-openai-api-key
+```
+
+### 4. Thiết lập Database
+
+Nếu sử dụng PostgreSQL, tạo database:
+
+```bash
+createdb mcphub
+```
+
+### 5. Cấu hình MCP Server
+
+Tạo hoặc chỉnh sửa `mcp_settings.json`:
+
+```json
+{
+  "mcpServers": {
+    "fetch": {
+      "command": "uvx",
+      "args": ["mcp-server-fetch"]
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--headless"]
+    }
+  }
+}
+```
+
+## Quy trình Phát triển
+
+### Chạy Development Server
+
+Khởi động cả backend và frontend ở chế độ phát triển:
+
+```bash
+pnpm dev
+```
+
+Lệnh này sẽ khởi động:
+
+- Backend server tại `http://localhost:3000`
+- Frontend development server tại `http://localhost:5173`
+
+### Chỉ chạy Backend
+
+```bash
+pnpm backend:dev
+```
+
+### Chỉ chạy Frontend
+
+```bash
+pnpm frontend:dev
+```
+
+### Build dự án
+
+Build cả backend và frontend:
+
+```bash
+pnpm build
+```
+
+## Cấu trúc Dự án
+
+```
+mcphub/
+├── src/                    # Mã nguồn backend
+│   ├── controllers/        # Express controllers
+│   ├── routes/            # API routes
+│   ├── services/          # Business logic
+│   ├── models/            # Database models
+│   └── utils/             # Hàm tiện ích
+├── frontend/              # Ứng dụng React frontend
+│   ├── src/
+│   │   ├── components/    # React components
+│   │   ├── pages/         # Page components
+│   │   ├── services/      # API services
+│   │   └── utils/         # Tiện ích frontend
+├── docs/                  # Tài liệu
+├── bin/                   # CLI scripts
+└── scripts/               # Build và utility scripts
+```
+
+## Công cụ Phát triển
+
+### Linting và Formatting
+
+```bash
+# Run ESLint
+pnpm lint
+
+# Format code with Prettier
+pnpm format
+```
+
+### Testing
+
+```bash
+# Run tests
+pnpm test
+
+# Run tests in watch mode
+pnpm test --watch
+```
+
+### Debugging
+
+Để debug backend với Node.js inspector:
+
+```bash
+pnpm backend:debug
+```
+
+Sau đó kết nối debugger tới `http://localhost:9229`.
+
+## Thực hiện Thay đổi
+
+### Phát triển Backend
+
+1. **Controllers**: Xử lý HTTP request và response
+2. **Services**: Triển khai business logic
+3. **Models**: Định nghĩa database schemas
+4. **Routes**: Định nghĩa API endpoints
+
+### Phát triển Frontend
+
+1. **Components**: Các React component tái sử dụng
+2. **Pages**: Các component theo route
+3. **Services**: Giao tiếp API
+4. **Hooks**: Custom React hooks
+
+### Thêm MCP Server mới
+
+1. Cập nhật `mcp_settings.json` với cấu hình server mới
+2. Kiểm tra tích hợp server
+3. Cập nhật tài liệu nếu cần
+
+## Các Tác vụ Phát triển Thường gặp
+
+### Thêm API Endpoint mới
+
+1. Tạo controller trong `src/controllers/`
+2. Định nghĩa route trong `src/routes/`
+3. Thêm middleware cần thiết
+4. Viết test cho endpoint mới
+
+### Thêm Tính năng Frontend mới
+
+1. Tạo component trong `frontend/src/components/`
+2. Thêm route nếu cần
+3. Triển khai tích hợp API
+4. Style với Tailwind CSS
+
+### Database Migrations
+
+Khi thay đổi database schema:
+
+1. Cập nhật model trong `src/models/`
+2. Tạo script migration nếu sử dụng TypeORM
+3. Test migration ở local
+
+## Xử lý Sự cố
+
+### Các Vấn đề Thường gặp
+
+**Xung đột cổng**: Đảm bảo cổng 3000 và 5173 khả dụng
+
+**Kết nối database**: Xác nhận PostgreSQL đang chạy và thông tin xác thực chính xác
+
+**Khởi động MCP server**: Kiểm tra cấu hình server trong `mcp_settings.json`
+
+**Vấn đề quyền hạn**: Đảm bảo các MCP server có các quyền cần thiết
+
+### Nhận Trợ giúp
+
+- Xem [Hướng dẫn Đóng góp](/vi/development/contributing)
+- Xem [Tài liệu Kiến trúc](/vi/development/architecture)
+- Mở issue trên GitHub cho lỗi
+- Tham gia thảo luận cộng đồng
+
+## Bước Tiếp theo
+
+- Đọc [Tổng quan Kiến trúc](/vi/development/architecture)
+- Tìm hiểu [Hướng dẫn Đóng góp](/vi/development/contributing)
+- Khám phá [Tùy chọn Cấu hình](/vi/configuration/environment-variables)

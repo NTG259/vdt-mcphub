@@ -5,7 +5,7 @@ import { Group, Server, IGroupServerConfig, GroupCost } from '@/types';
 import DeleteDialog from '@/components/ui/DeleteDialog';
 import { useToast } from '@/contexts/ToastContext';
 import { useSettingsData } from '@/hooks/useSettingsData';
-import { formatTokens, percentSaved } from '@/utils/contextCost';
+import { formatTokens } from '@/utils/contextCost';
 
 interface GroupCardProps {
   group: Group;

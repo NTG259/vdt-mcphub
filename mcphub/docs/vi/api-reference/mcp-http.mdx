@@ -1,0 +1,35 @@
+---
+title: "MCP HTTP Endpoints"
+description: "Kết nối với các MCP server của bạn thông qua endpoint HTTP thống nhất."
+---
+
+MCPHub cung cấp giao diện HTTP streamable thống nhất cho tất cả các MCP server của bạn. Điều này cho phép bạn gửi yêu cầu đến bất kỳ MCP server nào đã được cấu hình và nhận phản hồi theo thời gian thực.
+
+**Lưu ý bảo mật**: Các MCP endpoint mặc định yêu cầu xác thực để tránh lộ các công cụ và dữ liệu đã kết nối. Nếu bạn có chủ đích muốn truy cập MCP công khai, hãy tắt **Enable Bearer Authentication** trong cài đặt Keys. **Skip Authentication** chỉ ảnh hưởng đến đăng nhập dashboard. Mặc định MCPHub đọc thông tin xác thực Bearer từ header `Authorization`, nhưng có thể cấu hình thông qua **Bearer Auth Header Name** nếu các header passthrough upstream gây xung đột.
+
+### Endpoint Thống nhất
+
+Endpoint này cung cấp quyền truy cập vào tất cả các MCP server đã được kích hoạt.
+
+- **Endpoint**: `http://localhost:3000/mcp`
+- **Method**: `POST`
+
+### Endpoint Theo Nhóm
+
+Để truy cập có mục tiêu vào các nhóm server cụ thể, sử dụng endpoint HTTP theo nhóm.
+
+- **Endpoint**: `http://localhost:3000/mcp/{group}`
+- **Method**: `POST`
+- **Tham số**:
+  - `{group}`: ID hoặc tên của nhóm.
+
+### Endpoint Theo Server
+
+Để truy cập trực tiếp vào từng server riêng lẻ, sử dụng endpoint HTTP theo server.
+
+- **Endpoint**: `http://localhost:3000/mcp/{server}`
+- **Method**: `POST`
+- **Tham số**:
+  - `{server}`: Tên của server.
+
+> **Lưu ý**: Nếu tên server và tên nhóm giống nhau, nhóm sẽ được ưu tiên.

@@ -213,6 +213,9 @@ export async function migrateToDatabase(): Promise<boolean> {
             template: prompt.template,
             arguments: prompt.arguments,
             enabled: prompt.enabled !== false,
+            type: (prompt as any).type,
+            resources: (prompt as any).resources,
+            tags: (prompt as any).tags,
           } as any);
           console.log(`  - Created built-in prompt: ${prompt.name}`);
         } else {

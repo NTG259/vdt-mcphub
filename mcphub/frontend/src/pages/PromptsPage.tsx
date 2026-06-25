@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BuiltinPrompt, PromptArgument } from '@/types';
 import { useBuiltinPromptData } from '@/hooks/useBuiltinPromptData';
@@ -60,6 +60,7 @@ const PromptFormDialog: React.FC<PromptFormDialogProps> = ({ prompt, onSave, onC
         template,
         arguments: args.length > 0 ? args.filter((a) => a.name.trim()) : undefined,
         enabled,
+        type: 'template',
       });
       if (!result.success) {
         setError(result.message || t('builtinPrompts.saveError'));
@@ -97,7 +98,7 @@ const PromptFormDialog: React.FC<PromptFormDialogProps> = ({ prompt, onSave, onC
                 placeholder={t('builtinPrompts.namePlaceholder')}
                 className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200"
                 required
-                disabled={isSubmitting}
+                disabled={isSubmitting || !!prompt}
               />
             </div>
 
@@ -245,7 +246,7 @@ const PromptsPage: React.FC = () => {
   const { t } = useTranslation();
   const { auth } = useAuth();
   const {
-    prompts,
+    prompts: allPrompts,
     loading,
     error,
     setError,
@@ -253,6 +254,11 @@ const PromptsPage: React.FC = () => {
     editPrompt,
     removePrompt,
   } = useBuiltinPromptData();
+
+  const prompts = useMemo(
+    () => allPrompts.filter((p) => !p.type || p.type === 'template'),
+    [allPrompts],
+  );
 
   const [showForm, setShowForm] = useState(false);
   const [editingPrompt, setEditingPrompt] = useState<BuiltinPrompt | null>(null);

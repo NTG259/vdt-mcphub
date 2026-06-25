@@ -1,0 +1,581 @@
+---
+title: 'Thiết lập Docker'
+description: 'Triển khai MCPHub bằng Docker và Docker Compose'
+---
+
+# Thiết lập Docker
+
+Hướng dẫn này bao gồm việc triển khai MCPHub bằng Docker, bao gồm cấu hình cho môi trường phát triển và production.
+
+## Bắt đầu nhanh với Docker
+
+### Sử dụng image có sẵn
+
+```bash
+# Tải image mới nhất
+docker pull samanhappy/mcphub:latest
+
+# Chạy với cấu hình mặc định
+docker run -d \
+  --name mcphub \
+  -p 3000:3000 \
+  -v $(pwd)/mcp_settings.json:/app/mcp_settings.json \
+  samanhappy/mcphub:latest
+```
+
+### Build từ mã nguồn
+
+```bash
+# Clone repository
+git clone https://github.com/your-username/mcphub.git
+cd mcphub
+
+# Build Docker image
+docker build -t mcphub:local .
+
+# Chạy container
+docker run -d \
+  --name mcphub \
+  -p 3000:3000 \
+  -v $(pwd)/mcp_settings.json:/app/mcp_settings.json \
+  mcphub:local
+```
+
+### Build với các tính năng mở rộng
+
+Docker image hỗ trợ tham số build `INSTALL_EXT` để bao gồm các công cụ bổ sung:
+
+```bash
+# Build với tính năng mở rộng (bao gồm Docker Engine, Chrome + Firefox cho Playwright)
+docker build --build-arg INSTALL_EXT=true -t mcphub:extended .
+
+# Lựa chọn 1: Chạy với Docker-in-Docker tự động (yêu cầu chế độ privileged)
+docker run -d \
+  --name mcphub \
+  --privileged \
+  -p 3000:3000 \
+  -v $(pwd)/mcp_settings.json:/app/mcp_settings.json \
+  mcphub:extended
+
+# Lựa chọn 2: Chạy với Docker socket được mount (sử dụng Docker daemon của máy chủ)
+docker run -d \
+  --name mcphub \
+  -p 3000:3000 \
+  -v $(pwd)/mcp_settings.json:/app/mcp_settings.json \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  mcphub:extended
+
+# Kiểm tra Docker có sẵn không
+docker exec mcphub docker --version
+docker exec mcphub docker ps
+```
+
+<Note>
+  **Những gì bao gồm với INSTALL_EXT=true:**
+  - **Docker Engine**: Docker daemon đầy đủ với CLI để quản lý container. Daemon tự động khởi động khi container chạy ở chế độ privileged.
+  - **Chrome + Firefox cho Playwright** (chỉ amd64): Cho các tác vụ tự động hóa trình duyệt
+  
+  Image mở rộng có kích thước lớn hơn nhưng cung cấp thêm khả năng cho các trường hợp sử dụng nâng cao.
+</Note>
+
+<Warning>
+  **Lưu ý bảo mật Docker-in-Docker:**
+  - **Chế độ privileged** (`--privileged`): Cần thiết để Docker daemon khởi động bên trong container. Điều này cấp cho container quyền nâng cao trên máy chủ.
+  - **Mount Docker socket** (`/var/run/docker.sock`): Cho phép container truy cập Docker daemon của máy chủ. Cả hai cách tiếp cận chỉ nên được sử dụng trong môi trường tin cậy.
+  - Cho môi trường production, hãy cân nhắc sử dụng mount Docker socket thay vì chế độ privileged để bảo mật tốt hơn.
+</Warning>
+
+## Thiết lập Docker Compose
+
+### Cấu hình cơ bản
+
+Tạo file `docker-compose.yml`:
+
+```yaml
+version: '3.8'
+
+services:
+  mcphub:
+    image: samanhappy/mcphub:latest
+    # Cho môi trường phát triển nội bộ, sử dụng:
+    # build: .
+    container_name: mcphub
+    ports:
+      - '3000:3000'
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - TRUST_PROXY=1
+      - JWT_SECRET=${JWT_SECRET:-your-jwt-secret}
+      - DB_URL=postgresql://mcphub:password@postgres:5432/mcphub
+    volumes:
+      - ./mcp_settings.json:/app/mcp_settings.json:ro
+      - ./servers.json:/app/servers.json:ro
+      - mcphub_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - mcphub-network
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: mcphub-postgres
+    environment:
+      - POSTGRES_DB=mcphub
+      - POSTGRES_USER=mcphub
+      - POSTGRES_PASSWORD=password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    ports:
+      - '5432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mcphub -d mcphub']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - mcphub-network
+
+volumes:
+  postgres_data:
+  mcphub_data:
+
+networks:
+  mcphub-network:
+    driver: bridge
+```
+
+### Cấu hình Production với Nginx
+
+```yaml
+version: '3.8'
+
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: mcphub-nginx
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./ssl:/etc/nginx/ssl:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      - mcphub
+    restart: unless-stopped
+    networks:
+      - mcphub-network
+
+  mcphub:
+    image: samanhappy/mcphub:latest
+    container_name: mcphub-app
+    expose:
+      - '3000'
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - TRUST_PROXY=1
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-24h}
+      - DB_URL=postgresql://mcphub:${POSTGRES_PASSWORD}@postgres:5432/mcphub
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - REDIS_URL=redis://redis:6379
+    volumes:
+      - ./mcp_settings.json:/app/mcp_settings.json:ro
+      - ./servers.json:/app/servers.json:ro
+      - mcphub_data:/app/data
+      - mcphub_logs:/app/logs
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - mcphub-network
+    healthcheck:
+      test: ['CMD', 'wget', '--quiet', '--tries=1', '--spider', 'http://localhost:3000/health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: mcphub-postgres
+    environment:
+      - POSTGRES_DB=mcphub
+      - POSTGRES_USER=mcphub
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U mcphub -d mcphub']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - mcphub-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: mcphub-redis
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - mcphub-network
+
+volumes:
+  postgres_data:
+  redis_data:
+  mcphub_data:
+  mcphub_logs:
+  nginx_logs:
+
+networks:
+  mcphub-network:
+    driver: bridge
+```
+
+### Biến môi trường
+
+Tạo file `.env` cho Docker Compose:
+
+```env
+# Ứng dụng
+NODE_ENV=production
+TRUST_PROXY=1
+JWT_SECRET=your-super-secret-jwt-key-change-this
+JWT_EXPIRES_IN=24h
+
+# Cơ sở dữ liệu
+POSTGRES_PASSWORD=your-secure-database-password
+
+# Redis
+REDIS_PASSWORD=your-secure-redis-password
+
+# API bên ngoài
+OPENAI_API_KEY=your-openai-api-key
+
+# Tùy chọn: Cổng tùy chỉnh
+# PORT=3000
+```
+
+## Thiết lập môi trường phát triển
+
+### Docker Compose cho phát triển
+
+Tạo file `docker-compose.dev.yml`:
+
+```yaml
+version: '3.8'
+
+services:
+  mcphub-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: mcphub-dev
+    ports:
+      - '3000:3000'
+      - '5173:5173' # Server frontend dev
+      - '9229:9229' # Cổng debug
+    environment:
+      - NODE_ENV=development
+      - PORT=3000
+      - DB_URL=postgresql://mcphub:password@postgres:5432/mcphub
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/frontend/node_modules
+    depends_on:
+      - postgres
+    command: pnpm dev
+    networks:
+      - mcphub-dev
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: mcphub-postgres-dev
+    environment:
+      - POSTGRES_DB=mcphub
+      - POSTGRES_USER=mcphub
+      - POSTGRES_PASSWORD=password
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    networks:
+      - mcphub-dev
+
+volumes:
+  postgres_dev_data:
+
+networks:
+  mcphub-dev:
+    driver: bridge
+```
+
+### Dockerfile cho phát triển
+
+Tạo file `Dockerfile.dev`:
+
+```dockerfile
+FROM node:20-alpine
+
+# Cài đặt pnpm
+RUN npm install -g pnpm
+
+# Đặt thư mục làm việc
+WORKDIR /app
+
+# Sao chép file package
+COPY package.json pnpm-lock.yaml ./
+COPY frontend/package.json ./frontend/
+
+# Cài đặt các phụ thuộc
+RUN pnpm install
+
+# Sao chép mã nguồn
+COPY . .
+
+# Mở các cổng
+EXPOSE 3000 5173 9229
+
+# Khởi động server phát triển
+CMD ["pnpm", "dev"]
+```
+
+## Chạy ứng dụng
+
+### Chế độ phát triển
+
+```bash
+# Khởi động môi trường phát triển
+docker-compose -f docker-compose.dev.yml up -d
+
+# Xem log
+docker-compose -f docker-compose.dev.yml logs -f mcphub-dev
+
+# Dừng môi trường phát triển
+docker-compose -f docker-compose.dev.yml down
+```
+
+### Chế độ Production
+
+```bash
+# Khởi động môi trường production
+docker-compose up -d
+
+# Xem log
+docker-compose logs -f mcphub
+
+# Dừng môi trường production
+docker-compose down
+```
+
+## Quản lý cấu hình
+
+### Mount volume MCP Settings
+
+Tạo file `mcp_settings.json` của bạn:
+
+```json
+{
+  "mcpServers": {
+    "fetch": {
+      "command": "uvx",
+      "args": ["mcp-server-fetch"]
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["@playwright/mcp@latest", "--headless"]
+    },
+  }
+}
+```
+
+### Quản lý bí mật
+
+Cho môi trường production, sử dụng Docker secrets:
+
+```yaml
+version: '3.8'
+
+services:
+  mcphub:
+    image: samanhappy/mcphub:latest
+    environment:
+      - JWT_SECRET_FILE=/run/secrets/jwt_secret
+      - DATABASE_PASSWORD_FILE=/run/secrets/db_password
+    secrets:
+      - jwt_secret
+      - db_password
+
+secrets:
+  jwt_secret:
+    file: ./secrets/jwt_secret.txt
+  db_password:
+    file: ./secrets/db_password.txt
+```
+
+## Lưu trữ dữ liệu
+
+### Sao lưu cơ sở dữ liệu
+
+Thêm dịch vụ sao lưu vào file `docker-compose.yml` của bạn:
+
+```yaml
+services:
+  backup:
+    image: pgvector/pgvector:pg17
+    container_name: mcphub-backup
+    environment:
+      - PGPASSWORD=${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup.sh:/backup.sh:ro
+    command: /bin/sh -c "chmod +x /backup.sh && /backup.sh"
+    depends_on:
+      - postgres
+    profiles:
+      - backup
+    networks:
+      - mcphub-network
+```
+
+Tạo file `scripts/backup.sh`:
+
+```bash
+#!/bin/sh
+BACKUP_FILE="/backups/mcphub_$(date +%Y%m%d_%H%M%S).sql"
+pg_dump -h postgres -U mcphub -d mcphub > "$BACKUP_FILE"
+echo "Backup created: $BACKUP_FILE"
+
+# Chỉ giữ lại bản sao lưu của 7 ngày gần nhất
+find /backups -name "mcphub_*.sql" -mtime +7 -delete
+```
+
+Chạy sao lưu:
+
+```bash
+docker-compose --profile backup run --rm backup
+```
+
+## Giám sát và kiểm tra sức khỏe
+
+### Endpoint kiểm tra sức khỏe
+
+Thêm vào ứng dụng của bạn:
+
+```javascript
+// Trong ứng dụng Express của bạn
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    memory: process.memoryUsage(),
+    version: process.env.npm_package_version,
+  });
+});
+```
+
+### Kiểm tra sức khỏe Docker
+
+```yaml
+services:
+  mcphub:
+    # ... cấu hình khác
+    healthcheck:
+      test: ['CMD', 'wget', '--quiet', '--tries=1', '--spider', 'http://localhost:3000/health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+```
+
+### Giám sát với Watchtower
+
+Thêm cập nhật tự động:
+
+```yaml
+services:
+  watchtower:
+    image: containrrr/watchtower
+    container_name: mcphub-watchtower
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - WATCHTOWER_CLEANUP=true
+      - WATCHTOWER_POLL_INTERVAL=3600
+      - WATCHTOWER_INCLUDE_STOPPED=true
+    restart: unless-stopped
+```
+
+## Xử lý sự cố
+
+### Các vấn đề thường gặp
+
+**Container không khởi động được**: Kiểm tra log bằng `docker-compose logs mcphub`
+
+**Cảnh báo giới hạn tốc độ về `X-Forwarded-For`**: Đặt `TRUST_PROXY=1` khi MCPHub nằm sau Nginx, Traefik, load balancer, hoặc reverse proxy khác. Các phiên bản gần đây cũng mặc định tin cậy một proxy trong Docker/Kubernetes, nhưng việc giữ rõ ràng trong file compose production là được khuyến nghị.
+
+**Lỗi kết nối cơ sở dữ liệu**: Đảm bảo PostgreSQL đang hoạt động và có thể truy cập được
+
+**Xung đột cổng**: Kiểm tra xem các cổng 3000/5432 đã được sử dụng chưa
+
+**Vấn đề mount volume**: Xác minh đường dẫn file và quyền truy cập
+
+### Các lệnh debug
+
+```bash
+# Kiểm tra trạng thái container
+docker-compose ps
+
+# Xem log
+docker-compose logs -f [service_name]
+
+# Thực thi lệnh trong container
+docker-compose exec mcphub sh
+
+# Kiểm tra kết nối cơ sở dữ liệu
+docker-compose exec postgres psql -U mcphub -d mcphub
+
+# Khởi động lại dịch vụ cụ thể
+docker-compose restart mcphub
+
+# Build lại và khởi động lại
+docker-compose up --build -d
+```
+
+### Tối ưu hiệu suất
+
+```yaml
+services:
+  mcphub:
+    # ... cấu hình khác
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+```
+
+Thiết lập Docker này cung cấp môi trường container hóa hoàn chỉnh cho MCPHub với các cấu hình phát triển và production.

@@ -32,26 +32,6 @@ export interface ChangelogUpdateInfo {
   source: 'mcphub-web' | 'npm-fallback' | 'disabled';
 }
 
-// Cloud Server types (for MCPRouter API)
-export interface CloudServer {
-  created_at: string;
-  updated_at: string;
-  name: string;
-  author_name: string;
-  title: string;
-  description: string;
-  content: string;
-  server_key: string;
-  config_name: string;
-  server_url: string;
-  tools?: CloudServerTool[];
-}
-
-export interface CloudServerTool {
-  name: string;
-  description: string;
-  inputSchema: Record<string, any>;
-}
 
 // Tool input schema types
 export interface ToolInputSchema {
@@ -105,7 +85,10 @@ export interface PromptArgument {
   required?: boolean;
 }
 
-// Built-in prompt defined via configuration
+// Skill type: 'skill' has resources/tags, 'template' is a simple prompt
+export type SkillType = 'skill' | 'template';
+
+// Built-in prompt / skill defined via configuration
 export interface BuiltinPrompt {
   id: string;
   name: string;
@@ -114,7 +97,13 @@ export interface BuiltinPrompt {
   template: string;
   arguments?: PromptArgument[];
   enabled?: boolean;
+  type?: SkillType;
+  resources?: string[];
+  tags?: string[];
 }
+
+// Resource type: 'safety' for safety rules, 'static' for plain resources
+export type ResourceType = 'safety' | 'static';
 
 // Built-in resource defined via configuration
 export interface BuiltinResource {
@@ -125,6 +114,60 @@ export interface BuiltinResource {
   mimeType?: string;
   content: string;
   enabled?: boolean;
+  type?: ResourceType;
+}
+
+// Test session status
+export type TestSessionStatus = 'running' | 'completed' | 'failed' | 'cancelled';
+
+// Timeline event types
+export type TimelineEventType = 'prompt' | 'resource' | 'tool';
+
+export interface TimelineEvent {
+  timestamp: string;
+  type: TimelineEventType;
+  name: string;
+  server?: string;
+  input?: Record<string, unknown> | null;
+  output?: Record<string, unknown> | string | null;
+  duration?: number | null;
+  status?: 'success' | 'error';
+  errorMessage?: string;
+}
+
+export interface ToolBreakdown {
+  tool: string;
+  count: number;
+  avgDuration: number;
+  successRate: number;
+}
+
+export interface TestSessionStats {
+  totalToolCalls: number;
+  successCount: number;
+  errorCount: number;
+  totalDuration: number;
+  avgToolDuration: number;
+  uniqueToolsUsed: string[];
+  promptsRead: string[];
+  resourcesRead: string[];
+  toolBreakdown: ToolBreakdown[];
+}
+
+export interface TestSession {
+  id: string;
+  skillName: string;
+  group?: string;
+  agentName: string;
+  agentVersion?: string;
+  startedBy: string;
+  startTime: string;
+  endTime?: string | null;
+  status: TestSessionStatus;
+  notes?: string;
+  arguments?: Record<string, string>;
+  stats: TestSessionStats;
+  events?: TimelineEvent[];
 }
 
 // Proxychains4 configuration for STDIO servers (Linux/macOS only)
@@ -383,151 +426,6 @@ export interface AuthResponse {
   user?: IUser;
   message?: string;
   isUsingDefaultPassword?: boolean;
-}
-
-// Official Registry types (from registry.modelcontextprotocol.io)
-export interface RegistryVariable {
-  choices?: string[];
-  default?: string;
-  description?: string;
-  format?: string;
-  isRequired?: boolean;
-  isSecret?: boolean;
-  value?: string;
-}
-
-export interface RegistryVariables {
-  [key: string]: RegistryVariable;
-}
-
-export interface RegistryEnvironmentVariable {
-  choices?: string[];
-  default?: string;
-  description?: string;
-  format?: string;
-  isRequired?: boolean;
-  isSecret?: boolean;
-  name: string;
-  value?: string;
-  variables?: RegistryVariables;
-}
-
-export interface RegistryPackageArgument {
-  choices?: string[];
-  default?: string;
-  description?: string;
-  format?: string;
-  isRepeated?: boolean;
-  isRequired?: boolean;
-  isSecret?: boolean;
-  name: string;
-  type?: string;
-  value?: string;
-  valueHint?: string;
-  variables?: RegistryVariables;
-}
-
-export interface RegistryTransportHeader {
-  choices?: string[];
-  default?: string;
-  description?: string;
-  format?: string;
-  isRequired?: boolean;
-  isSecret?: boolean;
-  name: string;
-  value?: string;
-  variables?: RegistryVariables;
-}
-
-export interface RegistryTransport {
-  headers?: RegistryTransportHeader[];
-  type: string;
-  url?: string;
-}
-
-export interface RegistryPackage {
-  environmentVariables?: RegistryEnvironmentVariable[];
-  fileSha256?: string;
-  identifier: string;
-  packageArguments?: RegistryPackageArgument[];
-  registryBaseUrl?: string;
-  registryType: string;
-  runtimeArguments?: RegistryPackageArgument[];
-  runtimeHint?: string;
-  transport?: RegistryTransport;
-  version?: string;
-}
-
-export interface RegistryRemote {
-  headers?: RegistryTransportHeader[];
-  type: string;
-  url: string;
-}
-
-export interface RegistryRepository {
-  id?: string;
-  source?: string;
-  subfolder?: string;
-  url?: string;
-}
-
-export interface RegistryIcon {
-  mimeType: string;
-  sizes?: string[];
-  src: string;
-  theme?: string;
-}
-
-export interface RegistryServerData {
-  $schema?: string;
-  _meta?: {
-    'io.modelcontextprotocol.registry/publisher-provided'?: Record<string, any>;
-  };
-  description: string;
-  icons?: RegistryIcon[];
-  name: string;
-  packages?: RegistryPackage[];
-  remotes?: RegistryRemote[];
-  repository?: RegistryRepository;
-  title: string;
-  version: string;
-  websiteUrl?: string;
-}
-
-export interface RegistryOfficialMeta {
-  isLatest?: boolean;
-  publishedAt?: string;
-  status?: string;
-  updatedAt?: string;
-}
-
-export interface RegistryServerEntry {
-  _meta?: {
-    'io.modelcontextprotocol.registry/official'?: RegistryOfficialMeta;
-  };
-  server: RegistryServerData;
-}
-
-export interface RegistryMetadata {
-  count: number;
-  nextCursor?: string;
-}
-
-export interface RegistryServersResponse {
-  metadata: RegistryMetadata;
-  servers: RegistryServerEntry[];
-}
-
-export interface RegistryServerVersionsResponse {
-  metadata: RegistryMetadata;
-  servers: RegistryServerEntry[];
-}
-
-export interface RegistryServerVersionResponse {
-  _meta?: {
-    'io.modelcontextprotocol.registry/official'?: RegistryOfficialMeta;
-  };
-  server: RegistryServerData;
 }
 
 // Activity types for tool call tracking

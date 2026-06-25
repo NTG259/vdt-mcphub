@@ -520,6 +520,9 @@ export interface BuiltinPrompt {
   template: string; // Template body with {{parameter}} placeholders
   arguments?: PromptArgument[]; // Argument definitions matching placeholders
   enabled?: boolean; // Whether this prompt is active (default: true)
+  type?: 'skill' | 'template'; // Discriminator: 'skill' for agent skills, 'template' for legacy prompts
+  resources?: string[]; // Resource URIs this skill references (one-way link)
+  tags?: string[]; // Categorization tags (lowercased, trimmed, deduplicated)
 }
 
 // Built-in resource defined via configuration

@@ -37,6 +37,15 @@ export class BuiltinPrompt {
   @Column({ type: 'boolean', default: true })
   enabled: boolean;
 
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  type?: string;
+
+  @Column({ type: 'simple-json', nullable: true })
+  resources?: string[];
+
+  @Column({ type: 'simple-json', nullable: true })
+  tags?: string[];
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;
 

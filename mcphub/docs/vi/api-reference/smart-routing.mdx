@@ -1,0 +1,29 @@
+---
+title: "Định tuyến Thông minh"
+description: "Khám phá công cụ thông minh sử dụng tìm kiếm ngữ nghĩa vector."
+---
+
+Smart Routing là hệ thống khám phá công cụ thông minh của MCPHub, sử dụng tìm kiếm ngữ nghĩa vector để tự động tìm các công cụ phù hợp nhất cho bất kỳ tác vụ nào.
+
+### HTTP Endpoint
+
+- **Endpoint**: `http://localhost:3000/mcp/$smart`
+- **Method**: `POST`
+
+### SSE Endpoint (Không còn khuyến dùng)
+
+- **Endpoint**: `http://localhost:3000/sse/$smart`
+- **Method**: `GET`
+
+### Cách hoạt động
+
+1.  **Danh mục Công cụ**: Tất cả các công cụ MCP được tự động chuyển đổi thành vector embeddings và lưu trữ trong PostgreSQL với pgvector.
+2.  **Tìm kiếm Ngữ nghĩa**: Các truy vấn của người dùng được chuyển đổi thành vector và đối chiếu với các tool embeddings sử dụng cosine similarity.
+3.  **Lọc Thông minh**: Các ngưỡng động tự động đảm bảo kết quả phù hợp mà không có nhiễu.
+4.  **Thực thi Chính xác**: Các công cụ được tìm thấy có thể được thực thi trực tiếp với kiểm tra tham số phù hợp.
+
+### Yêu cầu Thiết lập
+
+- PostgreSQL với extension pgvector
+- Khóa API từ nhà cung cấp LLM (OpenAI hoặc tương thích)
+- Kích hoạt Smart Routing trong cài đặt MCPHub

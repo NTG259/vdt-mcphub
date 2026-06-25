@@ -1,0 +1,304 @@
+---
+title: 'Cấu hình Database'
+description: 'Cấu hình MCPHub sử dụng cơ sở dữ liệu PostgreSQL thay thế cho file mcp_settings.json.'
+---
+
+# Cấu hình Database cho MCPHub
+
+## Tổng quan
+
+MCPHub hỗ trợ lưu trữ dữ liệu cấu hình trong cơ sở dữ liệu PostgreSQL như một phương án thay thế cho file `mcp_settings.json`. Chế độ database cung cấp khả năng lưu trữ bền vững và khả năng mở rộng tốt hơn cho môi trường production và triển khai doanh nghiệp.
+
+## Tại sao nên sử dụng cấu hình Database?
+
+**Lợi ích cốt lõi:**
+- Lưu trữ bền vững tốt hơn - Cấu hình được lưu trữ trong cơ sở dữ liệu chuyên nghiệp với hỗ trợ giao dịch và toàn vẹn dữ liệu
+- Tính sẵn sàng cao - Tận dụng khả năng sao chép và chuyển đổi dự phòng của database
+- Sẵn sàng cho doanh nghiệp - Đáp ứng các yêu cầu quản lý dữ liệu và tuân thủ của doanh nghiệp
+- Sao lưu và phục hồi - Sử dụng các công cụ và chiến lược sao lưu database hoàn chỉnh
+
+## Biến môi trường
+
+### Bắt buộc cho chế độ Database
+
+```bash
+# URL kết nối database (PostgreSQL)
+# Chỉ cần đặt DB_URL sẽ tự động bật chế độ database
+DB_URL=postgresql://user:password@localhost:5432/mcphub
+
+# Hoặc kiểm soát rõ ràng với USE_DB (ghi đè tự động phát hiện)
+# USE_DB=true
+```
+
+<Note>
+**Cấu hình đơn giản hóa**: Bạn chỉ cần đặt `DB_URL` để bật chế độ database. MCPHub sẽ tự động phát hiện và bật chế độ database khi `DB_URL` có mặt. Sử dụng `USE_DB=false` để tắt rõ ràng chế độ database ngay cả khi `DB_URL` đã được đặt.
+</Note>
+
+## Hướng dẫn thiết lập
+
+### 1. Sử dụng Docker
+
+#### Lựa chọn A: Sử dụng Database bên ngoài
+
+Nếu bạn đã có cơ sở dữ liệu PostgreSQL:
+
+```bash
+docker run -d \
+  -p 3000:3000 \
+  -v ./mcp_settings.json:/app/mcp_settings.json \
+  -e DB_URL="postgresql://user:password@your-db-host:5432/mcphub" \
+  samanhappy/mcphub
+```
+
+#### Lựa chọn B: Sử dụng PostgreSQL như một dịch vụ riêng
+
+Tạo file `docker-compose.yml`:
+
+```yaml
+version: '3.8'
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: mcphub
+      POSTGRES_USER: mcphub
+      POSTGRES_PASSWORD: your_secure_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  mcphub:
+    image: samanhappy/mcphub:latest
+    environment:
+      USE_DB: "true"
+      DB_URL: "postgresql://mcphub:your_secure_password@postgres:5432/mcphub"
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - postgres
+
+volumes:
+  pgdata:
+```
+
+Chạy với:
+```bash
+docker-compose up -d
+```
+
+### 2. Thiết lập thủ công
+
+#### Bước 1: Thiết lập cơ sở dữ liệu PostgreSQL
+
+```bash
+# Cài đặt PostgreSQL (nếu chưa cài)
+sudo apt-get install postgresql postgresql-contrib
+
+# Tạo database và người dùng
+sudo -u postgres psql <<EOF
+CREATE DATABASE mcphub;
+CREATE USER mcphub WITH ENCRYPTED PASSWORD 'your_password';
+GRANT ALL PRIVILEGES ON DATABASE mcphub TO mcphub;
+EOF
+```
+
+#### Bước 2: Cài đặt MCPHub
+
+```bash
+npm install -g @samanhappy/mcphub
+```
+
+#### Bước 3: Đặt biến môi trường
+
+Tạo file `.env`:
+
+```bash
+# Chỉ cần đặt DB_URL để bật chế độ database (USE_DB được tự động phát hiện)
+DB_URL=postgresql://mcphub:your_password@localhost:5432/mcphub
+PORT=3000
+```
+
+#### Bước 4: Chạy di chuyển dữ liệu (Tùy chọn)
+
+Nếu bạn có file `mcp_settings.json` hiện tại, hãy di chuyển nó:
+
+```bash
+# Chạy script di chuyển
+npx tsx src/scripts/migrate-to-database.ts
+```
+
+Hoặc để MCPHub tự động di chuyển khi khởi động lần đầu.
+
+#### Bước 5: Khởi động MCPHub
+
+```bash
+mcphub
+```
+
+## Di chuyển từ cấu hình dựa trên file sang Database
+
+MCPHub cung cấp di chuyển tự động khi khởi động lần đầu khi chế độ database được bật. Tuy nhiên, bạn cũng có thể chạy di chuyển thủ công.
+
+### Di chuyển tự động
+
+Khi bạn khởi động MCPHub với `USE_DB=true` lần đầu tiên:
+
+1. MCPHub kết nối đến database
+2. Kiểm tra xem có người dùng nào tồn tại trong database không
+3. Nếu không tìm thấy người dùng, tự động di chuyển từ `mcp_settings.json`
+4. Tạo tất cả các bảng và nhập tất cả dữ liệu
+
+### Di chuyển thủ công
+
+Chạy script di chuyển:
+
+```bash
+# Sử dụng npx
+npx tsx src/scripts/migrate-to-database.ts
+
+# Hoặc sử dụng Node
+node dist/scripts/migrate-to-database.js
+```
+
+Quá trình di chuyển sẽ:
+- Tạo các bảng database nếu chưa tồn tại
+- Nhập tất cả người dùng với mật khẩu đã được mã hóa
+- Nhập tất cả cấu hình MCP server
+- Nhập tất cả các nhóm
+- Nhập cấu hình hệ thống
+- Nhập cấu hình riêng của từng người dùng
+- Bỏ qua các bản ghi đã tồn tại (an toàn khi chạy nhiều lần)
+
+## Cấu hình sau khi di chuyển
+
+Khi đã chạy ở chế độ database, tất cả thay đổi cấu hình được lưu trong database:
+
+- Quản lý người dùng qua `/api/users`
+- Quản lý server qua `/api/servers`
+- Quản lý nhóm qua `/api/groups`
+- Cài đặt hệ thống qua `/api/system/config`
+
+Dashboard web hoạt động hoàn toàn giống nhau, nhưng bây giờ lưu thay đổi vào database thay vì file.
+
+## Schema Database
+
+MCPHub tạo các bảng sau:
+
+- **users** - Tài khoản người dùng và xác thực
+- **servers** - Cấu hình MCP server
+- **groups** - Các nhóm server
+- **system_config** - Cài đặt toàn hệ thống
+- **user_configs** - Cài đặt riêng của từng người dùng
+- **vector_embeddings** - Dữ liệu tìm kiếm vector (cho smart routing)
+
+## Sao lưu và phục hồi
+
+### Sao lưu
+
+```bash
+# Sao lưu PostgreSQL
+pg_dump -U mcphub mcphub > mcphub_backup.sql
+
+# Hoặc sử dụng Docker
+docker exec postgres pg_dump -U mcphub mcphub > mcphub_backup.sql
+```
+
+### Phục hồi
+
+```bash
+# Phục hồi PostgreSQL
+psql -U mcphub mcphub < mcphub_backup.sql
+
+# Hoặc sử dụng Docker
+docker exec -i postgres psql -U mcphub mcphub < mcphub_backup.sql
+```
+
+## Chuyển về cấu hình dựa trên file
+
+Nếu bạn cần chuyển về cấu hình dựa trên file:
+
+1. Đặt `USE_DB=false` hoặc xóa các biến môi trường `DB_URL` và `USE_DB`
+2. Khởi động lại MCPHub
+3. MCPHub sẽ sử dụng lại `mcp_settings.json`
+
+Lưu ý: Các thay đổi thực hiện trong chế độ database sẽ không được phản ánh vào file trừ khi bạn xuất thủ công.
+
+## Xử lý sự cố
+
+### Từ chối kết nối
+
+```
+Error: connect ECONNREFUSED 127.0.0.1:5432
+```
+
+**Giải pháp:** Kiểm tra rằng PostgreSQL đang chạy và có thể truy cập được:
+```bash
+# Kiểm tra trạng thái PostgreSQL
+sudo systemctl status postgresql
+
+# Hoặc cho Docker
+docker ps | grep postgres
+```
+
+### Xác thực thất bại
+
+```
+Error: password authentication failed for user "mcphub"
+```
+
+**Giải pháp:** Xác minh thông tin xác thực database trong biến môi trường `DB_URL`.
+
+### Di chuyển thất bại
+
+```
+Migration failed: ...
+```
+
+**Giải pháp:**
+1. Kiểm tra rằng `mcp_settings.json` tồn tại và là JSON hợp lệ
+2. Xác minh kết nối database
+3. Kiểm tra log để biết thông báo lỗi cụ thể
+4. Đảm bảo người dùng database có quyền CREATE TABLE
+
+### Bảng đã tồn tại
+
+Các bảng database được tự động tạo nếu chưa tồn tại. Nếu bạn gặp lỗi về các bảng đã tồn tại, kiểm tra:
+1. Liệu quá trình di chuyển trước đó có hoàn thành một phần không
+2. Xung đột với việc tạo bảng thủ công
+3. Chạy với `synchronize: false` trong cấu hình database nếu cần
+
+## Tham chiếu biến môi trường
+
+| Biến | Bắt buộc | Mặc định | Mô tả |
+|----------|----------|---------|-------------|
+| `DB_URL` | Có* | - | URL kết nối PostgreSQL đầy đủ. Đặt giá trị này sẽ tự động bật chế độ database |
+| `USE_DB` | Không | tự động | Bật/tắt rõ ràng chế độ database. Nếu không đặt, tự động phát hiện dựa trên sự có mặt của `DB_URL` |
+| `MCPHUB_SETTING_PATH` | Không | - | Đường dẫn đến mcp_settings.json (cho di chuyển) |
+
+*Bắt buộc cho chế độ database. Chỉ cần đặt `DB_URL` sẽ tự động bật chế độ database
+
+## Lưu ý bảo mật
+
+1. **Thông tin xác thực database:** Lưu trữ thông tin xác thực database một cách an toàn, sử dụng biến môi trường hoặc trình quản lý bí mật
+2. **Truy cập mạng:** Hạn chế truy cập database chỉ cho các instance MCPHub
+3. **Mã hóa:** Sử dụng SSL/TLS cho kết nối database trong môi trường production:
+   ```bash
+   DB_URL=postgresql://user:password@host:5432/mcphub?sslmode=require
+   ```
+4. **Sao lưu:** Sao lưu database thường xuyên
+5. **Kiểm soát truy cập:** Sử dụng mật khẩu database mạnh và giới hạn quyền người dùng
+
+## Hiệu suất
+
+Chế độ database mang lại hiệu suất tốt hơn cho:
+- Nhiều người dùng đồng thời
+- Thay đổi cấu hình thường xuyên
+- Số lượng lớn server/nhóm
+
+Chế độ file có thể nhanh hơn cho:
+- Thiết lập một người dùng
+- Tải luồng đọc nhiều với ít thay đổi
+- Môi trường phát triển/kiểm thử
