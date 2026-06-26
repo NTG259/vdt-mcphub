@@ -5,13 +5,13 @@
 Xây dựng chức năng cho phép quản trị viên:
 
 1. Tạo và quản lý Skill.
-2. Chọn Agent và Skill để chạy thử trong môi trường test.
-3. Agent tự nạp tools từ group đã được cấu hình cho Agent.
-4. Agent đọc instructions và resources của Skill.
-5. Agent dùng MCP tools, bao gồm SSH tool, để thực thi trên test server.
+2. Chọn model, Skill và Group để chạy thử trong môi trường test.
+3. Runner nạp tools từ Group được chọn cho phiên test.
+4. Runner đọc instructions và resources của Skill.
+5. Runner dùng MCP tools, bao gồm SSH tool, để thực thi trên test server.
 6. MCPHub thu thập tool calls, lỗi, timeline, kết quả và số liệu phiên chạy.
 
-Mục tiêu gần nhất chỉ là **hoàn thiện chức năng tạo và quản lý Skill**. TestSession, Agent Runner và sandbox được chia thành các phase sau, không triển khai đồng thời với Skill CRUD.
+Mục tiêu gần nhất chỉ là **hoàn thiện chức năng tạo và quản lý Skill**. TestSession, model runner và sandbox được chia thành các phase sau, không triển khai đồng thời với Skill CRUD.
 
 ---
 
@@ -20,34 +20,34 @@ Mục tiêu gần nhất chỉ là **hoàn thiện chức năng tạo và quản
 ### 2.1 Trách nhiệm của từng thành phần
 
 ```text
-Agent Profile  = Ai thực hiện + model/provider + group tools
-Skill          = Cần làm gì + input contract + resources cần đọc
-Group          = Agent được sử dụng những MCP servers/tools nào
-Resource       = Môi trường test, dữ liệu, quy tắc và credentials
-TestSession    = Một lần Agent thực hiện Skill và kết quả của lần chạy
+Model Catalog = Danh sách provider/model cố định được phép dùng để test
+Skill         = Cần làm gì + input contract + resources cần đọc
+Group         = MCP servers/tools runner được phép dùng trong một phiên test
+Resource      = Môi trường test, dữ liệu, quy tắc và credentials
+TestSession   = Một lần runner thực hiện Skill và kết quả của lần chạy
 ```
 
 ### 2.2 Group không thuộc Skill
 
-Group được cấu hình tại Agent Profile. Khi chạy:
+MVP không cần khai báo Agent. Group được chọn trực tiếp trên TestingPage cho từng phiên chạy. Khi chạy:
 
 ```text
-Chọn Agent
-  -> lấy group của Agent
-  -> nạp tool catalog từ group
+Chọn model
   -> chọn Skill
+  -> chọn Group
+  -> nạp tool catalog từ group
   -> nạp Skill và resources vào context
 ```
 
-Skill không lưu `group`. Nhờ vậy một Skill có thể được thử với nhiều Agent có capability khác nhau.
+Skill không lưu `group`, model hoặc provider. Nhờ vậy cùng một Skill có thể được test với nhiều Group capability khác nhau.
 
-Agent tự đánh giá tool catalog có đủ để thực hiện Skill hay không. Nếu thiếu, Agent trả lỗi:
+Runner/model tự đánh giá tool catalog có đủ để thực hiện Skill hay không. Nếu thiếu, runner trả lỗi:
 
 ```json
 {
   "status": "failed",
   "code": "INSUFFICIENT_CAPABILITY",
-  "message": "Agent group does not provide the tools needed to execute this skill",
+  "message": "Selected group does not provide the tools needed to execute this skill",
   "missingCapabilities": ["ssh-exec"]
 }
 ```
@@ -60,20 +60,20 @@ Agent tự đánh giá tool catalog có đủ để thực hiện Skill hay khô
 
 ```text
 Testing nội bộ:
-  Chọn Agent + Skill
-  -> Agent lấy execution context từ Resource
+  Chọn model + Skill
+  -> Runner lấy execution context từ Resource
   -> không yêu cầu admin nhập arguments
 
 Sử dụng chính thức:
   Người dùng gọi Skill
   -> hệ thống yêu cầu arguments
   -> validate input
-  -> đưa arguments vào context của Agent
+  -> đưa arguments vào context của runner/agent chính thức
 ```
 
 Testing UI có thể có mục `Override inputs` trong phần Advanced để debug, nhưng không phải luồng mặc định.
 
-Nếu Resource không cung cấp đủ dữ liệu, Agent trả lỗi:
+Nếu Resource không cung cấp đủ dữ liệu, runner trả lỗi:
 
 ```json
 {
@@ -112,31 +112,31 @@ Quy ước bắt buộc:
 - Không đặt production credential trong Resource.
 - Resource chứa credential phải có `sensitive: true`.
 - Sensitive Resource chỉ trả metadata trong API danh sách.
-- Chỉ admin và internal Agent Runner được đọc content nhạy cảm.
+- Chỉ admin và internal Managed Model Runner được đọc content nhạy cảm.
 - Không lưu content nhạy cảm vào timeline hoặc export.
 - Redact password, token, API key, private key và connection string khỏi log/error.
 - Reset sandbox phải xóa file hoặc biến môi trường tạm chứa credential.
 
 ### 2.5 SSH phải đi qua MCP tool
 
-Agent phải SSH bằng tool thuộc group, ví dụ:
+Runner/model phải SSH bằng tool thuộc Group được chọn, ví dụ:
 
 ```text
 ssh-exec
 sandbox.run_command
 ```
 
-Nếu Agent tự mở SSH ngoài MCPHub, hệ thống không quan sát được command, duration, output và lỗi của từng bước.
+Nếu runner tự mở SSH ngoài MCPHub, hệ thống không quan sát được command, duration, output và lỗi của từng bước.
 
-### 2.6 Managed Agent trước, External Agent sau
+### 2.6 Managed Model Runner trước, External Agent sau
 
-MVP sử dụng Agent Runner chạy ngầm trong MCPHub:
+MVP sử dụng runner chạy ngầm trong MCPHub và gọi model từ allowlist:
 
 ```text
 Run Test
   -> tạo TestSession
   -> enqueue
-  -> Managed Agent Runner gọi LLM
+  -> Managed Model Runner gọi LLM
   -> thực hiện tool loop
   -> lưu kết quả
 ```
@@ -152,11 +152,11 @@ interface ExecutionDriver {
 ```
 
 ```text
-Hiện tại: ManagedAgentDriver
+Hiện tại: ManagedModelDriver
 Tương lai: ExternalAgentDriver
 ```
 
-TestSession, Timeline, API và UI không phụ thuộc trực tiếp vào implementation của Agent.
+TestSession, Timeline, API và UI không phụ thuộc trực tiếp vào implementation của runner.
 
 ---
 
@@ -185,7 +185,7 @@ interface BuiltinPrompt {
 Không thêm vào Skill:
 
 - `group`
-- Agent/model/provider
+- model/provider
 - Sandbox
 - TestSession
 - Credentials
@@ -219,22 +219,44 @@ Liên kết được lưu một chiều:
 Skill.resources -> Resource URI[]
 ```
 
-### 3.3 Agent Profile
+### 3.3 Model Catalog
 
-Codebase hiện chưa có Agent Profile. Schema MVP:
+MVP không tạo Agent Profile. Backend dùng danh sách model cố định để validate lựa chọn từ TestingPage.
 
 ```typescript
-interface AgentProfile {
+interface TestModelOption {
   id: string;
-  name: string;
-  provider: 'openai' | 'anthropic';
+  label: string;
+  provider: 'ollama';
   model: string;
-  group: string;
+  digest?: string;
   enabled: boolean;
 }
 ```
 
-Provider API key lấy từ environment trong MVP, chưa lưu trong Agent Profile.
+Ví dụ:
+
+```typescript
+const TEST_MODEL_OPTIONS: TestModelOption[] = [
+  {
+    id: 'ollama-qwen3-8b-instruct-q4-k-m',
+    label: 'Qwen3 8B Instruct Q4_K_M',
+    provider: 'ollama',
+    model: 'qcwind/qwen3-8b-instruct-Q4-K-M:latest',
+    digest: '500a1f067a9f',
+    enabled: true
+  },
+  {
+    id: 'ollama-gemma4',
+    label: 'Gemma 4',
+    provider: 'ollama',
+    model: 'gemma4:latest',
+    enabled: true
+  }
+];
+```
+
+Ollama base URL lấy từ environment trong MVP. Không lưu model hoặc provider vào Skill.
 
 ### 3.4 TestSession
 
@@ -252,16 +274,18 @@ interface TestSession {
   id: string;
   skillId: string;
   skillName: string;
-  agentId: string;
-  agentName: string;
-  group: string;
+  modelId: string;
+  provider: 'ollama';
+  model: string;
+  modelLabel: string;
+  groupId: string;
+  groupName: string;
   startedBy: string;
   startTime: Date;
   endTime?: Date;
   status: TestSessionStatus;
-  notes?: string;
   arguments?: Record<string, unknown>;
-  agentSnapshot: AgentSnapshot;
+  modelSnapshot: TestModelSnapshot;
   skillSnapshot: SkillSnapshot;
   executionDriver: string;
   executionId?: string;
@@ -271,7 +295,7 @@ interface TestSession {
 }
 ```
 
-Snapshot bảo đảm lịch sử không thay đổi khi Agent, Skill hoặc Resource gốc bị sửa/xóa.
+Snapshot bảo đảm lịch sử không thay đổi khi Skill, Resource hoặc danh sách model gốc bị sửa/xóa.
 
 ---
 
@@ -305,17 +329,21 @@ API Resource hiện trả toàn bộ entity, bao gồm `content`. Nếu content 
 Chưa có:
 
 - Metadata-only response cho sensitive Resource.
-- Internal read path dành cho Agent Runner.
+- Internal read path dành cho Managed Model Runner.
 - Redaction utility.
 - Kiểm thử chống lộ secret.
 
-### 4.4 Chưa có Agent Profile
+### 4.4 TestingPage đang hardcode model
 
-TestingPage đang hardcode danh sách tên Agent/model. Chưa có:
+TestingPage đang hardcode danh sách model. Với MVP mới, không cần tạo Agent Profile hoặc CRUD Agent.
 
-- Entity/DAO/API Agent.
-- Mapping Agent -> group.
-- Provider/model configuration.
+Cần chuẩn hóa lại thành:
+
+- Danh sách model cố định dùng chung giữa backend và frontend.
+- Backend validate `modelId` theo allowlist.
+- TestingPage chọn Group có sẵn để xác định tool catalog cho runner.
+- Backend validate Group được chọn tồn tại và đang hợp lệ.
+- Ollama base URL đọc từ environment.
 
 ### 4.5 TestingPage hoàn toàn dùng mock
 
@@ -335,7 +363,7 @@ Activity hiện stringify nguyên tool input/output. Điều này không phù h�
 
 ### 4.8 Sandbox và test server đang bị trộn
 
-Luồng hiện tại yêu cầu Agent SSH vào test server đã được Resource mô tả. LXD/Incus container pool là bước nâng cấp sau, không nên triển khai đồng thời với Agent Runner MVP.
+Luồng hiện tại yêu cầu runner SSH vào test server đã được Resource mô tả. LXD/Incus container pool là bước nâng cấp sau, không nên triển khai đồng thời với model runner MVP.
 
 ---
 
@@ -351,7 +379,7 @@ Luồng hiện tại yêu cầu Agent SSH vào test server đã được Resourc
 
 - Tiếp tục dùng API `/prompts` và entity `BuiltinPrompt`, chưa tạo entity `Skill` riêng.
 - `type='skill'` phân biệt Skill với prompt/template thông thường.
-- Skill không có `group`; group được lấy từ Agent Profile khi chạy.
+- Skill không có `group`; Group được chọn trên TestingPage khi chạy.
 - Skill liên kết Resource một chiều bằng `resources: string[]` chứa URI.
 - `arguments` chỉ là input contract cho invocation chính thức; Testing UI không yêu cầu nhập.
 - Skill mới mặc định `enabled=false` để admin review trước khi publish.
@@ -535,7 +563,7 @@ GET /api/resources
 
 - Admin thấy cả enabled và disabled Resource.
 - User thường chỉ thấy enabled Resource.
-- Managed Agent Runner không dùng endpoint này; runner đọc theo URI qua internal service.
+- Managed Model Runner không dùng endpoint này; runner đọc theo URI qua internal service.
 
 Resource không nhạy cảm:
 
@@ -586,7 +614,7 @@ MCP resources/read
   -> từ chối sensitive Resource trong request thông thường
 
 InternalResourceService.readForExecution(uri, executionContext)
-  -> chỉ Managed Agent Runner có TestSession hợp lệ được đọc full content
+  -> chỉ Managed Model Runner có TestSession hợp lệ được đọc full content
 ```
 
 Internal read không phải HTTP endpoint công khai.
@@ -617,7 +645,7 @@ DELETE /api/resources/:id
 
 ### Authorization contract
 
-| Operation | Admin | User thường | Managed Agent Runner |
+| Operation | Admin | User thường | Managed Model Runner |
 |---|---:|---:|---:|
 | List enabled Skills | Có | Có | Có |
 | List disabled Skills | Có | Không | Không |
@@ -803,7 +831,7 @@ GET /resources/:id
   -> admin mới được xem sensitive content
 
 Internal Resource Service
-  -> Agent Runner đọc content đầy đủ
+  -> runner đọc content đầy đủ
 ```
 
 - Tạo redaction utility nhận:
@@ -822,31 +850,36 @@ Internal Resource Service
 
 ---
 
-## Phase 4 - Agent Profile MVP
+## Phase 4 - Model Catalog MVP
 
 ### Mục tiêu
 
-Thay danh sách Agent hardcode bằng cấu hình backend.
+Chuẩn hóa danh sách model cố định để TestingPage có thể chọn model và gọi runner mà không cần khai báo Agent.
 
 ### Công việc
 
-- Tạo AgentProfile type/entity/DAO/repository/controller.
-- CRUD Agent Profile dành cho admin.
-- Field MVP:
-  - name.
-  - provider.
-  - model.
-  - group.
-  - enabled.
-- Validate group tồn tại.
-- Provider API key đọc từ environment.
-- TestingPage lấy danh sách Agent thật.
+- Tạo `TestModelOption` type dùng chung cho backend/frontend.
+- Khai báo allowlist model cố định ở backend.
+- Tạo API đọc danh sách model enabled, ví dụ:
+
+```text
+GET /api/testing/models
+```
+
+- TestingPage lấy danh sách model từ API này.
+- Khi tạo TestSession, frontend gửi `modelId` thay vì `agentId`.
+- Backend validate `modelId` theo allowlist.
+- Ollama base URL đọc từ environment.
+- TestingPage dùng danh sách Group hiện có, chưa cần CRUD Group riêng trong module testing.
 
 ### Tiêu chí hoàn thành
 
-- Có thể tạo Agent và gán group.
-- TestingPage chọn Agent từ backend.
-- Skill vẫn hoàn toàn độc lập với Agent/group.
+- TestingPage chọn được model từ danh sách cố định.
+- TestingPage chọn được Group có sẵn để runner dùng tool catalog tương ứng.
+- Không cần tạo/sửa/xóa Agent.
+- Skill vẫn hoàn toàn độc lập với model/provider/group.
+- Backend từ chối `modelId` không nằm trong allowlist.
+- Backend từ chối Group không tồn tại hoặc không hợp lệ.
 
 ---
 
@@ -854,12 +887,12 @@ Thay danh sách Agent hardcode bằng cấu hình backend.
 
 ### Mục tiêu
 
-Tạo nền tảng lưu phiên test trước khi chạy Agent thật.
+Tạo nền tảng lưu phiên test trước khi chạy runner thật.
 
 ### Công việc
 
 - Tạo TestSession entity.
-- Tạo agent snapshot và skill/resource snapshot.
+- Tạo model snapshot và skill/resource snapshot.
 - Tạo API:
 
 ```text
@@ -870,33 +903,33 @@ PATCH  /api/test-sessions/:id
 DELETE /api/test-sessions/:id
 ```
 
-- POST nhận `agentId`, `skillId`, `notes`, optional overrides.
+- POST nhận `modelId`, `skillId`, `groupId`, optional overrides.
 - Trạng thái ban đầu `queued`.
-- Chưa enqueue Agent thật trong phase này.
+- Chưa enqueue runner thật trong phase này.
 - Tạo API history/filter cơ bản.
 
 ### Tiêu chí hoàn thành
 
 - Tạo và đọc lại session.
-- Session giữ nguyên snapshot khi sửa Skill/Agent/Resource.
+- Session giữ nguyên snapshot khi sửa Skill/Resource hoặc thay đổi danh sách model sau này.
 - TestingPage có thể hiển thị session thật dù chưa chạy LLM.
 
 ---
 
-## Phase 6 - Managed Agent Runner cơ bản
+## Phase 6 - Managed Model Runner cơ bản
 
 ### Mục tiêu
 
-Chạy được một Agent trong background và nhận final response, chưa có tool loop.
+Chạy được một model trong background và nhận final response, chưa có tool loop.
 
 ### Công việc
 
 - Tạo `ExecutionDriver`.
-- Tạo `ManagedAgentDriver`.
+- Tạo `ManagedModelDriver`.
 - Tạo in-memory queue.
 - Controller trả `202 Accepted`.
-- Chọn một LLM provider để triển khai trước.
-- Load Agent Profile.
+- Dùng Ollama provider cho MVP.
+- Load model từ allowlist bằng `modelId`.
 - Load Skill và Resource content.
 - Gửi context cho model.
 - Lưu model/final/error events.
@@ -918,7 +951,7 @@ queued -> running -> completed | failed | timed_out
 ### Tiêu chí hoàn thành
 
 - Run Test tạo background job.
-- Agent đọc được Skill và Resources.
+- Runner/model đọc được Skill và Resources.
 - Session nhận final result hoặc structured error.
 
 ---
@@ -927,20 +960,20 @@ queued -> running -> completed | failed | timed_out
 
 ### Mục tiêu
 
-Cho Agent thực thi Skill thật bằng tools trong group.
+Cho runner thực thi Skill thật bằng tools trong Group được chọn.
 
 ### Công việc
 
-- Nạp tool catalog từ group của Agent.
+- Nạp tool catalog từ Group được chọn.
 - Gửi tool schema cho model.
 - Parse model tool calls.
 - Tạo `ToolExecutor`.
 - Mỗi tool call phải kiểm tra:
-  - Tool thuộc group của Agent.
+  - Tool thuộc Group được chọn.
   - Server/tool đang enabled.
   - Session chưa cancel/timeout.
   - Input/output không vượt giới hạn.
-- Agent gọi SSH qua MCP tool.
+- Runner/model gọi SSH qua MCP tool.
 - Ghi structured errors:
   - `INSUFFICIENT_CAPABILITY`.
   - `MISSING_EXECUTION_CONTEXT`.
@@ -949,7 +982,7 @@ Cho Agent thực thi Skill thật bằng tools trong group.
 
 ### Tiêu chí hoàn thành
 
-- Agent chạy được một Skill thực tế trên test server.
+- Runner/model chạy được một Skill thực tế trên test server.
 - Tool ngoài group bị từ chối.
 - SSH command đi qua MCPHub.
 - Secret được redact khỏi logs.
@@ -982,8 +1015,9 @@ Thay mock data bằng dữ liệu thực và hiển thị tiến trình chạy.
 - Tạo TimelineEvent cho non-tool events.
 - Tạo SSE stream hoặc polling trước, SSE sau.
 - TestingPage:
-  - Chọn Agent.
+  - Chọn model.
   - Chọn Skill.
+  - Chọn Group.
   - Không hiển thị arguments mặc định.
   - Hiển thị resources sẽ được dùng nhưng che sensitive content.
   - Run/cancel.
@@ -1032,7 +1066,7 @@ Hoàn thiện đánh giá và mở đường cho Agent bên ngoài.
 ### Công việc
 
 - Rating, verdict, review notes.
-- Comparison theo Skill/Agent.
+- Comparison theo Skill/model.
 - Export JSON/CSV đã redact.
 - Approval workflow nếu cần.
 - Thêm provider thứ hai.
@@ -1040,7 +1074,7 @@ Hoàn thiện đánh giá và mở đường cho Agent bên ngoài.
 
 ### Tiêu chí hoàn thành
 
-- Có thể so sánh nhiều Agent trên cùng Skill.
+- Có thể so sánh nhiều model trên cùng Skill.
 - External Agent dùng lại TestSession, Timeline và UI hiện có.
 
 ---
@@ -1054,13 +1088,13 @@ Mốc A - Skill Management
   Phase 2: Frontend Skill Management
   -> Dừng review
 
-Mốc B - Resource và Agent Configuration
+Mốc B - Resource và Model Configuration
   Phase 3: Sensitive Resource
-  Phase 4: Agent Profile
+  Phase 4: Model Catalog
 
 Mốc C - Testing Foundation
   Phase 5: TestSession Persistence
-  Phase 6: Managed Agent Runner cơ bản
+  Phase 6: Managed Model Runner cơ bản
 
 Mốc D - Execution
   Phase 7: MCP Tool Loop + SSH
@@ -1071,7 +1105,7 @@ Mốc E - Hardening
   Phase 10: Review + Comparison + External Agent
 ```
 
-Không bắt đầu Phase 5 trở đi trước khi Phase 0-3 ổn định, vì TestSession phải snapshot đúng contract Skill/Resource và sensitive data phải được bảo vệ trước khi Agent Runner đọc credentials.
+Không bắt đầu Phase 5 trở đi trước khi Phase 0-3 ổn định, vì TestSession phải snapshot đúng contract Skill/Resource và sensitive data phải được bảo vệ trước khi runner đọc credentials.
 
 ---
 

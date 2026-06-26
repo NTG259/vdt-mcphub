@@ -1,28 +1,53 @@
-# Nghiệm thu lại Phase 1–2
+# Nghiệm thu CRUD Skill và CRUD Resource
+
+Ngày nghiệm thu: 25/06/2026
+
+## Phạm vi
+
+Đợt nghiệm thu này chỉ đánh giá:
+
+- CRUD Skill.
+- CRUD Resource.
+- Validation, phân quyền và lưu trữ trực tiếp liên quan.
+- Quan hệ tham chiếu giữa Skill và Resource.
+- Phần Sensitive Resource thuộc Phase 3.
+
+Không đánh giá Agent Runner, TestingPage, log, timeline, export hoặc các phase sau.
+
+---
 
 ## Kết luận
 
-Phase 1–2 **chưa đạt hoàn toàn**, nhưng các blocker chính của lần nghiệm thu trước đã được xử lý:
+| Hạng mục | Trạng thái |
+| --- | --- |
+| CRUD Skill | ĐẠT |
+| CRUD Resource cơ bản | ĐẠT |
+| Quan hệ Skill–Resource | ĐẠT |
+| Phase 3 – Sensitive Resource trong phạm vi CRUD | ĐẠT VỀ CHỨC NĂNG |
 
-- Skill mới mặc định disabled.
-- Có thể clear các field optional.
-- Create/update dùng DTO whitelist.
-- Backend validation và frontend UX đã được bổ sung đáng kể.
-- PromptsPage đã khóa technical name khi edit.
-- Backend build đã thành công.
-
-Các hạng mục chưa đạt còn lại chủ yếu liên quan đến validation kiểu dữ liệu và độ phủ test.
+Các blocker Sensitive Resource trong phạm vi CRUD đã được xử lý. Công việc còn lại chủ yếu là đơn giản hóa form Resource để dễ hiểu và dễ sử dụng hơn.
 
 ---
 
-## 1. Đã đạt: Skill mới mặc định ở trạng thái draft
+## 1. CRUD Skill
 
-### Kết quả
+### Đã đạt
 
-- Skill mới không truyền `enabled` được lưu với `enabled=false`.
-- Template/prompt legacy vẫn mặc định `enabled=true`.
-- Form tạo Skill mặc định bỏ chọn Enabled.
-- Đã có controller và DAO tests.
+- Admin có thể tạo, xem, sửa và xóa Skill.
+- Skill mới mặc định `enabled=false`.
+- Technical name là immutable khi sửa.
+- Không còn field Group trong Skill.
+- Create/update sử dụng DTO whitelist.
+- Có thể clear `description`, `arguments`, `resources` và `tags`.
+- Validation runtime đã có cho:
+  - `enabled`.
+  - `description`.
+  - `tags` và kiểu từng phần tử.
+  - Argument name, title, description và required.
+  - Resource URI rỗng hoặc chứa whitespace.
+- Resource URI được trim và deduplicate trước khi lookup.
+- Skill không thể được enable nếu tham chiếu Resource đang disabled.
+- Skill và Prompt được phân biệt bằng field `type`.
 
 ### Trạng thái
 
@@ -32,253 +57,106 @@ Các hạng mục chưa đạt còn lại chủ yếu liên quan đến validati
 
 ---
 
-## 2. Ngoài phạm vi: Phân quyền đọc Skill theo role
+## 2. CRUD Resource cơ bản
 
-Hệ thống hiện hướng tới role admin, chưa phục vụ role user.
+### Đã đạt
 
-Trong Phase 1–2:
+- Admin có thể tạo, xem, sửa và xóa Resource.
+- Backend validation:
+  - `uri` bắt buộc.
+  - `content` bắt buộc.
+  - `enabled` phải là boolean.
+  - `sensitive` phải là boolean.
+  - `type` chỉ nhận `static` hoặc `safety`.
+- URI không được thay đổi sau khi tạo.
+- Duplicate URI trả lỗi `409 DUPLICATE_URI`.
+- Create/update sử dụng DTO whitelist.
+- Backend, frontend types, DB entity, DB DAO và migration đã hỗ trợ:
+  - `type`.
+  - `sensitive`.
+- JSON storage có thể lưu các field mới qua Resource model hiện tại.
 
-- API được phép trả cả enabled và disabled Skill cho admin.
-- Chưa yêu cầu lọc draft Skill theo role user.
+### Điểm UX còn thiếu
 
-### Trạng thái
-
-```text
-KHÔNG CHẶN NGHIỆM THU
-```
-
----
-
-## 3. Đã đạt: Có thể xóa dữ liệu optional khi edit
-
-### Kết quả
-
-Frontend và backend đã có quy ước clear field:
-
-- `description: null`
-- `arguments: []` hoặc `null`
-- `resources: []`
-- `tags: []` hoặc `null`
-
-JSON DAO xóa key khi nhận `null`. DB DAO truyền `null` xuống repository.
-
-Đã có controller và DB DAO tests cho các trường hợp clear chính.
+- Form còn hiển thị nhiều field kỹ thuật cùng lúc, chưa ưu tiên luồng nhập liệu đơn giản.
 
 ### Trạng thái
 
 ```text
-ĐẠT
+ĐẠT CRUD CƠ BẢN
 ```
 
-### Test còn nên bổ sung
-
-- Test trực tiếp JSON DAO để xác nhận clear field trên file storage.
+Điểm UX trên cần cải thiện nhưng không chặn CRUD Resource cơ bản.
 
 ---
 
-## 4. Đã đạt: Create/update dùng DTO whitelist
+## 2.1. Đề xuất đơn giản hóa form Resource
 
-### Kết quả
+### Field chính
 
-Controller đã tạo DTO chỉ gồm các field được phép:
+Form mặc định chỉ nên tập trung vào:
+
+- `name`: tên hiển thị, nên bắt buộc và có thể thay đổi.
+- `description`: mô tả ngắn, không bắt buộc.
+- `content`: nội dung Agent cần đọc, bắt buộc.
+- `sensitive`: đánh dấu content có password, token hoặc key.
+
+### Field nâng cao
+
+Các field sau nên đặt trong phần Advanced settings:
+
+- `uri`.
+- `enabled`.
+- `mimeType`.
+
+Field `type` nên tạm ẩn khỏi form và mặc định là `static`, vì lựa chọn `static/safety` hiện chưa tạo khác biệt rõ ràng trong quá trình thực thi và dễ bị nhầm với `sensitive`.
+
+### Quy ước Name và URI
+
+- Name là tên thân thiện cho người dùng và được phép thay đổi.
+- URI là định danh kỹ thuật được Skill dùng để tham chiếu.
+- Khi tạo Resource, hệ thống tự sinh URI từ Name nhưng admin có thể sửa trước khi lưu.
+- Sau khi tạo, URI không được tự động thay đổi khi Name thay đổi.
+- Khi edit, URI phải bị khóa và hiển thị giải thích:
 
 ```text
-title
-description
-template
-arguments
-enabled
-type
-resources
-tags
+Technical identifier used by Skills. Cannot be changed after creation.
 ```
 
-Các field như `group`, `unknownField`, `createdAt` không được truyền xuống DAO.
-
-Đã có controller tests cho create và update payload chứa field lạ.
-
-### Trạng thái
+Ví dụ:
 
 ```text
-ĐẠT VỀ HÀNH VI LƯU TRỮ
+Name ban đầu: Docker Server
+URI:          resource://testing/docker-server
+
+Name sau sửa: Docker Staging Server
+URI giữ nguyên: resource://testing/docker-server
 ```
 
-### Điểm cần cải thiện
+Giữ URI ổn định giúp các Skill đang tham chiếu Resource không bị mất liên kết. Nếu cần URI mới, admin tạo Resource mới, chuyển các Skill sang Resource mới rồi xóa Resource cũ.
 
-Controller vẫn thay đổi trực tiếp một số giá trị trong `req.body`:
+### Công việc cần thực hiện
 
-```typescript
-body.arguments = ...
-body.resources = ...
-body.tags = ...
-```
-
-Nên clone body trước khi normalize:
-
-```typescript
-const body = { ...req.body };
-```
-
-Đây là vấn đề code hygiene, hiện không còn làm JSON/PostgreSQL lưu khác contract.
+- [x] Rút gọn form mặc định còn Name, Description, Content và Sensitive.
+- [x] Tự sinh URI từ Name khi tạo Resource.
+- [x] Cho phép chỉnh URI trước lần lưu đầu tiên.
+- [x] Khóa URI khi edit Resource.
+- [x] Hiển thị giải thích rõ vai trò của URI.
+- [x] Chuyển Enabled và MIME Type vào Advanced settings.
+- [x] Ẩn Type khỏi form và gửi mặc định `type=static`.
 
 ---
 
-## 5. Chưa đạt: Validation kiểu dữ liệu chưa đầy đủ
+## 3. Quan hệ Skill–Resource
 
-### 5.1 `enabled` chưa được kiểm tra boolean
+### Đã đạt
 
-Payload:
-
-```json
-{
-  "enabled": "false"
-}
-```
-
-có thể đi qua controller vì giá trị chỉ được ép kiểu TypeScript, không được kiểm tra runtime.
-
-### Yêu cầu
-
-Nếu `enabled` được gửi thì phải là boolean:
-
-```typescript
-if (body.enabled !== undefined && typeof body.enabled !== 'boolean') {
-  return VALIDATION_ERROR;
-}
-```
-
----
-
-### 5.2 Tags có phần tử sai kiểu bị bỏ qua
-
-Payload:
-
-```json
-{
-  "tags": ["testing", 123]
-}
-```
-
-hiện được normalize thành:
-
-```json
-["testing"]
-```
-
-Theo contract, payload sai kiểu phải trả `400 VALIDATION_ERROR`, không âm thầm bỏ phần tử.
-
-### Yêu cầu
-
-- `tags` phải là array.
-- Mọi phần tử phải là string.
-- Sau đó mới trim, lowercase và deduplicate.
-
----
-
-### 5.3 Description chưa được kiểm tra kiểu
-
-Payload như:
-
-```json
-{
-  "description": {
-    "unexpected": true
-  }
-}
-```
-
-có thể đi qua update controller và tạo hành vi khác nhau giữa storage modes.
-
-### Yêu cầu
-
-`description` chỉ nhận:
-
-```text
-string | null
-```
-
----
-
-### 5.4 Argument fields chưa được kiểm tra kiểu chặt
-
-Hiện các field sai kiểu có thể bị âm thầm bỏ qua:
-
-```json
-{
-  "arguments": [
-    {
-      "name": "repository",
-      "description": 123,
-      "required": "yes"
-    }
-  ]
-}
-```
-
-### Yêu cầu
-
-- `name`: non-empty string.
-- `title`: string nếu có.
-- `description`: string nếu có.
-- `required`: boolean nếu có.
-- Argument names phải unique.
-
----
-
-### 5.5 Resource URI chưa được normalize đầy đủ
-
-Các giá trị sau chưa được từ chối hoặc normalize:
-
-```json
-{
-  "resources": ["", "  resource://testing/env  "]
-}
-```
-
-### Yêu cầu
-
-- Mọi URI phải là non-empty string sau khi trim.
-- Trim trước khi deduplicate và lookup.
-
-### Trạng thái chung
-
-```text
-CHƯA ĐẠT
-```
-
----
-
-## 6. Đã đạt phần lớn: Frontend validation và UX
-
-### Đã có
-
-- Cảnh báo placeholder không có argument.
-- Cảnh báo argument không được sử dụng.
-- Cảnh báo argument trùng tên.
-- Trim argument name trước khi gửi.
-- Chặn submit khi argument trùng.
-- Skill mới mặc định disabled.
-- Technical name tự sinh và bị khóa khi edit.
-- Chỉ hiển thị Resource enabled trong form.
-
-### Còn thiếu
-
-- Frontend automated tests cho Skill form.
-- Test tự động cho placeholder/argument warnings.
-- Test UI clear description/arguments/resources/tags.
-- Có thể hiển thị thông báo chuyên biệt hơn khi API trả `RESOURCE_DISABLED`.
-
-### Trạng thái
-
-```text
-ĐẠT VỀ CHỨC NĂNG, THIẾU TEST
-```
-
----
-
-## 7. Đã đạt: PromptsPage không cho đổi technical name
-
-Name input đã bị disabled khi edit prompt, phù hợp với immutable contract của backend.
+- Skill chỉ tham chiếu Resource URI tồn tại.
+- Form Skill chỉ hiển thị Resource đang enabled.
+- Không cho enable Skill nếu Resource liên quan đang disabled.
+- Không cho disable Resource đang được một Skill enabled sử dụng.
+- Không cho xóa Resource nếu còn bất kỳ Skill nào tham chiếu, kể cả Skill đang disabled.
+- API trả danh sách Skill liên quan trong lỗi `RESOURCE_IN_USE`.
 
 ### Trạng thái
 
@@ -288,103 +166,103 @@ Name input đã bị disabled khi edit prompt, phù hợp với immutable contra
 
 ---
 
-## 8. Đã đạt: Backend build
+## 4. Phase 3 – Sensitive Resource
 
-Kết quả:
+### Đã đạt
+
+- Backend có field `sensitive`.
+- Backend có field Resource `type`.
+- Có thể lưu content chứa password hoặc key.
+- Non-admin không nhận content của Sensitive Resource qua API list/detail.
+- Non-admin bị từ chối khi gọi endpoint đọc Sensitive Resource.
+- Admin có thể đọc content qua API detail/read.
+- Có controller tests cho validation, phân quyền và redaction đối với non-admin.
+
+### Đã đạt: Giao diện hỗ trợ `sensitive`
+
+Form Resource đã có:
+
+- Checkbox đánh dấu Resource là sensitive.
+- Giá trị `sensitive` trong payload create/update.
+- Cảnh báo cho admin khi Resource chứa credentials test.
+
+Admin đã có thể tạo và sửa Sensitive Resource từ giao diện.
+
+### Đã đạt: API danh sách không trả secret
+
+API hiện thực hiện đúng quy ước:
 
 ```text
-TypeScript backend typecheck: PASSED
-ESLint các file liên quan: PASSED
-Frontend production build: PASSED
+GET /resources
+  -> Sensitive Resource chỉ trả metadata, không trả content.
+
+GET /resources/:id
+  -> Admin mới được xem sensitive content.
 ```
 
-Các lỗi `target is possibly undefined` tại `serverController.ts` đã được xử lý.
+- `GET /resources` luôn loại `content` của Sensitive Resource với mọi role.
+- Admin xem content qua API detail/read.
+- Controller test đã xác nhận admin không nhận secret từ API list.
+
+### Chưa đánh giá trong phạm vi hôm nay
+
+- Redaction trong activity log.
+- Redaction trong timeline/model log/error.
+- Redaction khi export.
+- Agent Runner đọc content qua internal service.
+
+Các phần này thuộc luồng testing/agent, không dùng để chặn nghiệm thu CRUD Skill và CRUD Resource hôm nay.
 
 ### Trạng thái
 
 ```text
-ĐẠT
+ĐẠT VỀ CHỨC NĂNG CRUD
 ```
 
 ---
 
-## 9. Kết quả kiểm thử
-
-### Targeted tests
+## 5. Kết quả kiểm tra kỹ thuật
 
 ```text
-Test suites: 2 passed
-Tests: 45 passed
+Targeted test suites:       3 passed
+Targeted tests:             95 passed
+Backend TypeScript check:   PASSED
+ESLint file liên quan:      PASSED
+Frontend production build:  PASSED
 ```
 
-Bao gồm:
+Test mục tiêu bao gồm:
 
-- Default enabled theo Skill/template.
-- DTO whitelist.
-- Slug validation.
-- Whitespace-only template.
-- Duplicate/empty argument name.
-- Tags không phải array.
-- Deduplicate Resource URI.
-- Clear optional fields.
-- Immutable name.
-- DB mapping fields mới.
-
-### Full test suite
-
-Full suite không chạy sạch:
-
-```text
-77 suites passed
-44 suites failed
-522 tests passed
-20 tests failed
-```
-
-Nguyên nhân quan sát được:
-
-- Nhiều test tham chiếu các module OAuth/Better Auth không còn tồn tại trong worktree.
-- Một số integration test timeout.
-- Một số child process gặp `EACCES`.
-- Jest còn open handles sau khi test kết thúc.
-
-Các lỗi này không phải regression trực tiếp của Phase 1–2, nhưng hiện chưa thể xác nhận toàn bộ repository test suite xanh.
+- CRUD và validation Skill.
+- CRUD và validation Resource.
+- Quyền admin.
+- Immutable Skill name và Resource URI.
+- Sensitive Resource redaction cho non-admin.
+- Chặn disable/delete Resource đang được Skill sử dụng.
+- DB DAO mapping cho Skill và Resource.
 
 ---
 
-## 10. Tests còn thiếu
+## 6. Checklist để đóng Phase 3
 
-- [ ] Test `enabled` sai kiểu.
-- [ ] Test tags chứa phần tử không phải string.
-- [ ] Test description sai kiểu.
-- [ ] Test argument field sai kiểu.
-- [ ] Test Resource URI rỗng/có whitespace.
-- [ ] Test trực tiếp JSON DAO clear field.
-- [ ] Test JSON DAO không lưu field ngoài contract nếu bị gọi trực tiếp.
-- [ ] Frontend test cho Skill form.
-- [ ] Frontend test phân tách SkillsPage và PromptsPage theo `type`.
+- [x] Backend/frontend type có `type` và `sensitive`.
+- [x] DB entity, DAO và migration lưu được hai field mới.
+- [x] Non-admin không đọc được sensitive content.
+- [x] Quan hệ Skill–Resource được bảo vệ khi disable/delete.
+- [x] Form Resource cho phép bật/tắt `sensitive`.
+- [x] Form hiển thị cảnh báo khi Resource chứa credentials.
+- [x] Payload create/update từ UI gửi đúng `sensitive`.
+- [x] API danh sách luôn loại `content` của Sensitive Resource.
+- [x] Controller test xác nhận admin không nhận secret từ API list.
+- [x] Khóa URI trên form edit.
+- [x] Cho phép clear `name` và `description` khi edit Resource.
+- [x] Đơn giản hóa form Resource theo mục 2.1.
 
----
+## Điều kiện nghiệm thu Phase 3 trong phạm vi CRUD
 
-## Checklist nghiệm thu lại
+Phase 3 được đánh dấu hoàn thành khi:
 
-- [x] Skill mới mặc định disabled.
-- [x] Có thể clear field optional.
-- [x] Create/update dùng DTO whitelist.
-- [ ] Validation runtime đầy đủ cho mọi field.
-- [x] Frontend placeholder/argument validation hoạt động.
-- [x] PromptsPage tuân thủ immutable name.
-- [x] Backend build thành công.
-- [x] Frontend production build thành công.
-- [x] Targeted tests thành công.
-- [ ] Bổ sung tests validation còn thiếu.
-- [ ] Bổ sung frontend tests.
-
-## Điều kiện để nghiệm thu Phase 1–2
-
-Để đánh dấu Phase 1–2 hoàn thành, cần tối thiểu:
-
-1. Bổ sung runtime validation cho `enabled`, tags items, description, argument fields và Resource URI.
-2. Bổ sung controller tests tương ứng.
-3. Bổ sung ít nhất các frontend tests trọng yếu cho form tạo/sửa Skill.
-
+1. Admin tạo và sửa được Sensitive Resource từ UI.
+2. API danh sách không trả secret cho bất kỳ role nào.
+3. Admin chỉ đọc secret qua API detail/read.
+4. Các targeted tests, typecheck, lint và frontend build tiếp tục thành công.

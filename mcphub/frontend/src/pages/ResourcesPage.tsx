@@ -1,9 +1,9 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BuiltinResource, ResourceType } from '@/types';
+import { BuiltinResource } from '@/types';
 import { useBuiltinResourceData } from '@/hooks/useBuiltinResourceData';
 import { useAuth } from '@/contexts/AuthContext';
-import { Edit, Trash, Plus, FileText, X, ChevronDown, Search } from 'lucide-react';
+import { Edit, Trash, Plus, FileText, X, ChevronDown, Search, Lock, ShieldAlert } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { StatusDot } from '@/components/ui/StatusDot';
 
@@ -12,6 +12,17 @@ interface ResourceFormDialogProps {
   onSave: (data: Omit<BuiltinResource, 'id'>) => Promise<{ success: boolean; message?: string }>;
   onCancel: () => void;
 }
+
+const generateUriFromName = (nameValue: string): string => {
+  const slug = nameValue
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug ? `resource://${slug}` : '';
+};
 
 const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
   resource,
@@ -22,18 +33,39 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const isEditing = !!resource;
+  const [showAdvanced, setShowAdvanced] = useState(isEditing);
   const [uri, setUri] = useState(resource?.uri || '');
+  const [uriManuallyModified, setUriManuallyModified] = useState(isEditing);
   const [name, setName] = useState(resource?.name || '');
   const [description, setDescription] = useState(resource?.description || '');
   const [mimeType, setMimeType] = useState(resource?.mimeType || 'text/plain');
   const [content, setContent] = useState(resource?.content || '');
   const [enabled, setEnabled] = useState(resource?.enabled !== false);
-  const [resourceType, setResourceType] = useState<ResourceType>(resource?.type || 'static');
+  const [sensitive, setSensitive] = useState(resource?.sensitive === true);
+
+  const handleNameChange = (value: string) => {
+    setName(value);
+    if (!isEditing && !uriManuallyModified) {
+      setUri(generateUriFromName(value));
+    }
+  };
+
+  const handleUriChange = (value: string) => {
+    setUri(value);
+    if (!isEditing) {
+      setUriManuallyModified(true);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
+    if (!name.trim()) {
+      setError(t('builtinResources.nameRequired'));
+      return;
+    }
     if (!uri.trim()) {
       setError(t('builtinResources.uriRequired'));
       return;
@@ -45,16 +77,17 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
 
     setIsSubmitting(true);
     try {
-      const data: Omit<BuiltinResource, 'id'> = {
+      const data: Omit<BuiltinResource, 'id'> & { name?: string | null; description?: string | null } = {
         uri: uri.trim(),
-        name: name.trim() || undefined,
-        description: description.trim() || undefined,
+        name: name.trim() || null,
+        description: description.trim() || null,
         mimeType: mimeType.trim() || 'text/plain',
         content,
         enabled,
-        type: resourceType,
+        type: 'static',
+        sensitive,
       };
-      const result = await onSave(data);
+      const result = await onSave(data as Omit<BuiltinResource, 'id'>);
       if (!result.success) {
         setError(result.message || t('builtinResources.saveError'));
       }
@@ -80,66 +113,22 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
           )}
 
           <div className="space-y-5">
-            {/* Type selection */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                {t('common.type')}
-              </label>
-              <div className="flex gap-4">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="resourceType"
-                    checked={resourceType === 'static'}
-                    onChange={() => setResourceType('static')}
-                    disabled={isSubmitting}
-                    className="text-blue-600"
-                  />
-                  <span className="text-sm text-gray-700 dark:text-gray-300">Static</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="resourceType"
-                    checked={resourceType === 'safety'}
-                    onChange={() => setResourceType('safety')}
-                    disabled={isSubmitting}
-                    className="text-blue-600"
-                  />
-                  <span className="text-sm text-gray-700 dark:text-gray-300">Safety</span>
-                </label>
-              </div>
-            </div>
-
+            {/* Name - required */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                {t('builtinResources.uri')} <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={uri}
-                onChange={(e) => setUri(e.target.value)}
-                placeholder={t('builtinResources.uriPlaceholder')}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm transition-all duration-200"
-                required
-                disabled={isSubmitting}
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                {t('builtinResources.name')}
+                {t('builtinResources.name')} <span className="text-red-500">*</span>
               </label>
               <input
                 type="text"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => handleNameChange(e.target.value)}
                 placeholder={t('builtinResources.namePlaceholder')}
                 className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200"
                 disabled={isSubmitting}
               />
             </div>
 
+            {/* Description */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 {t('builtinResources.description')}
@@ -154,20 +143,7 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                {t('builtinResources.mimeType')}
-              </label>
-              <input
-                type="text"
-                value={mimeType}
-                onChange={(e) => setMimeType(e.target.value)}
-                placeholder="text/plain"
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200"
-                disabled={isSubmitting}
-              />
-            </div>
-
+            {/* Content - required */}
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 {t('builtinResources.content')} <span className="text-red-500">*</span>
@@ -178,26 +154,123 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
                 placeholder={t('builtinResources.contentPlaceholder')}
                 rows={8}
                 className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm transition-all duration-200"
-                required
                 disabled={isSubmitting}
               />
             </div>
 
-            <div className="flex items-center pt-2">
+            {/* Sensitive */}
+            <div className="flex items-center">
               <input
                 type="checkbox"
-                id="enabled"
-                checked={enabled}
-                onChange={(e) => setEnabled(e.target.checked)}
-                className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                id="sensitive"
+                checked={sensitive}
+                onChange={(e) => setSensitive(e.target.checked)}
+                className="h-4 w-4 text-orange-600 border-gray-300 rounded focus:ring-orange-500"
                 disabled={isSubmitting}
               />
               <label
-                htmlFor="enabled"
+                htmlFor="sensitive"
                 className="ml-2 block text-sm text-gray-700 dark:text-gray-300"
               >
-                {t('builtinResources.enabled')}
+                {t('builtinResources.sensitive')}
+                <span className="ml-1.5 text-xs text-gray-400">
+                  {t('builtinResources.sensitiveLabel')}
+                </span>
               </label>
+            </div>
+
+            {sensitive && (
+              <div className="flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50 dark:border-orange-800 dark:bg-orange-950/30 p-3">
+                <ShieldAlert size={15} className="mt-0.5 flex-shrink-0 text-orange-500" />
+                <p className="text-xs text-orange-700 dark:text-orange-300">
+                  {t('builtinResources.sensitiveWarning')}
+                </p>
+              </div>
+            )}
+
+            {/* Advanced settings */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced(!showAdvanced)}
+                className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+                disabled={isSubmitting}
+              >
+                <ChevronDown
+                  size={13}
+                  style={{
+                    transform: showAdvanced ? 'rotate(0deg)' : 'rotate(-90deg)',
+                    transition: 'transform 0.15s',
+                  }}
+                />
+                {t('builtinResources.advancedSettings')}
+              </button>
+
+              {showAdvanced && (
+                <div className="mt-4 space-y-4 pl-4 border-l-2 border-gray-100 dark:border-gray-700">
+                  {/* URI */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      {t('builtinResources.uri')} <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        value={uri}
+                        onChange={(e) => handleUriChange(e.target.value)}
+                        placeholder={t('builtinResources.uriPlaceholder')}
+                        className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed"
+                        disabled={isEditing || isSubmitting}
+                      />
+                      {isEditing && (
+                        <Lock
+                          size={13}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+                          title={t('builtinResources.uriLocked')}
+                        />
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs text-gray-400">
+                      {isEditing
+                        ? t('builtinResources.uriLockedDescription')
+                        : t('builtinResources.uriAutoGeneratedHint')}
+                    </p>
+                  </div>
+
+                  {/* Enabled */}
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="enabled"
+                      checked={enabled}
+                      onChange={(e) => setEnabled(e.target.checked)}
+                      className="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                      disabled={isSubmitting}
+                    />
+                    <label
+                      htmlFor="enabled"
+                      className="ml-2 block text-sm text-gray-700 dark:text-gray-300"
+                    >
+                      {t('builtinResources.enabled')}
+                    </label>
+                  </div>
+
+                  {/* MIME Type */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      {t('builtinResources.mimeType')}
+                    </label>
+                    <input
+                      type="text"
+                      value={mimeType}
+                      onChange={(e) => setMimeType(e.target.value)}
+                      placeholder="text/plain"
+                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200"
+                      disabled={isSubmitting}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -381,6 +454,7 @@ const ResourcesPage: React.FC = () => {
             const enabled = resource.enabled !== false;
             const rType = resource.type || 'static';
             const isSafety = rType === 'safety';
+            const isSensitive = resource.sensitive === true;
             return (
               <div
                 key={resource.id}
@@ -434,6 +508,22 @@ const ResourcesPage: React.FC = () => {
                         >
                           {rType}
                         </span>
+                        {/* Sensitive badge */}
+                        {isSensitive && (
+                          <span
+                            className="hub-tag flex items-center gap-1"
+                            style={{
+                              fontSize: 10,
+                              background: 'oklch(0.94 0.06 55)',
+                              color: 'oklch(0.45 0.15 55)',
+                              borderColor: 'oklch(0.87 0.1 55)',
+                            }}
+                            title={t('builtinResources.sensitiveLabel')}
+                          >
+                            <Lock size={9} />
+                            {t('builtinResources.sensitive')}
+                          </span>
+                        )}
                         <StatusDot
                           kind={enabled ? 'ok' : 'muted'}
                           label={
@@ -495,24 +585,40 @@ const ResourcesPage: React.FC = () => {
                     <div className="hub-sect" style={{ marginBottom: 5 }}>
                       {t('builtinResources.content')}
                     </div>
-                    <pre
-                      className="hub-mono"
-                      style={{
-                        fontSize: 12,
-                        color: 'var(--hub-ink-2)',
-                        background: 'var(--hub-surface)',
-                        border: '1px solid var(--hub-line)',
-                        borderRadius: 7,
-                        padding: 10,
-                        overflowX: 'auto',
-                        overflowY: 'auto',
-                        whiteSpace: 'pre-wrap',
-                        maxHeight: 260,
-                        margin: 0,
-                      }}
-                    >
-                      {resource.content}
-                    </pre>
+                    {resource.contentRedacted ? (
+                      <div
+                        className="flex items-center gap-2 rounded-lg border"
+                        style={{
+                          padding: '10px 12px',
+                          background: 'oklch(0.96 0.03 55)',
+                          borderColor: 'oklch(0.87 0.1 55)',
+                          color: 'oklch(0.45 0.15 55)',
+                          fontSize: 12,
+                        }}
+                      >
+                        <Lock size={12} className="flex-shrink-0" />
+                        <span>{t('builtinResources.contentRedacted')}</span>
+                      </div>
+                    ) : (
+                      <pre
+                        className="hub-mono"
+                        style={{
+                          fontSize: 12,
+                          color: 'var(--hub-ink-2)',
+                          background: 'var(--hub-surface)',
+                          border: '1px solid var(--hub-line)',
+                          borderRadius: 7,
+                          padding: 10,
+                          overflowX: 'auto',
+                          overflowY: 'auto',
+                          whiteSpace: 'pre-wrap',
+                          maxHeight: 260,
+                          margin: 0,
+                        }}
+                      >
+                        {resource.content}
+                      </pre>
+                    )}
                   </div>
                 )}
               </div>

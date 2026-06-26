@@ -237,6 +237,8 @@ export async function migrateToDatabase(): Promise<boolean> {
             mimeType: resource.mimeType,
             content: resource.content,
             enabled: resource.enabled !== false,
+            type: (resource as any).type ?? 'static',
+            sensitive: (resource as any).sensitive ?? false,
           } as any);
           console.log(`  - Created built-in resource: ${resource.uri}`);
         } else {

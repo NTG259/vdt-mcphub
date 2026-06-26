@@ -83,7 +83,15 @@ export class BuiltinResourceDaoImpl extends JsonFileBaseDao implements BuiltinRe
       }
     }
 
-    resources[index] = { ...resources[index], ...data };
+    const merged = { ...resources[index] };
+    for (const [key, value] of Object.entries(data)) {
+      if (value === null) {
+        delete (merged as any)[key];
+      } else if (value !== undefined) {
+        (merged as any)[key] = value;
+      }
+    }
+    resources[index] = merged;
     await this.saveResources(resources);
     return resources[index];
   }

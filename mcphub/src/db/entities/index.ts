@@ -7,6 +7,8 @@ import BearerKey from './BearerKey.js';
 import Activity from './Activity.js';
 import BuiltinPrompt from './BuiltinPrompt.js';
 import BuiltinResource from './BuiltinResource.js';
+import SandboxLease from './SandboxLease.js';
+import TestSession from './TestSession.js';
 
 // Export all entities
 export default [
@@ -19,6 +21,8 @@ export default [
   Activity,
   BuiltinPrompt,
   BuiltinResource,
+  SandboxLease,
+  TestSession,
 ];
 
 // Export individual entities for direct use
@@ -32,4 +36,6 @@ export {
   Activity,
   BuiltinPrompt,
   BuiltinResource,
+  SandboxLease,
+  TestSession,
 };

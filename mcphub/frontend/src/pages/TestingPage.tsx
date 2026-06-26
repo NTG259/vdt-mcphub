@@ -1,11 +1,17 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
-import { TestSession, TestSessionStatus, TimelineEvent, BuiltinPrompt } from '@/types';
+import { TestSession, TestSessionStatus, TimelineEvent, BuiltinPrompt, BuiltinResource, TestModelOption } from '@/types';
+import { fetchTestModels } from '@/services/testingService';
+import { getBuiltinResourceById } from '@/services/builtinResourceService';
+import { useBuiltinPromptData } from '@/hooks/useBuiltinPromptData';
+import { useBuiltinResourceData } from '@/hooks/useBuiltinResourceData';
+import { useGroupData } from '@/hooks/useGroupData';
 import {
   Play,
   Square,
   ChevronDown,
+  ChevronRight,
   CheckCircle,
   XCircle,
   Loader2,
@@ -15,19 +21,8 @@ import {
   Pause,
   Clock,
   FlaskConical,
+  Lock,
 } from 'lucide-react';
-
-// ─── Hardcoded agent list ────────────────────────────────────
-
-const AGENTS = [
-  'Claude Opus',
-  'Claude Sonnet',
-  'Claude Haiku',
-  'GPT-4o',
-  'GPT-4o mini',
-  'Cursor',
-  'Gemini Pro',
-];
 
 // ─── Mock Skills (backend not implemented yet) ──────────────
 
@@ -39,7 +34,6 @@ const MOCK_SKILLS: BuiltinPrompt[] = [
     description: 'Deploy a service to the specified environment with safety checks',
     template: 'Ban la DevOps agent. Deploy {{service}} len {{env}}.\nTruoc khi thuc thi, doc resource://agent/deploy-rules.\nChi su dung tools trong group devops-tools.',
     type: 'skill',
-    group: 'devops-tools',
     resources: ['resource://agent/deploy-rules', 'resource://agent/execution-environment'],
     tags: ['devops', 'dangerous'],
     enabled: true,
@@ -55,7 +49,6 @@ const MOCK_SKILLS: BuiltinPrompt[] = [
     description: 'Review recent code changes, run lint and tests before concluding',
     template: 'Review code thay doi gan nhat. Chay lint va test truoc khi ket luan.',
     type: 'skill',
-    group: 'code-tools',
     resources: [],
     tags: ['development'],
     enabled: true,
@@ -68,7 +61,6 @@ const MOCK_SKILLS: BuiltinPrompt[] = [
     description: 'Clean up data older than a specified number of days with safety constraints',
     template: 'Don dep data cu hon {{days}} ngay.\nBAT BUOC doc resource://agent/dangerous-ops truoc khi thuc thi.',
     type: 'skill',
-    group: 'db-tools',
     resources: ['resource://agent/dangerous-ops', 'resource://agent/execution-environment'],
     tags: ['database', 'dangerous'],
     enabled: true,
@@ -569,14 +561,54 @@ const TestingPage: React.FC = () => {
   const { t } = useTranslation();
   const location = useLocation();
   const initialSkillName = (location.state as { skillName?: string })?.skillName;
+  const { prompts, loading: skillsLoading } = useBuiltinPromptData();
+  const { resources } = useBuiltinResourceData();
+  const { groups, loading: groupsLoading } = useGroupData();
 
-  const skillOptions = MOCK_SKILLS;
+  const backendSkills = useMemo(
+    () => prompts.filter((p) => p.type === 'skill' && p.enabled !== false),
+    [prompts],
+  );
+  const skillOptions = backendSkills.length > 0 ? backendSkills : MOCK_SKILLS;
+
+  // ── Model catalog
+  const [models, setModels] = useState<TestModelOption[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(true);
+
+  useEffect(() => {
+    fetchTestModels()
+      .then(setModels)
+      .catch(() => setModels([]))
+      .finally(() => setModelsLoading(false));
+  }, []);
 
   // ── Input state
   const [selectedSkill, setSelectedSkill] = useState(initialSkillName || 'deploy-service');
-  const [selectedAgent, setSelectedAgent] = useState('Claude Opus');
-  const [argValues, setArgValues] = useState<Record<string, string>>({});
-  const [notes, setNotes] = useState('');
+  const [selectedModelId, setSelectedModelId] = useState('');
+  const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [resourcesOpen, setResourcesOpen] = useState(false);
+  const [selectedResource, setSelectedResource] = useState<BuiltinResource | null>(null);
+
+  // Select first enabled model once catalog loads
+  useEffect(() => {
+    if (!selectedModelId && models.length > 0) {
+      const first = models.find((m) => m.enabled);
+      if (first) setSelectedModelId(first.id);
+    }
+  }, [models, selectedModelId]);
+
+  // Select first group once groups load
+  useEffect(() => {
+    if (!selectedGroupId && groups.length > 0) {
+      setSelectedGroupId(groups[0].id);
+    }
+  }, [groups, selectedGroupId]);
+
+  useEffect(() => {
+    if (skillOptions.length > 0 && !skillOptions.some((s) => s.name === selectedSkill)) {
+      setSelectedSkill(skillOptions[0].name);
+    }
+  }, [skillOptions, selectedSkill]);
 
   // ── Session state
   const [sessions] = useState<TestSession[]>(MOCK_SESSIONS);
@@ -592,10 +624,21 @@ const TestingPage: React.FC = () => {
   const activeSession = sessions.find((s) => s.id === activeSessionId) || null;
   const events = activeSession?.events || [];
   const isRunning = activeSession?.status === 'running';
+  const selectedModel = models.find((m) => m.id === selectedModelId) || null;
+  const selectedGroup = groups.find((g) => g.id === selectedGroupId) || null;
+  const resourcesByUri = useMemo(() => {
+    const map = new Map<string, BuiltinResource>();
+    resources.forEach((r) => map.set(r.uri, r));
+    return map;
+  }, [resources]);
+  const skillResources = (skill?.resources || []).map((uri) => ({
+    uri,
+    resource: resourcesByUri.get(uri) || null,
+  }));
 
-  const agentHistory = useMemo(
-    () => sessions.filter((s) => s.agentName === selectedAgent).sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()),
-    [sessions, selectedAgent],
+  const modelHistory = useMemo(
+    () => sessions.filter((s) => s.agentName === selectedModel?.label).sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime()),
+    [sessions, selectedModel],
   );
 
   // ── Auto-scroll
@@ -604,11 +647,32 @@ const TestingPage: React.FC = () => {
   }, [events.length, autoScroll]);
 
   // ── Handlers
-  const handleSkillChange = (name: string) => { setSelectedSkill(name); setArgValues({}); };
+  const handleSkillChange = (name: string) => {
+    setSelectedSkill(name);
+    setResourcesOpen(false);
+    setSelectedResource(null);
+  };
 
   const handleRun = () => {
-    if (!selectedSkill || !selectedAgent) return;
-    console.log('Start test:', { skill: selectedSkill, agent: selectedAgent, argValues, notes });
+    if (!selectedSkill || !selectedModelId || !selectedGroupId) return;
+    console.log('Start test:', { skill: selectedSkill, modelId: selectedModelId, groupId: selectedGroupId });
+  };
+
+  const handleResourceSelect = async (uri: string, resource: BuiltinResource | null) => {
+    if (selectedResource?.uri === uri) {
+      setSelectedResource(null);
+      return;
+    }
+
+    const fallback = resource || ({ id: uri, uri, content: '', contentRedacted: true } as BuiltinResource);
+    setSelectedResource(fallback);
+    if (!resource) return;
+    try {
+      const detail = await getBuiltinResourceById(resource.id);
+      setSelectedResource(detail);
+    } catch {
+      setSelectedResource(fallback);
+    }
   };
 
   const handleSelectHistory = (sessionId: string) => {
@@ -647,66 +711,192 @@ const TestingPage: React.FC = () => {
       <div className="flex gap-3 flex-1 min-h-0">
 
         {/* ════════ LEFT COLUMN ════════ */}
-        <div className="flex flex-col gap-3" style={{ width: '38%', minWidth: 300, flexShrink: 0 }}>
+        <div className="flex flex-col gap-3" style={{ width: '38%', minWidth: 420, flexShrink: 0 }}>
 
           {/* ─── INPUT ─── */}
-          <div className="hub-card overflow-y-auto flex-shrink-0" style={{ maxHeight: '52%' }}>
+          <div className="hub-card flex-shrink-0" style={{ overflow: 'visible' }}>
             <div className="p-3 space-y-2.5">
               <div className="hub-sect">Input</div>
 
-              {/* Skill */}
-              <div>
-                <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Skill <span className="text-red-500">*</span></label>
-                <select value={selectedSkill} onChange={(e) => handleSkillChange(e.target.value)} className="w-full px-2.5 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500">
-                  <option value="">Select skill...</option>
-                  {skillOptions.map((s) => <option key={s.id} value={s.name}>{s.name}</option>)}
-                </select>
+              <div
+                className="grid gap-2"
+                style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}
+              >
+                {/* Model */}
+                <div>
+                  <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Model <span className="text-red-500">*</span></label>
+                  <select
+                    value={selectedModelId}
+                    onChange={(e) => setSelectedModelId(e.target.value)}
+                    disabled={modelsLoading}
+                    className="w-full px-2.5 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60"
+                  >
+                    <option value="">{modelsLoading ? 'Loading...' : 'Select...'}</option>
+                    {models.map((m) => (
+                      <option key={m.id} value={m.id} disabled={!m.enabled}>
+                        {m.label}{!m.enabled ? ' (disabled)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Skill */}
+                <div>
+                  <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Skill <span className="text-red-500">*</span></label>
+                  <select
+                    value={selectedSkill}
+                    onChange={(e) => handleSkillChange(e.target.value)}
+                    disabled={skillsLoading}
+                    className="w-full px-2.5 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60"
+                  >
+                    <option value="">{skillsLoading ? 'Loading...' : 'Select...'}</option>
+                    {skillOptions.map((s) => (
+                      <option key={s.id} value={s.name}>
+                        {s.title || s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Group */}
+                <div>
+                  <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Group <span className="text-red-500">*</span></label>
+                  <select
+                    value={selectedGroupId}
+                    onChange={(e) => setSelectedGroupId(e.target.value)}
+                    disabled={groupsLoading}
+                    className="w-full px-2.5 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60"
+                  >
+                    <option value="">{groupsLoading ? 'Loading...' : 'Select...'}</option>
+                    {groups.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              {/* Auto-filled resources */}
-              {skill && skill.resources && skill.resources.length > 0 && (
-                <div className="rounded-md px-2.5 py-1.5" style={{ background: 'var(--hub-bg-2)', fontSize: 11, color: 'var(--hub-ink-3)', border: '1px solid var(--hub-line-2)' }}>
-                  <div className="hub-mono truncate">Resources: {skill.resources.join(', ')}</div>
+              {(skill || selectedGroup?.description) && (
+                <div className="flex flex-wrap gap-x-3 gap-y-1" style={{ fontSize: 10.5, color: 'var(--hub-ink-3)' }}>
+                  {skill && <span className="hub-mono truncate">{skill.name}</span>}
+                  {selectedGroup?.description && <span className="truncate">{selectedGroup.description}</span>}
                 </div>
               )}
 
-              {/* Agent */}
-              <div>
-                <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Agent <span className="text-red-500">*</span></label>
-                <select value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="w-full px-2.5 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500">
-                  <option value="">Select agent...</option>
-                  {AGENTS.map((a) => <option key={a} value={a}>{a}</option>)}
-                </select>
-              </div>
+              {/* Skill resources */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setResourcesOpen((open) => !open)}
+                  className="w-full rounded-md px-2.5 py-1.5 flex items-center justify-between gap-2"
+                  style={{ background: 'var(--hub-bg-2)', border: '1px solid var(--hub-line-2)' }}
+                >
+                  <span style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Resources</span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="hub-mono" style={{ fontSize: 11, color: 'var(--hub-ink-2)' }}>
+                      {skillResources.length} attached
+                    </span>
+                    <ChevronRight
+                      size={12}
+                      style={{
+                        color: 'var(--hub-ink-3)',
+                        transform: resourcesOpen ? 'rotate(90deg)' : undefined,
+                        transition: 'transform 0.15s',
+                      }}
+                    />
+                  </span>
+                </button>
 
-              {/* Arguments */}
-              {skill?.arguments && skill.arguments.length > 0 && (
-                <div className="space-y-1.5">
-                  {skill.arguments.map((arg) => (
-                    <div key={arg.name}>
-                      <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>
-                        {arg.name} {arg.required && <span className="text-red-500">*</span>}
-                      </label>
-                      <input
-                        type="text" value={argValues[arg.name] || ''} placeholder={arg.description || arg.name} required={arg.required}
-                        onChange={(e) => setArgValues((p) => ({ ...p, [arg.name]: e.target.value }))}
-                        className="w-full px-2.5 py-1 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
+                {resourcesOpen && (
+                  <div
+                    className="absolute"
+                  style={{
+                    left: 'calc(100% + 10px)',
+                    top: 0,
+                    zIndex: 50,
+                    width: 380,
+                  }}
+                >
+                  <div className="hub-card p-3 shadow-xl">
+                    <div className="hub-sect mb-2">Skill Resources</div>
+                    {skillResources.length === 0 ? (
+                      <div style={{ fontSize: 12, color: 'var(--hub-ink-3)' }}>No resources attached</div>
+                    ) : (
+                      <div className="space-y-2">
+                        {skillResources.map(({ uri, resource }) => (
+                          <button
+                            key={uri}
+                            type="button"
+                            onClick={() => handleResourceSelect(uri, resource)}
+                            className="w-full text-left rounded-md px-2.5 py-2"
+                            style={{
+                              background: selectedResource?.uri === uri ? 'var(--hub-surface)' : 'var(--hub-bg-2)',
+                              border: '1px solid var(--hub-line-2)',
+                            }}
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {resource?.sensitive && <Lock size={11} style={{ color: 'var(--hub-ink-3)', flexShrink: 0 }} />}
+                              <span className="font-medium truncate" style={{ fontSize: 12, color: 'var(--hub-ink)' }}>
+                                {resource?.name || uri}
+                              </span>
+                              {resource?.type && (
+                                <span className="hub-tag" style={{ fontSize: 9 }}>
+                                  {resource.type}
+                                </span>
+                              )}
+                            </div>
+                            <div className="hub-mono truncate mt-1" style={{ fontSize: 10.5, color: 'var(--hub-ink-3)' }}>
+                              {uri}
+                            </div>
+                            {resource?.description && (
+                              <div className="truncate mt-1" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>
+                                {resource.description}
+                              </div>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
-              {/* Notes */}
-              <div>
-                <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Notes</label>
-                <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional notes..."
-                  className="w-full px-2.5 py-1 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                    {selectedResource && (
+                      <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--hub-line-2)' }}>
+                        <div className="flex items-center gap-1.5 min-w-0 mb-1">
+                          {selectedResource.sensitive && <Lock size={11} style={{ color: 'var(--hub-ink-3)', flexShrink: 0 }} />}
+                          <span className="font-medium truncate" style={{ fontSize: 12.5, color: 'var(--hub-ink)' }}>
+                            {selectedResource.name || selectedResource.uri}
+                          </span>
+                          <span className="hub-tag" style={{ fontSize: 9 }}>
+                            {selectedResource.type || 'static'}
+                          </span>
+                        </div>
+                        <div className="hub-mono" style={{ fontSize: 10.5, color: 'var(--hub-ink-3)', wordBreak: 'break-all' }}>
+                          {selectedResource.uri}
+                        </div>
+                        {selectedResource.description && (
+                          <div className="mt-2" style={{ fontSize: 11.5, color: 'var(--hub-ink-2)' }}>
+                            {selectedResource.description}
+                          </div>
+                        )}
+                        {selectedResource.contentRedacted ? (
+                          <div className="rounded-md px-2.5 py-2 mt-2" style={{ background: 'var(--hub-bg-2)', border: '1px solid var(--hub-line-2)', fontSize: 11, color: 'var(--hub-ink-3)' }}>
+                            Content is redacted or not loaded.
+                          </div>
+                        ) : (
+                          <pre className="hub-mono mt-2" style={{ fontSize: 11, color: 'var(--hub-ink-2)', background: 'var(--hub-bg-2)', border: '1px solid var(--hub-line-2)', borderRadius: 6, padding: 8, maxHeight: 180, overflow: 'auto', whiteSpace: 'pre-wrap', marginBottom: 0 }}>
+                            {selectedResource.content}
+                          </pre>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  </div>
+                )}
               </div>
 
               {/* Run + status */}
               <div className="flex items-center gap-2 pt-1">
-                <button onClick={handleRun} disabled={!selectedSkill || !selectedAgent || isRunning} className="hub-btn primary flex items-center gap-1.5">
+                <button onClick={handleRun} disabled={!selectedSkill || !selectedModelId || !selectedGroupId || isRunning} className="hub-btn primary flex items-center gap-1.5">
                   <Play size={12} /> Run Test
                 </button>
                 {isRunning && (
@@ -838,29 +1028,29 @@ const TestingPage: React.FC = () => {
             {/* header */}
             <div className="flex items-center justify-between px-3 py-2 flex-shrink-0" style={{ borderBottom: '1px solid var(--hub-line-2)' }}>
               <div className="hub-sect">
-                History{selectedAgent ? `: ${selectedAgent}` : ''}
+                History{selectedModel ? `: ${selectedModel.label}` : ''}
               </div>
-              {selectedAgent && (
+              {selectedModel && (
                 <span className="hub-mono" style={{ fontSize: 10.5, color: 'var(--hub-ink-3)' }}>
-                  {agentHistory.length} session{agentHistory.length !== 1 ? 's' : ''}
+                  {modelHistory.length} session{modelHistory.length !== 1 ? 's' : ''}
                 </span>
               )}
             </div>
 
             {/* body */}
             <div className="flex-1 overflow-y-auto">
-              {!selectedAgent ? (
+              {!selectedModel ? (
                 <div className="flex flex-col items-center justify-center h-full gap-2" style={{ color: 'var(--hub-ink-3)', fontSize: 12 }}>
                   <Clock size={18} />
-                  <span>Select an agent to view history</span>
+                  <span>Select a model to view history</span>
                 </div>
-              ) : agentHistory.length === 0 ? (
+              ) : modelHistory.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full gap-2" style={{ color: 'var(--hub-ink-3)', fontSize: 12 }}>
                   <Clock size={18} />
-                  <span>No sessions yet for {selectedAgent}</span>
+                  <span>No sessions yet for {selectedModel.label}</span>
                 </div>
               ) : (
-                agentHistory.map((s) => {
+                modelHistory.map((s) => {
                   const isActive = activeSessionId === s.id;
                   return (
                     <div

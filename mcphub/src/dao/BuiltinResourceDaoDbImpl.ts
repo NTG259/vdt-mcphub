@@ -23,6 +23,8 @@ export class BuiltinResourceDaoDbImpl implements BuiltinResourceDao {
       mimeType: entity.mimeType,
       content: entity.content,
       enabled: entity.enabled,
+      type: (entity.type as BuiltinResourceModel['type']) ?? 'static',
+      sensitive: entity.sensitive ?? false,
     };
   }
 
@@ -59,6 +61,8 @@ export class BuiltinResourceDaoDbImpl implements BuiltinResourceDao {
       mimeType: data.mimeType,
       content: data.content,
       enabled: data.enabled ?? true,
+      type: data.type ?? 'static',
+      sensitive: data.sensitive ?? false,
     } as any);
 
     return this.toModel(entity);
@@ -87,6 +91,8 @@ export class BuiltinResourceDaoDbImpl implements BuiltinResourceDao {
       mimeType: data.mimeType,
       content: data.content,
       enabled: data.enabled,
+      type: data.type,
+      sensitive: data.sensitive,
     } as any);
 
     return updated ? this.toModel(updated) : null;

@@ -38,7 +38,6 @@ function App() {
             <SettingsProvider>
               <Router basename={basename}>
                 <Routes>
-                  {/* 公共路由 */}
                   <Route
                     path="/login"
                     element={
@@ -47,8 +46,6 @@ function App() {
                       </Suspense>
                     }
                   />
-
-                  {/* 受保护的路由，使用 MainLayout 作为布局容器 */}
                   <Route element={<ProtectedRoute />}>
                     <Route element={<MainLayout />}>
                       <Route path="/" element={<DashboardPage />} />
@@ -65,7 +62,6 @@ function App() {
                     </Route>
                   </Route>
 
-                  {/* 未匹配的路由重定向到首页 */}
                   <Route path="*" element={<Navigate to="/" />} />
                 </Routes>
               </Router>

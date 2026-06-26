@@ -115,6 +115,18 @@ export interface BuiltinResource {
   content: string;
   enabled?: boolean;
   type?: ResourceType;
+  sensitive?: boolean;
+  contentRedacted?: boolean;
+}
+
+// Model catalog for testing
+export interface TestModelOption {
+  id: string;
+  label: string;
+  provider: 'ollama';
+  model: string;
+  digest?: string;
+  enabled: boolean;
 }
 
 // Test session status

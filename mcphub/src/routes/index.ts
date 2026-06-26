@@ -65,6 +65,13 @@ import {
   deleteBuiltinPrompt,
 } from '../controllers/builtinPromptController.js';
 import {
+  getTestModels,
+  createTestSession,
+  getTestSession,
+  listTestSessions,
+  cancelTestSession,
+} from '../controllers/testingController.js';
+import {
   listBuiltinResources,
   getBuiltinResource,
   createBuiltinResource,
@@ -236,6 +243,13 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   authenticatedRouter.post('/prompts', createBuiltinPrompt);
   authenticatedRouter.put('/prompts/:id', updateBuiltinPrompt);
   authenticatedRouter.delete('/prompts/:id', deleteBuiltinPrompt);
+
+  // Testing routes
+  authenticatedRouter.get('/testing/models', getTestModels);
+  authenticatedRouter.get('/testing/sessions', listTestSessions);
+  authenticatedRouter.post('/testing/sessions', createTestSession);
+  authenticatedRouter.get('/testing/sessions/:id', getTestSession);
+  authenticatedRouter.post('/testing/sessions/:id/cancel', cancelTestSession);
 
   // Built-in resource management routes
   authenticatedRouter.get('/resources', listBuiltinResources);

@@ -32,6 +32,12 @@ export class BuiltinResource {
   @Column({ type: 'boolean', default: true })
   enabled: boolean;
 
+  @Column({ type: 'varchar', length: 32, default: 'static' })
+  type: string;
+
+  @Column({ type: 'boolean', default: false })
+  sensitive: boolean;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;
 

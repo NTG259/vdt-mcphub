@@ -534,6 +534,8 @@ export interface BuiltinResource {
   mimeType?: string; // MIME type (default: 'text/plain')
   content: string; // Static content of the resource
   enabled?: boolean; // Whether this resource is active (default: true)
+  type?: 'static' | 'safety'; // Resource category
+  sensitive?: boolean; // Whether content contains credentials or secrets (default: false)
 }
 
 // Standardized API response structure
@@ -706,10 +708,84 @@ export interface ServerCost {
   items: ItemCost[];
 }
 
+// Model catalog for testing
+export interface TestModelOption {
+  id: string;
+  label: string;
+  provider: 'ollama';
+  model: string;
+  digest?: string;
+  enabled: boolean;
+}
+
 export interface GroupCost {
   id: string;
   name: string;
   connectedCount: number;
   totalCount: number;
   direct: { exposed: number; gross: number };
+}
+
+// ─── Sandbox & Testing types ───────────────────────────────────────────────
+
+export type SandboxLeaseStatus = 'available' | 'leased' | 'resetting' | 'broken';
+export type SandboxNetworkPolicy = 'disabled' | 'internal-only' | 'limited-egress' | 'open';
+export type SandboxProvider = 'lxd';
+
+export interface ISandboxLease {
+  id: string;
+  provider: SandboxProvider;
+  containerName: string;
+  status: SandboxLeaseStatus;
+  testSessionId?: string;
+  leasedAt?: string;
+  expiresAt?: string;
+  lastResetAt?: string;
+  errorMessage?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TestSessionStatus = 'queued' | 'running' | 'passed' | 'failed' | 'error' | 'cancelled';
+
+export interface ITestSession {
+  id: string;
+  modelId: string;
+  skillName: string;
+  groupId: string;
+  sandboxLeaseId?: string;
+  sandboxProvider?: SandboxProvider;
+  status: TestSessionStatus;
+  logs?: string;
+  result?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AcquireSandboxInput {
+  testSessionId: string;
+  networkPolicy?: SandboxNetworkPolicy;
+  timeoutSec?: number;
+}
+
+export interface ExecCommandInput {
+  command: string;
+  args?: string[];
+  timeoutMs?: number;
+  maxOutputBytes?: number;
+}
+
+export interface ExecCommandResult {
+  stdout: string;
+  stderr: string;
+  exitCode: number;
+  timedOut: boolean;
+}
+
+export interface CreateTestSessionInput {
+  modelId: string;
+  skillName: string;
+  groupId: string;
 }

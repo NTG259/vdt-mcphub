@@ -58,15 +58,6 @@ const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
 
       <div className="ml-auto flex items-center gap-1 shrink-0">
         <a
-          href="https://github.com/samanhappy/mcphub"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hub-icon-btn"
-          aria-label="GitHub Repository"
-        >
-          <GitHubIcon className="h-4 w-4" />
-        </a>
-        <a
           href="https://docs.mcphub.app"
           target="_blank"
           rel="noopener noreferrer"
@@ -76,7 +67,6 @@ const Header: React.FC<HeaderProps> = ({ onToggleSidebar }) => {
           <BookOpen className="h-4 w-4" />
         </a>
         <ThemeSwitch />
-        <LanguageSwitch />
       </div>
     </header>
   );

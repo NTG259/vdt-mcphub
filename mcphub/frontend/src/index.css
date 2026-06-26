@@ -2,6 +2,13 @@
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 
+@theme {
+  --font-sans:
+    'Inter', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono:
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
 /* ----- redesign tokens (hairline borders, Linear-style density) ----- */
 :root {
   --hub-bg: oklch(0.985 0.002 250);
@@ -19,8 +26,10 @@
   --hub-ok: oklch(0.66 0.15 145);
   --hub-warn: oklch(0.78 0.13 80);
   --hub-err: oklch(0.62 0.18 25);
+  --hub-sans:
+    'Inter', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --hub-mono:
-    'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .dark {
@@ -809,20 +818,7 @@ textarea.form-input:focus {
 /* Add some custom styles to verify CSS is working correctly */
 body {
   margin: 0;
-  font-family:
-    'Inter',
-    'PingFang SC',
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    'Roboto',
-    'Oxygen',
-    'Ubuntu',
-    'Cantarell',
-    'Fira Sans',
-    'Droid Sans',
-    'Helvetica Neue',
-    sans-serif;
+  font-family: var(--hub-mono);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
