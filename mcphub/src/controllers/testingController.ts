@@ -1,13 +1,28 @@
 import { Request, Response } from 'express';
 import { ApiResponse, TestModelOption, CreateTestSessionInput, ITestSession } from '../types/index.js';
-import { MODEL_CATALOG } from '../config/modelCatalog.js';
+import { MODEL_CATALOG, validateModelId } from '../config/modelCatalog.js';
 import { TestSessionService } from '../services/testing/TestSessionService.js';
+import { SandboxLeasePool } from '../services/sandbox/SandboxLeasePool.js';
+import { getBuiltinPromptDao, getGroupDao } from '../dao/index.js';
 
 function isAdmin(req: Request): boolean {
   return !!(req as any).user?.isAdmin;
 }
 
-const sessionService = new TestSessionService();
+let _sessionService: TestSessionService | null = null;
+function getSessionService(): TestSessionService {
+  if (!_sessionService) _sessionService = new TestSessionService();
+  return _sessionService;
+}
+
+export async function getSandboxPoolStatus(req: Request, res: Response): Promise<void> {
+  try {
+    const status = await SandboxLeasePool.getInstance().getPoolStatus();
+    res.json({ success: true, data: status });
+  } catch (err) {
+    res.status(500).json({ success: false, error: String(err) });
+  }
+}
 
 export async function getTestModels(req: Request, res: Response): Promise<void> {
   const models: TestModelOption[] = isAdmin(req)
@@ -19,17 +34,46 @@ export async function getTestModels(req: Request, res: Response): Promise<void> 
 }
 
 export async function createTestSession(req: Request, res: Response): Promise<void> {
-  const { modelId, skillName, groupId } = req.body as CreateTestSessionInput;
+  const { modelId, skillName, groupId, arguments: args, notes } = req.body as CreateTestSessionInput;
 
   if (!modelId || !skillName || !groupId) {
     res.status(400).json({ success: false, error: 'modelId, skillName, and groupId are required' });
     return;
   }
 
+  // Validate modelId
+  if (!validateModelId(modelId)) {
+    res.status(400).json({ success: false, error: `Model '${modelId}' not found or disabled` });
+    return;
+  }
+
+  // Validate skillName — must exist, be type 'skill', and be enabled
+  const promptDao = getBuiltinPromptDao();
+  const skill = await promptDao.findByName(skillName);
+  if (!skill) {
+    res.status(400).json({ success: false, error: `Skill '${skillName}' not found` });
+    return;
+  }
+  if (skill.type !== 'skill') {
+    res.status(400).json({ success: false, error: `'${skillName}' is not a skill (type: ${skill.type})` });
+    return;
+  }
+  if (skill.enabled === false) {
+    res.status(400).json({ success: false, error: `Skill '${skillName}' is disabled` });
+    return;
+  }
+
+  // Validate groupId
+  const groupDao = getGroupDao();
+  const group = await groupDao.findById(groupId);
+  if (!group) {
+    res.status(404).json({ success: false, error: `Group '${groupId}' not found` });
+    return;
+  }
+
   try {
-    const session = await sessionService.create({ modelId, skillName, groupId });
-    // Fire-and-forget: run in background so the response returns immediately
-    sessionService.run(session.id).catch(() => {});
+    const session = await getSessionService().create({ modelId, skillName, groupId, arguments: args, notes });
+    getSessionService().run(session.id).catch(() => {});
     const response: ApiResponse<ITestSession> = { success: true, data: session };
     res.status(201).json(response);
   } catch (err) {
@@ -40,7 +84,7 @@ export async function createTestSession(req: Request, res: Response): Promise<vo
 export async function getTestSession(req: Request, res: Response): Promise<void> {
   const { id } = req.params;
   try {
-    const session = await sessionService.getById(id);
+    const session = await getSessionService().getById(id);
     if (!session) {
       res.status(404).json({ success: false, error: 'Test session not found' });
       return;
@@ -54,7 +98,7 @@ export async function getTestSession(req: Request, res: Response): Promise<void>
 
 export async function listTestSessions(req: Request, res: Response): Promise<void> {
   try {
-    const sessions = await sessionService.getAll();
+    const sessions = await getSessionService().getAll();
     const response: ApiResponse<ITestSession[]> = { success: true, data: sessions };
     res.json(response);
   } catch (err) {
@@ -65,7 +109,7 @@ export async function listTestSessions(req: Request, res: Response): Promise<voi
 export async function cancelTestSession(req: Request, res: Response): Promise<void> {
   const { id } = req.params;
   try {
-    const session = await sessionService.cancel(id);
+    const session = await getSessionService().cancel(id);
     if (!session) {
       res.status(404).json({ success: false, error: 'Test session not found' });
       return;

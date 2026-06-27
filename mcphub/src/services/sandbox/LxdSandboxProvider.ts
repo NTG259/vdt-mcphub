@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { posix as pathPosix } from 'node:path';
 import { SandboxProvider } from './SandboxProvider.js';
-import { SandboxLeaseDao, SandboxLeaseDaoDbImpl, SandboxLeaseDaoMemImpl } from '../../dao/SandboxLeaseDao.js';
+import { SandboxLeaseDao } from '../../dao/SandboxLeaseDao.js';
 import {
   AcquireSandboxInput,
   ExecCommandInput,
@@ -61,30 +61,29 @@ function isWorkspacePath(path: string): boolean {
   return normalized.startsWith(`${WORKSPACE_ROOT}/`);
 }
 
-const useDb = process.env.USE_DB === 'true';
-
 export class LxdSandboxProvider implements SandboxProvider {
   private dao: SandboxLeaseDao;
 
-  constructor() {
-    this.dao = useDb ? new SandboxLeaseDaoDbImpl() : new SandboxLeaseDaoMemImpl();
+  constructor(dao: SandboxLeaseDao) {
+    this.dao = dao;
   }
 
   async acquire(input: AcquireSandboxInput): Promise<ISandboxLease> {
-    const lease = await this.dao.findAvailable();
+    const timeoutSec = input.timeoutSec ?? DEFAULT_TIMEOUT_MS / 1000;
+    const now = new Date();
+
+    const lease = await this.dao.atomicAcquire({
+      status: 'leased',
+      testSessionId: input.testSessionId,
+      leasedAt: now.toISOString(),
+      expiresAt: new Date(now.getTime() + timeoutSec * 1000).toISOString(),
+    });
+
     if (!lease) {
       throw new Error('No sandbox container available in pool');
     }
 
-    const timeoutSec = input.timeoutSec ?? DEFAULT_TIMEOUT_MS / 1000;
-    const expiresAt = new Date(Date.now() + timeoutSec * 1000).toISOString();
-
-    return (await this.dao.update(lease.id, {
-      status: 'leased',
-      testSessionId: input.testSessionId,
-      leasedAt: new Date().toISOString(),
-      expiresAt,
-    }))!;
+    return lease;
   }
 
   async exec(leaseId: string, input: ExecCommandInput): Promise<ExecCommandResult> {
@@ -213,6 +212,16 @@ export class LxdSandboxProvider implements SandboxProvider {
 
     const start = await lxc('start', containerName);
     if (start.code !== 0) throw new Error(`Failed to start container: ${start.stderr}`);
+
+    // Stop briefly to take a clean snapshot so reset() can restore it later
+    const stop = await lxc('stop', containerName);
+    if (stop.code !== 0) throw new Error(`Failed to stop container before snapshot: ${stop.stderr}`);
+
+    const snap = await lxc('snapshot', containerName, LXD_BASE_SNAPSHOT);
+    if (snap.code !== 0) throw new Error(`Failed to create snapshot on container: ${snap.stderr}`);
+
+    const restart = await lxc('start', containerName);
+    if (restart.code !== 0) throw new Error(`Failed to restart container after snapshot: ${restart.stderr}`);
 
     return this.dao.create({ provider: 'lxd', containerName, status: 'available' });
   }

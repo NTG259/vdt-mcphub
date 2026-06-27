@@ -70,6 +70,7 @@ import {
   getTestSession,
   listTestSessions,
   cancelTestSession,
+  getSandboxPoolStatus,
 } from '../controllers/testingController.js';
 import {
   listBuiltinResources,
@@ -111,7 +112,7 @@ import {
   exportGroupAsTemplate,
   importConfigTemplate,
 } from '../controllers/templateController.js';
-import { auth } from '../middlewares/auth.js';
+import { auth, requireAdmin } from '../middlewares/auth.js';
 import {
   authenticatedRouteRateLimiter,
   hostedInternalEventRateLimiter,
@@ -244,12 +245,13 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   authenticatedRouter.put('/prompts/:id', updateBuiltinPrompt);
   authenticatedRouter.delete('/prompts/:id', deleteBuiltinPrompt);
 
-  // Testing routes
-  authenticatedRouter.get('/testing/models', getTestModels);
-  authenticatedRouter.get('/testing/sessions', listTestSessions);
-  authenticatedRouter.post('/testing/sessions', createTestSession);
-  authenticatedRouter.get('/testing/sessions/:id', getTestSession);
-  authenticatedRouter.post('/testing/sessions/:id/cancel', cancelTestSession);
+  // Testing routes (admin-only for MVP)
+  authenticatedRouter.get('/testing/models', requireAdmin, getTestModels);
+  authenticatedRouter.get('/testing/sandbox/pool', requireAdmin, getSandboxPoolStatus);
+  authenticatedRouter.get('/testing/sessions', requireAdmin, listTestSessions);
+  authenticatedRouter.post('/testing/sessions', requireAdmin, createTestSession);
+  authenticatedRouter.get('/testing/sessions/:id', requireAdmin, getTestSession);
+  authenticatedRouter.post('/testing/sessions/:id/cancel', requireAdmin, cancelTestSession);
 
   // Built-in resource management routes
   authenticatedRouter.get('/resources', listBuiltinResources);

@@ -3,7 +3,7 @@ import { ISandboxLease } from '../../../src/types/index.js';
 
 const mockSpawn = jest.fn();
 const mockDao = {
-  findAvailable: jest.fn(),
+  atomicAcquire: jest.fn(),
   findById: jest.fn(),
   update: jest.fn(),
   create: jest.fn(),
@@ -11,11 +11,6 @@ const mockDao = {
 
 jest.mock('node:child_process', () => ({
   spawn: mockSpawn,
-}));
-
-jest.mock('../../../src/dao/SandboxLeaseDao.js', () => ({
-  SandboxLeaseDaoDbImpl: jest.fn(() => mockDao),
-  SandboxLeaseDaoMemImpl: jest.fn(() => mockDao),
 }));
 
 import { LxdSandboxProvider } from '../../../src/services/sandbox/LxdSandboxProvider.js';
@@ -60,15 +55,13 @@ describe('LxdSandboxProvider sandbox acceptance', () => {
   });
 
   it('acquires the oldest available sandbox lease for a test session', async () => {
-    const available = lease({ status: 'available' });
     const leased = lease({ status: 'leased', testSessionId: 'session-1' });
-    mockDao.findAvailable.mockResolvedValue(available);
-    mockDao.update.mockResolvedValue(leased);
+    mockDao.atomicAcquire.mockResolvedValue(leased);
 
-    const provider = new LxdSandboxProvider();
+    const provider = new LxdSandboxProvider(mockDao as any);
     const result = await provider.acquire({ testSessionId: 'session-1', timeoutSec: 30 });
 
-    expect(mockDao.update).toHaveBeenCalledWith('lease-1', {
+    expect(mockDao.atomicAcquire).toHaveBeenCalledWith({
       status: 'leased',
       testSessionId: 'session-1',
       leasedAt: expect.any(String),
@@ -81,7 +74,7 @@ describe('LxdSandboxProvider sandbox acceptance', () => {
     mockDao.findById.mockResolvedValue(lease());
     mockSpawn.mockImplementation(() => fakeProcess({ stdout: 'hello\n', code: 0 }));
 
-    const provider = new LxdSandboxProvider();
+    const provider = new LxdSandboxProvider(mockDao as any);
     const result = await provider.exec('lease-1', { command: 'echo', args: ['hello'] });
 
     expect(mockSpawn).toHaveBeenCalledWith('lxc', [
@@ -101,7 +94,7 @@ describe('LxdSandboxProvider sandbox acceptance', () => {
     const proc = fakeProcess();
     mockSpawn.mockReturnValue(proc);
 
-    const provider = new LxdSandboxProvider();
+    const provider = new LxdSandboxProvider(mockDao as any);
     await provider.writeFile('lease-1', '/workspace/output.txt', 'content');
 
     expect(mockSpawn).toHaveBeenCalledTimes(1);
@@ -119,7 +112,7 @@ describe('LxdSandboxProvider sandbox acceptance', () => {
 
   it('rejects read and write paths that escape /workspace', async () => {
     mockDao.findById.mockResolvedValue(lease());
-    const provider = new LxdSandboxProvider();
+    const provider = new LxdSandboxProvider(mockDao as any);
 
     await expect(provider.readFile('lease-1', '/workspace/../etc/passwd')).rejects.toThrow(
       'Read is only allowed inside /workspace/',
@@ -134,7 +127,7 @@ describe('LxdSandboxProvider sandbox acceptance', () => {
     mockDao.findById.mockResolvedValue(lease());
     mockDao.update.mockResolvedValue(lease({ status: 'available' }));
 
-    const provider = new LxdSandboxProvider();
+    const provider = new LxdSandboxProvider(mockDao as any);
     await provider.release('lease-1');
 
     expect(mockDao.update).toHaveBeenNthCalledWith(1, 'lease-1', {

@@ -25,6 +25,23 @@ export class SandboxLeaseRepository {
     return this.repository.findOne({ where: { status: 'available' }, order: { createdAt: 'ASC' } });
   }
 
+  async atomicAcquire(updates: Partial<SandboxLease>): Promise<SandboxLease | null> {
+    return this.repository.manager.transaction(async (manager) => {
+      const lease = await manager
+        .createQueryBuilder(SandboxLease, 'lease')
+        .where('lease.status = :status', { status: 'available' })
+        .orderBy('lease.created_at', 'ASC')
+        .setLock('pessimistic_partial_write')
+        .limit(1)
+        .getOne();
+
+      if (!lease) return null;
+
+      const merged = manager.merge(SandboxLease, lease, updates);
+      return manager.save(SandboxLease, merged);
+    });
+  }
+
   async findByStatus(status: string): Promise<SandboxLease[]> {
     return this.repository.find({ where: { status }, order: { createdAt: 'ASC' } });
   }
