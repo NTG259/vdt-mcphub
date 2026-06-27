@@ -33,7 +33,7 @@ export function shouldShowUpdateBadge(info: ChangelogUpdateInfo | null): boolean
   return Boolean(info?.hasUpdate && info.latestVersion && !isUpdateDismissed(info.latestVersion));
 }
 
-function normalizeLocale(value?: string): 'en' | 'zh' {
-  return value?.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+function normalizeLocale(_value?: string): 'en' {
+  return 'en';
 }
 

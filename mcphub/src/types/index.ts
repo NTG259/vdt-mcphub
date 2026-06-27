@@ -45,7 +45,7 @@ export interface ChangelogEntry {
   breakingChanges: string[];
   upgradeNotes: string[];
   categories: ChangelogCategory[];
-  locale: 'en' | 'zh';
+  locale: 'en';
   bodyMarkdown: string;
   isStructured: boolean;
 }

@@ -43,7 +43,7 @@ pnpm lint && pnpm test:ci && pnpm build
 - `src/config/` — app config, JWT, settings management
 - `src/types/` — shared TypeScript interfaces (single source of truth for DTOs)
 - `src/cli/` — CLI subcommands (`mcphub` binary)
-- `locales/{en,fr,tr,zh}.json` — backend i18n strings
+- `locales/en.json` — backend i18n strings (English only)
 
 **Frontend** (`frontend/src/`): Vite + React + Tailwind CSS v4.
 - `pages/` — route-level components
@@ -78,4 +78,4 @@ Default storage is `mcp_settings.json`. Set `USE_DB=true` + `DB_URL` for Postgre
 
 ## i18n
 
-Backend: `locales/{en,fr,tr,zh}.json`. Frontend: `react-i18next` with browser language detection. When adding a translation key, add it to **all four** locale files.
+Backend: `locales/en.json`. Frontend: `react-i18next` with browser language detection. Only English is supported; add new keys to `locales/en.json`.

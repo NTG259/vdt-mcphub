@@ -31,3 +31,6 @@ temp-test-config/
 
 # GitGuardian cache
 .cache_ggshield
+
+# Playwright MCP session artifacts
+.playwright-mcp

@@ -1,10 +1,8 @@
 # MCPHub: The Unified Hub for Model Context Protocol (MCP) Servers
 
-English | [Français](README.fr.md) | [中文版](README.zh.md)
+English
 
 MCPHub makes it easy to manage and scale multiple MCP (Model Context Protocol) servers by organizing them into flexible Streamable HTTP (SSE) endpoints—supporting access to all servers, individual servers, or logical server groups.
-
-![Dashboard Preview](assets/dashboard.png)
 
 ## 🌐 Live Demo & Docs
 

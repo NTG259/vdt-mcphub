@@ -23,7 +23,7 @@ Layout map (read the directory when you need specifics, don't expand it here):
 - `src/services/mcpService.ts` — **core** MCP connection/lifecycle logic
 - `src/dao/` + `src/db/` — dual datasource (JSON file by default, PostgreSQL when `USE_DB=true`)
 - `tests/` mirrors `src/`; colocated `*.test.ts` also picked up
-- `locales/{en,fr,tr,zh}.json` — i18n strings
+- `locales/en.json` — i18n strings (English only)
 - `dist/`, `frontend/dist/`, `coverage/` — generated; never hand-edit
 
 ---

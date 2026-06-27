@@ -8,7 +8,7 @@ interface SponsorDialogProps {
 }
 
 const SponsorDialog: React.FC<SponsorDialogProps> = ({ open, onOpenChange }) => {
-  const { i18n, t } = useTranslation();
+  const { t } = useTranslation();
 
   if (!open) return null;
 
@@ -30,26 +30,17 @@ const SponsorDialog: React.FC<SponsorDialogProps> = ({ open, onOpenChange }) => 
           </h3>
 
           <div className="flex flex-col items-center justify-center py-4">
-            {i18n.language === 'zh' ? (
-              <img
-                src="./assets/reward.png"
-                alt={t('sponsor.rewardAlt')}
-                className="max-w-full h-auto"
-                style={{ maxHeight: '400px' }}
-              />
-            ) : (
-              <div className="text-center">
-                <p className="mb-4 text-gray-700 dark:text-gray-300">{t('sponsor.supportMessage')}</p>
-                <a
-                  href="https://ko-fi.com/samanhappy"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center bg-[#13C3FF] text-white px-4 py-2 rounded-md hover:bg-[#00A5E5] transition-colors"
-                >
-                  {t('sponsor.supportButton')}
-                </a>
-              </div>
-            )}
+            <div className="text-center">
+              <p className="mb-4 text-gray-700 dark:text-gray-300">{t('sponsor.supportMessage')}</p>
+              <a
+                href="https://ko-fi.com/samanhappy"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center bg-[#13C3FF] text-white px-4 py-2 rounded-md hover:bg-[#00A5E5] transition-colors"
+              >
+                {t('sponsor.supportButton')}
+              </a>
+            </div>
           </div>
         </div>
       </div>

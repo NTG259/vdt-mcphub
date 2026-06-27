@@ -81,7 +81,7 @@ When enabled, MCPHub uses TypeORM against PostgreSQL. The schema is defined by e
 
 The DAO factory in `src/dao/DaoFactory.ts` swaps in the `*DaoDbImpl.ts` variants when database mode is on. A one-time migration script `src/scripts/migrate-to-database.ts` copies an existing `mcp_settings.json` into the database; the helper in `src/utils/migration.ts` runs the same path on first start.
 
-See [Database Configuration](/configuration/database-configuration) for setup details.
+See the `DB_URL` / `USE_DB` environment variables for setup details.
 
 ## Request paths
 

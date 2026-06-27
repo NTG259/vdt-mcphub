@@ -68,7 +68,7 @@ export async function getChangelogUpdateInfo(input: {
 
 async function fetchUpdateInfoFromMcphubWeb(
   currentVersion: string,
-  locale: 'en' | 'zh',
+  locale: 'en',
 ): Promise<ChangelogUpdateInfo> {
   const apiBase = changelogApiBase();
   const url = new URL(`${apiBase}/update-info`);
@@ -92,7 +92,7 @@ async function fetchUpdateInfoFromMcphubWeb(
 
 async function fetchNpmFallback(
   currentVersion: string,
-  locale: 'en' | 'zh',
+  locale: 'en',
 ): Promise<ChangelogUpdateInfo> {
   const allChangelogUrl = defaultChangelogUrl(locale);
   const response = await fetch(process.env.MCPHUB_NPM_LATEST_URL || DEFAULT_NPM_LATEST_URL, {
@@ -121,19 +121,19 @@ async function fetchNpmFallback(
   };
 }
 
-function normalizeLocale(value: string | undefined): 'en' | 'zh' {
-  return value?.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+function normalizeLocale(_value: string | undefined): 'en' {
+  return 'en';
 }
 
 function changelogApiBase(): string {
   return (process.env.MCPHUB_CHANGELOG_API_BASE || DEFAULT_CHANGELOG_API_BASE).replace(/\/+$/, '');
 }
 
-function defaultChangelogUrl(locale: 'en' | 'zh'): string {
+function defaultChangelogUrl(_locale: 'en'): string {
   const siteBase = changelogApiBase()
     .replace(/\/api\/v1\/changelog$/i, '')
     .replace(/\/+$/, '');
-  return `${siteBase}${locale === 'zh' ? '/zh' : ''}/changelog`;
+  return `${siteBase}/changelog`;
 }
 
 function timeoutMs(): number {

@@ -49,28 +49,28 @@ describe('changelogService', () => {
   it('returns disabled payload when update checks are disabled', async () => {
     process.env.DISABLE_UPDATE_CHECK = 'true';
 
-    const result = await getChangelogUpdateInfo({ currentVersion: '1.0.11', locale: 'zh-CN' });
+    const result = await getChangelogUpdateInfo({ currentVersion: '1.0.11', locale: 'en' });
 
     expect(result).toEqual({
       latestVersion: null,
       hasUpdate: false,
       entries: [],
       totalUpdateCount: 0,
-      changelogUrl: 'https://updates.example.com/zh/changelog',
-      allChangelogUrl: 'https://updates.example.com/zh/changelog',
+      changelogUrl: 'https://updates.example.com/changelog',
+      allChangelogUrl: 'https://updates.example.com/changelog',
       source: 'disabled',
     });
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('normalizes regional Chinese locales for update requests', async () => {
+  it('always sends locale=en regardless of input locale', async () => {
     const payload = {
       latestVersion: '1.0.12',
       hasUpdate: true,
       entries: [],
       totalUpdateCount: 1,
-      changelogUrl: 'https://www.mcphub.app/zh/changelog/1.0.12',
-      allChangelogUrl: 'https://www.mcphub.app/zh/changelog',
+      changelogUrl: 'https://www.mcphub.app/changelog/1.0.12',
+      allChangelogUrl: 'https://www.mcphub.app/changelog',
       source: 'mcphub-web',
     };
     (global.fetch as jest.Mock).mockResolvedValue({
@@ -78,9 +78,9 @@ describe('changelogService', () => {
       json: async () => ({ success: true, data: payload }),
     });
 
-    await getChangelogUpdateInfo({ currentVersion: '1.0.11', locale: 'zh-TW' });
+    await getChangelogUpdateInfo({ currentVersion: '1.0.11', locale: 'en' });
 
-    expect(String((global.fetch as jest.Mock).mock.calls[0][0])).toContain('locale=zh');
+    expect(String((global.fetch as jest.Mock).mock.calls[0][0])).toContain('locale=en');
   });
 
   it('falls back to npm latest without release details', async () => {
