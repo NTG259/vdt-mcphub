@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ISandboxLease, SandboxLeaseStatus } from '../types/index.js';
 import { SandboxLeaseRepository } from '../db/repositories/SandboxLeaseRepository.js';
 import { SandboxLease } from '../db/entities/SandboxLease.js';
@@ -86,5 +87,51 @@ export class SandboxLeaseDaoDbImpl implements SandboxLeaseDao {
 
   async delete(id: string): Promise<boolean> {
     return this.repository.delete(id);
+  }
+}
+
+export class SandboxLeaseDaoMemImpl implements SandboxLeaseDao {
+  private store = new Map<string, ISandboxLease>();
+
+  async findAll(): Promise<ISandboxLease[]> {
+    return Array.from(this.store.values());
+  }
+
+  async findById(id: string): Promise<ISandboxLease | null> {
+    return this.store.get(id) ?? null;
+  }
+
+  async findAvailable(): Promise<ISandboxLease | null> {
+    return Array.from(this.store.values()).find((l) => l.status === 'available') ?? null;
+  }
+
+  async findByStatus(status: SandboxLeaseStatus): Promise<ISandboxLease[]> {
+    return Array.from(this.store.values()).filter((l) => l.status === status);
+  }
+
+  async findExpired(): Promise<ISandboxLease[]> {
+    const now = new Date().toISOString();
+    return Array.from(this.store.values()).filter(
+      (l) => l.status === 'leased' && l.expiresAt && l.expiresAt < now,
+    );
+  }
+
+  async create(data: Omit<ISandboxLease, 'id' | 'createdAt' | 'updatedAt'>): Promise<ISandboxLease> {
+    const now = new Date().toISOString();
+    const lease: ISandboxLease = { ...data, id: randomUUID(), createdAt: now, updatedAt: now };
+    this.store.set(lease.id, lease);
+    return lease;
+  }
+
+  async update(id: string, data: Partial<ISandboxLease>): Promise<ISandboxLease | null> {
+    const existing = this.store.get(id);
+    if (!existing) return null;
+    const updated = { ...existing, ...data, updatedAt: new Date().toISOString() };
+    this.store.set(id, updated);
+    return updated;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    return this.store.delete(id);
   }
 }

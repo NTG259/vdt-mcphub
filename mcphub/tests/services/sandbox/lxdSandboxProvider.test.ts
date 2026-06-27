@@ -15,6 +15,7 @@ jest.mock('node:child_process', () => ({
 
 jest.mock('../../../src/dao/SandboxLeaseDao.js', () => ({
   SandboxLeaseDaoDbImpl: jest.fn(() => mockDao),
+  SandboxLeaseDaoMemImpl: jest.fn(() => mockDao),
 }));
 
 import { LxdSandboxProvider } from '../../../src/services/sandbox/LxdSandboxProvider.js';

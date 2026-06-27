@@ -1,4 +1,4 @@
-import { TestSessionDaoDbImpl } from '../../dao/TestSessionDao.js';
+import { TestSessionDao, TestSessionDaoDbImpl, TestSessionDaoMemImpl } from '../../dao/TestSessionDao.js';
 import { SandboxLeasePool } from '../sandbox/SandboxLeasePool.js';
 import { ModelCaller, ModelMessage } from './ModelCaller.js';
 import { ToolRunner } from './ToolRunner.js';
@@ -55,12 +55,14 @@ const BUILTIN_TOOLS = [
   },
 ];
 
+const useDb = process.env.USE_DB === 'true';
+
 export class TestSessionService {
-  private dao: TestSessionDaoDbImpl;
+  private dao: TestSessionDao;
   private pool: SandboxLeasePool;
 
   constructor() {
-    this.dao = new TestSessionDaoDbImpl();
+    this.dao = useDb ? new TestSessionDaoDbImpl() : new TestSessionDaoMemImpl();
     this.pool = SandboxLeasePool.getInstance();
   }
 

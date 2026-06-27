@@ -1,6 +1,6 @@
 import { SandboxProvider } from './SandboxProvider.js';
 import { LxdSandboxProvider } from './LxdSandboxProvider.js';
-import { SandboxLeaseDaoDbImpl } from '../../dao/SandboxLeaseDao.js';
+import { SandboxLeaseDao, SandboxLeaseDaoDbImpl, SandboxLeaseDaoMemImpl } from '../../dao/SandboxLeaseDao.js';
 import {
   AcquireSandboxInput,
   ExecCommandInput,
@@ -10,16 +10,17 @@ import {
 
 const POOL_SIZE = Number(process.env.SANDBOX_POOL_SIZE ?? 3);
 const CLEANUP_INTERVAL_MS = 60_000;
+const useDb = process.env.USE_DB === 'true';
 
 export class SandboxLeasePool {
   private static instance: SandboxLeasePool;
   private provider: SandboxProvider;
-  private dao: SandboxLeaseDaoDbImpl;
+  private dao: SandboxLeaseDao;
   private cleanupTimer?: NodeJS.Timeout;
 
   private constructor() {
     this.provider = new LxdSandboxProvider();
-    this.dao = new SandboxLeaseDaoDbImpl();
+    this.dao = useDb ? new SandboxLeaseDaoDbImpl() : new SandboxLeaseDaoMemImpl();
   }
 
   static getInstance(): SandboxLeasePool {

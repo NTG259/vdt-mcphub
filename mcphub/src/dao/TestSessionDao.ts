@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ITestSession, TestSessionStatus } from '../types/index.js';
 import { TestSessionRepository } from '../db/repositories/TestSessionRepository.js';
 import { TestSession } from '../db/entities/TestSession.js';
@@ -75,5 +76,40 @@ export class TestSessionDaoDbImpl implements TestSessionDao {
 
   async delete(id: string): Promise<boolean> {
     return this.repository.delete(id);
+  }
+}
+
+export class TestSessionDaoMemImpl implements TestSessionDao {
+  private store = new Map<string, ITestSession>();
+
+  async findAll(): Promise<ITestSession[]> {
+    return Array.from(this.store.values());
+  }
+
+  async findById(id: string): Promise<ITestSession | null> {
+    return this.store.get(id) ?? null;
+  }
+
+  async findByStatus(status: TestSessionStatus): Promise<ITestSession[]> {
+    return Array.from(this.store.values()).filter((s) => s.status === status);
+  }
+
+  async create(data: Omit<ITestSession, 'id' | 'createdAt' | 'updatedAt'>): Promise<ITestSession> {
+    const now = new Date().toISOString();
+    const session: ITestSession = { ...data, id: randomUUID(), createdAt: now, updatedAt: now };
+    this.store.set(session.id, session);
+    return session;
+  }
+
+  async update(id: string, data: Partial<ITestSession>): Promise<ITestSession | null> {
+    const existing = this.store.get(id);
+    if (!existing) return null;
+    const updated = { ...existing, ...data, updatedAt: new Date().toISOString() };
+    this.store.set(id, updated);
+    return updated;
+  }
+
+  async delete(id: string): Promise<boolean> {
+    return this.store.delete(id);
   }
 }

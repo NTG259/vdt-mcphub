@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { posix as pathPosix } from 'node:path';
 import { SandboxProvider } from './SandboxProvider.js';
-import { SandboxLeaseDaoDbImpl } from '../../dao/SandboxLeaseDao.js';
+import { SandboxLeaseDao, SandboxLeaseDaoDbImpl, SandboxLeaseDaoMemImpl } from '../../dao/SandboxLeaseDao.js';
 import {
   AcquireSandboxInput,
   ExecCommandInput,
@@ -61,11 +61,13 @@ function isWorkspacePath(path: string): boolean {
   return normalized.startsWith(`${WORKSPACE_ROOT}/`);
 }
 
+const useDb = process.env.USE_DB === 'true';
+
 export class LxdSandboxProvider implements SandboxProvider {
-  private dao: SandboxLeaseDaoDbImpl;
+  private dao: SandboxLeaseDao;
 
   constructor() {
-    this.dao = new SandboxLeaseDaoDbImpl();
+    this.dao = useDb ? new SandboxLeaseDaoDbImpl() : new SandboxLeaseDaoMemImpl();
   }
 
   async acquire(input: AcquireSandboxInput): Promise<ISandboxLease> {

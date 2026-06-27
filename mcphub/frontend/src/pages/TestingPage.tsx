@@ -720,7 +720,7 @@ const TestingPage: React.FC = () => {
 
               <div
                 className="grid gap-2"
-                style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))' }}
+                style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
               >
                 {/* Model */}
                 <div>
@@ -740,24 +740,6 @@ const TestingPage: React.FC = () => {
                   </select>
                 </div>
 
-                {/* Skill */}
-                <div>
-                  <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Skill <span className="text-red-500">*</span></label>
-                  <select
-                    value={selectedSkill}
-                    onChange={(e) => handleSkillChange(e.target.value)}
-                    disabled={skillsLoading}
-                    className="w-full px-2.5 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60"
-                  >
-                    <option value="">{skillsLoading ? 'Loading...' : 'Select...'}</option>
-                    {skillOptions.map((s) => (
-                      <option key={s.id} value={s.name}>
-                        {s.title || s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
                 {/* Group */}
                 <div>
                   <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Group <span className="text-red-500">*</span></label>
@@ -771,6 +753,24 @@ const TestingPage: React.FC = () => {
                     {groups.map((g) => (
                       <option key={g.id} value={g.id}>
                         {g.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Skill */}
+                <div className="col-span-2">
+                  <label className="block mb-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>Skill <span className="text-red-500">*</span></label>
+                  <select
+                    value={selectedSkill}
+                    onChange={(e) => handleSkillChange(e.target.value)}
+                    disabled={skillsLoading}
+                    className="w-full px-2.5 py-1.5 border border-gray-300 dark:border-gray-600 rounded-md text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60"
+                  >
+                    <option value="">{skillsLoading ? 'Loading...' : 'Select...'}</option>
+                    {skillOptions.map((s) => (
+                      <option key={s.id} value={s.name}>
+                        {s.title || s.name}
                       </option>
                     ))}
                   </select>
