@@ -60,49 +60,6 @@ export interface ChangelogUpdateInfo {
   source: 'mcphub-web' | 'npm-fallback' | 'disabled';
 }
 
-// Cloud Market Server types (for MCPRouter API)
-export interface CloudServer {
-  created_at: string;
-  updated_at: string;
-  name: string;
-  author_name: string;
-  title: string;
-  description: string;
-  content: string;
-  server_key: string;
-  config_name: string;
-  tools?: CloudTool[];
-}
-
-export interface CloudTool {
-  name: string;
-  description: string;
-  inputSchema: Record<string, any>;
-}
-
-// MCPRouter API Response types
-export interface MCPRouterResponse<T = any> {
-  code: number;
-  message: string;
-  data: T;
-}
-
-export interface MCPRouterListServersResponse {
-  servers: CloudServer[];
-}
-
-export interface MCPRouterListToolsResponse {
-  tools: CloudTool[];
-}
-
-export interface MCPRouterCallToolResponse {
-  content: Array<{
-    type: string;
-    text: string;
-  }>;
-  isError: boolean;
-}
-
 // OAuth Provider Configuration for MCP Authorization Server
 export interface OAuthProviderConfig {
   enabled?: boolean; // Enable/disable OAuth provider
@@ -304,6 +261,7 @@ export interface McpSettings {
   bearerKeys?: BearerKey[]; // Bearer authentication keys (multi-key configuration)
   prompts?: BuiltinPrompt[]; // Built-in configuration-driven prompt templates
   resources?: BuiltinResource[]; // Built-in configuration-driven static resources
+  sandboxLeases?: ISandboxLease[]; // Pre-provisioned LXD container pool entries
 }
 
 // Proxychains4 configuration for STDIO servers (Linux/macOS only)
@@ -753,11 +711,13 @@ export interface ITestSession {
   modelId: string;
   skillName: string;
   groupId: string;
+  arguments?: Record<string, string>;
   sandboxLeaseId?: string;
   sandboxProvider?: SandboxProvider;
   status: TestSessionStatus;
   logs?: string;
   result?: string;
+  errorMessage?: string;
   startedAt?: string;
   finishedAt?: string;
   createdAt: string;
@@ -788,4 +748,6 @@ export interface CreateTestSessionInput {
   modelId: string;
   skillName: string;
   groupId: string;
+  arguments?: Record<string, string>;
+  notes?: string;
 }
