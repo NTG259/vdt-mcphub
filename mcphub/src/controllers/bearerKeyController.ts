@@ -3,7 +3,7 @@ import { Request, Response } from 'express';
 import { ApiResponse, BearerKey, BearerKeyAccessType, BearerKeyKind } from '../types/index.js';
 import { getBearerKeyDao, getUserDao } from '../dao/index.js';
 
-const VALID_ACCESS_TYPES: BearerKeyAccessType[] = ['all', 'groups', 'servers', 'custom'];
+const VALID_ACCESS_TYPES: BearerKeyAccessType[] = ['all', 'groups'];
 
 type AuthenticatedUser = {
   username?: string;
@@ -65,7 +65,7 @@ export const createBearerKey = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const { name, enabled, kind: requestedKind, owner, accessType, allowedGroups, allowedServers } =
+    const { name, enabled, kind: requestedKind, owner, accessType, allowedGroups } =
       req.body as Partial<BearerKey>;
 
     if (!name || typeof name !== 'string') {
@@ -105,8 +105,6 @@ export const createBearerKey = async (req: Request, res: Response): Promise<void
       accessType: resolvedAccessType ?? 'all',
       allowedGroups:
         kind === 'system' && Array.isArray(allowedGroups) ? allowedGroups : [],
-      allowedServers:
-        kind === 'system' && Array.isArray(allowedServers) ? allowedServers : [],
     });
 
     res.status(201).json({
@@ -141,7 +139,7 @@ export const updateBearerKey = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const { name, enabled, accessType, allowedGroups, allowedServers } =
+    const { name, enabled, accessType, allowedGroups } =
       req.body as Partial<BearerKey>;
     const updates: Partial<BearerKey> = {};
     if (name !== undefined) updates.name = name;
@@ -154,9 +152,6 @@ export const updateBearerKey = async (req: Request, res: Response): Promise<void
       }
       if (allowedGroups !== undefined) {
         updates.allowedGroups = Array.isArray(allowedGroups) ? allowedGroups : [];
-      }
-      if (allowedServers !== undefined) {
-        updates.allowedServers = Array.isArray(allowedServers) ? allowedServers : [];
       }
     }
 

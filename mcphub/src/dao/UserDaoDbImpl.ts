@@ -16,11 +16,11 @@ export class UserDaoDbImpl implements UserDao {
 
   private toIUser(u: User): IUser {
     return {
+      id: u.id,
       username: u.username,
       password: u.password,
       isAdmin: u.isAdmin,
       email: u.email ?? undefined,
-      ssoUserId: u.ssoUserId ?? undefined,
     };
   }
 
@@ -45,19 +45,12 @@ export class UserDaoDbImpl implements UserDao {
     return this.toIUser(user);
   }
 
-  async findBySsoUserId(ssoUserId: string): Promise<IUser | null> {
-    const user = await this.repository.findBySsoUserId(ssoUserId);
-    if (!user) return null;
-    return this.toIUser(user);
-  }
-
   async create(entity: Omit<IUser, 'id'>): Promise<IUser> {
     const user = await this.repository.create({
       username: entity.username,
       password: entity.password,
       isAdmin: entity.isAdmin || false,
       email: entity.email ?? null,
-      ssoUserId: entity.ssoUserId ?? null,
     });
     return this.toIUser(user);
   }
@@ -67,10 +60,9 @@ export class UserDaoDbImpl implements UserDao {
     password: string,
     isAdmin: boolean,
     email?: string,
-    ssoUserId?: string,
   ): Promise<IUser> {
     const hashedPassword = await bcrypt.hash(password, 10);
-    return await this.create({ username, password: hashedPassword, isAdmin, email, ssoUserId });
+    return await this.create({ username, password: hashedPassword, isAdmin, email });
   }
 
   async update(username: string, entity: Partial<IUser>): Promise<IUser | null> {
@@ -78,7 +70,6 @@ export class UserDaoDbImpl implements UserDao {
     if (entity.password !== undefined) updateData.password = entity.password;
     if (entity.isAdmin !== undefined) updateData.isAdmin = entity.isAdmin;
     if (entity.email !== undefined) updateData.email = entity.email ?? null;
-    if (entity.ssoUserId !== undefined) updateData.ssoUserId = entity.ssoUserId ?? null;
 
     const user = await this.repository.update(username, updateData);
     if (!user) return null;

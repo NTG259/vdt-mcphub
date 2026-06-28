@@ -19,8 +19,8 @@ export class SandboxLeasePool {
   private cleanupTimer?: NodeJS.Timeout;
 
   private constructor() {
-    this.provider = new LxdSandboxProvider();
     this.dao = useDb ? new SandboxLeaseDaoDbImpl() : new SandboxLeaseDaoMemImpl();
+    this.provider = new LxdSandboxProvider(this.dao);
   }
 
   static getInstance(): SandboxLeasePool {
@@ -56,6 +56,10 @@ export class SandboxLeasePool {
 
   async release(leaseId: string): Promise<void> {
     return this.provider.release(leaseId);
+  }
+
+  async provisionContainer(containerName: string): Promise<ISandboxLease> {
+    return this.provider.provisionContainer(containerName);
   }
 
   async cleanupExpiredLeases(): Promise<void> {

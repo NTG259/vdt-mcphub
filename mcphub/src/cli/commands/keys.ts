@@ -11,7 +11,7 @@ interface ApiResponse<T> {
   message?: string;
 }
 
-const VALID_ACCESS_TYPES: BearerKeyAccessType[] = ['all', 'groups', 'servers', 'custom'];
+const VALID_ACCESS_TYPES: BearerKeyAccessType[] = ['all', 'groups'];
 
 export interface KeysDeps {
   client?: ApiClient;
@@ -54,13 +54,13 @@ async function list(client: ApiClient, globals: GlobalFlags): Promise<void> {
 
 async function create(client: ApiClient, args: string[], globals: GlobalFlags): Promise<void> {
   const { flags } = extractFlags(args, {
-    valued: ['--name', '--access-type', '--groups', '--servers'],
+    valued: ['--name', '--access-type', '--groups'],
     boolean: ['--disabled'],
   });
   const name = flags['--name'] as string | undefined;
   if (!name) {
     throw new CliUsageError(
-      'Usage: mcphub keys create --name <n> [--access-type all|groups|servers|custom] [--groups a,b] [--servers x,y]',
+      'Usage: mcphub keys create --name <n> [--access-type all|groups] [--groups a,b]',
     );
   }
   const accessType = (flags['--access-type'] as BearerKeyAccessType | undefined) ?? 'all';
@@ -74,11 +74,8 @@ async function create(client: ApiClient, args: string[], globals: GlobalFlags): 
     enabled: !flags['--disabled'],
     accessType,
   };
-  if (accessType === 'groups' || accessType === 'custom') {
+  if (accessType === 'groups') {
     if (flags['--groups']) body.allowedGroups = splitCsv(flags['--groups'] as string);
-  }
-  if (accessType === 'servers' || accessType === 'custom') {
-    if (flags['--servers']) body.allowedServers = splitCsv(flags['--servers'] as string);
   }
 
   const res = await client.post<ApiResponse<BearerKey>>('/api/auth/keys', body);

@@ -71,6 +71,7 @@ import {
   listTestSessions,
   cancelTestSession,
   getSandboxPoolStatus,
+  provisionSandbox,
 } from '../controllers/testingController.js';
 import {
   listBuiltinResources,
@@ -248,6 +249,7 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   // Testing routes (admin-only for MVP)
   authenticatedRouter.get('/testing/models', requireAdmin, getTestModels);
   authenticatedRouter.get('/testing/sandbox/pool', requireAdmin, getSandboxPoolStatus);
+  authenticatedRouter.post('/testing/sandbox/pool', requireAdmin, provisionSandbox);
   authenticatedRouter.get('/testing/sessions', requireAdmin, listTestSessions);
   authenticatedRouter.post('/testing/sessions', requireAdmin, createTestSession);
   authenticatedRouter.get('/testing/sessions/:id', requireAdmin, getTestSession);

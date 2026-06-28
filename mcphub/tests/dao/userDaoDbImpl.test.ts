@@ -3,7 +3,6 @@ const mockRepo = {
   findAll: jest.fn(),
   findByUsername: jest.fn(),
   findByEmail: jest.fn(),
-  findBySsoUserId: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
   delete: jest.fn(),
@@ -16,7 +15,24 @@ jest.mock('../../src/db/repositories/UserRepository.js', () => ({
   UserRepository: jest.fn().mockImplementation(() => mockRepo),
 }));
 
+jest.mock('bcrypt', () => ({
+  hash: jest.fn().mockResolvedValue('hashed-pw'),
+  compare: jest.fn(),
+}));
+
 import { UserDaoDbImpl } from '../../src/dao/UserDaoDbImpl.js';
+import bcrypt from 'bcrypt';
+
+const dbUser = (overrides: Record<string, any> = {}) => ({
+  id: 'uuid-1',
+  username: 'testuser',
+  password: 'hashed',
+  isAdmin: false,
+  email: null as string | null,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  ...overrides,
+});
 
 describe('UserDaoDbImpl', () => {
   let dao: UserDaoDbImpl;
@@ -26,181 +42,346 @@ describe('UserDaoDbImpl', () => {
     dao = new UserDaoDbImpl();
   });
 
-  const dbUser = (overrides: Record<string, any> = {}) => ({
-    id: 'uuid-1',
-    username: 'testuser',
-    password: 'hashed',
-    isAdmin: false,
-    email: null,
-    ssoUserId: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    ...overrides,
-  });
+  // ── toIUser mapping ─────────────────────────────────────────
 
-  // ── findBySsoUserId ──────────────────────────────────────────
-
-  describe('findBySsoUserId', () => {
-    it('should return mapped user when ssoUserId matches', async () => {
-      mockRepo.findBySsoUserId.mockResolvedValue(
-        dbUser({ ssoUserId: 'ba-123', email: 'test@example.com' }),
-      );
-
-      const result = await dao.findBySsoUserId('ba-123');
-
-      expect(result).not.toBeNull();
-      expect(result!.ssoUserId).toBe('ba-123');
-      expect(result!.email).toBe('test@example.com');
-      expect(result!.username).toBe('testuser');
-      expect(mockRepo.findBySsoUserId).toHaveBeenCalledWith('ba-123');
+  describe('toIUser mapping', () => {
+    it('maps null email to undefined', async () => {
+      mockRepo.findByUsername.mockResolvedValue(dbUser({ email: null }));
+      const result = await dao.findByUsername('testuser');
+      expect(result!.email).toBeUndefined();
     });
 
-    it('should return null when no user matches ssoUserId', async () => {
-      mockRepo.findBySsoUserId.mockResolvedValue(null);
+    it('preserves email when present', async () => {
+      mockRepo.findByUsername.mockResolvedValue(dbUser({ email: 'a@b.com' }));
+      const result = await dao.findByUsername('testuser');
+      expect(result!.email).toBe('a@b.com');
+    });
 
-      const result = await dao.findBySsoUserId('nonexistent');
+    it('does not expose extra db fields', async () => {
+      mockRepo.findByUsername.mockResolvedValue(dbUser());
+      const result = await dao.findByUsername('testuser');
+      expect(result).not.toHaveProperty('createdAt');
+      expect(result).not.toHaveProperty('updatedAt');
+    });
+  });
 
+  // ── findAll ─────────────────────────────────────────────────
+
+  describe('findAll', () => {
+    it('returns all users mapped', async () => {
+      mockRepo.findAll.mockResolvedValue([
+        dbUser({ username: 'alice', email: 'alice@x.com' }),
+        dbUser({ username: 'bob', email: null }),
+      ]);
+      const result = await dao.findAll();
+      expect(result).toHaveLength(2);
+      expect(result[0].username).toBe('alice');
+      expect(result[0].email).toBe('alice@x.com');
+      expect(result[1].email).toBeUndefined();
+    });
+
+    it('returns empty array when no users', async () => {
+      mockRepo.findAll.mockResolvedValue([]);
+      const result = await dao.findAll();
+      expect(result).toEqual([]);
+    });
+  });
+
+  // ── findByUsername / findById ────────────────────────────────
+
+  describe('findByUsername', () => {
+    it('returns mapped user when found', async () => {
+      mockRepo.findByUsername.mockResolvedValue(dbUser());
+      const result = await dao.findByUsername('testuser');
+      expect(result).not.toBeNull();
+      expect(result!.username).toBe('testuser');
+      expect(result!.password).toBe('hashed');
+      expect(result!.isAdmin).toBe(false);
+    });
+
+    it('returns null when user not found', async () => {
+      mockRepo.findByUsername.mockResolvedValue(null);
+      const result = await dao.findByUsername('nonexistent');
       expect(result).toBeNull();
     });
   });
 
-  // ── toIUser mapping ─────────────────────────────────────────
-
-  describe('toIUser mapping', () => {
-    it('should map null ssoUserId to undefined', async () => {
-      mockRepo.findByUsername.mockResolvedValue(dbUser({ ssoUserId: null }));
-
-      const result = await dao.findByUsername('testuser');
-
-      expect(result!.ssoUserId).toBeUndefined();
-    });
-
-    it('should map null email to undefined', async () => {
-      mockRepo.findByUsername.mockResolvedValue(dbUser({ email: null }));
-
-      const result = await dao.findByUsername('testuser');
-
-      expect(result!.email).toBeUndefined();
-    });
-
-    it('should preserve ssoUserId value when present', async () => {
-      mockRepo.findByUsername.mockResolvedValue(
-        dbUser({ ssoUserId: 'ba-abc', email: 'a@b.com' }),
-      );
-
-      const result = await dao.findByUsername('testuser');
-
-      expect(result!.ssoUserId).toBe('ba-abc');
-      expect(result!.email).toBe('a@b.com');
-    });
-
-    it('should include ssoUserId in findAll results', async () => {
-      mockRepo.findAll.mockResolvedValue([
-        dbUser({ ssoUserId: 'ba-1' }),
-        dbUser({ username: 'user2', ssoUserId: null }),
-      ]);
-
-      const result = await dao.findAll();
-
-      expect(result).toHaveLength(2);
-      expect(result[0].ssoUserId).toBe('ba-1');
-      expect(result[1].ssoUserId).toBeUndefined();
+  describe('findById', () => {
+    it('delegates to repository.findByUsername', async () => {
+      mockRepo.findByUsername.mockResolvedValue(dbUser());
+      const result = await dao.findById('testuser');
+      expect(mockRepo.findByUsername).toHaveBeenCalledWith('testuser');
+      expect(result).not.toBeNull();
     });
   });
 
-  // ── create with ssoUserId ───────────────────────────────────
+  // ── findByEmail ──────────────────────────────────────────────
 
-  describe('create', () => {
-    it('should pass ssoUserId to repository on create', async () => {
-      mockRepo.create.mockImplementation(async (u: any) => dbUser(u));
-
-      const result = await dao.create({
-        username: 'newuser',
-        password: 'hashed',
-        isAdmin: false,
-        email: 'new@example.com',
-        ssoUserId: 'ba-new',
-      });
-
-      expect(mockRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ ssoUserId: 'ba-new', email: 'new@example.com' }),
-      );
-      expect(result.ssoUserId).toBe('ba-new');
+  describe('findByEmail', () => {
+    it('returns mapped user when email found', async () => {
+      mockRepo.findByEmail.mockResolvedValue(dbUser({ email: 'test@example.com' }));
+      const result = await dao.findByEmail('test@example.com');
+      expect(result).not.toBeNull();
+      expect(result!.email).toBe('test@example.com');
+      expect(mockRepo.findByEmail).toHaveBeenCalledWith('test@example.com');
     });
 
-    it('should default ssoUserId to null when not provided', async () => {
+    it('returns null when email not found', async () => {
+      mockRepo.findByEmail.mockResolvedValue(null);
+      const result = await dao.findByEmail('unknown@x.com');
+      expect(result).toBeNull();
+    });
+  });
+
+  // ── create ───────────────────────────────────────────────────
+
+  describe('create', () => {
+    it('passes all fields to repository', async () => {
       mockRepo.create.mockImplementation(async (u: any) => dbUser(u));
 
       await dao.create({
         username: 'newuser',
         password: 'hashed',
-        isAdmin: false,
+        isAdmin: true,
+        email: 'new@example.com',
       });
 
       expect(mockRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ ssoUserId: null }),
+        expect.objectContaining({
+          username: 'newuser',
+          password: 'hashed',
+          isAdmin: true,
+          email: 'new@example.com',
+        }),
       );
     });
-  });
 
-  // ── createWithHashedPassword with ssoUserId ─────────────────
-
-  describe('createWithHashedPassword', () => {
-    it('should pass ssoUserId through to create', async () => {
+    it('defaults isAdmin to false when not provided', async () => {
       mockRepo.create.mockImplementation(async (u: any) => dbUser(u));
 
-      const result = await dao.createWithHashedPassword(
-        'newuser',
-        'plainpass',
-        false,
-        'new@example.com',
-        'ba-xyz',
-      );
+      await dao.create({ username: 'newuser', password: 'hashed' } as any);
 
-      expect(result.ssoUserId).toBe('ba-xyz');
-      expect(result.email).toBe('new@example.com');
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ isAdmin: false }),
+      );
+    });
+
+    it('converts undefined email to null', async () => {
+      mockRepo.create.mockImplementation(async (u: any) => dbUser(u));
+
+      await dao.create({ username: 'newuser', password: 'hashed', isAdmin: false });
+
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ email: null }),
+      );
     });
   });
 
-  // ── update with ssoUserId ───────────────────────────────────
+  // ── createWithHashedPassword ─────────────────────────────────
+
+  describe('createWithHashedPassword', () => {
+    it('hashes the plain password before storing', async () => {
+      mockRepo.create.mockImplementation(async (u: any) => dbUser(u));
+
+      await dao.createWithHashedPassword('newuser', 'plaintext', false, 'e@x.com');
+
+      expect(bcrypt.hash).toHaveBeenCalledWith('plaintext', 10);
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ password: 'hashed-pw', email: 'e@x.com' }),
+      );
+    });
+
+    it('stores user as non-admin by default', async () => {
+      mockRepo.create.mockImplementation(async (u: any) => dbUser(u));
+
+      await dao.createWithHashedPassword('newuser', 'plaintext');
+
+      expect(mockRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ isAdmin: false }),
+      );
+    });
+  });
+
+  // ── update ───────────────────────────────────────────────────
 
   describe('update', () => {
-    it('should include ssoUserId in update data', async () => {
+    it('updates password, isAdmin, and email together', async () => {
       mockRepo.update.mockResolvedValue(
-        dbUser({ ssoUserId: 'ba-updated', email: 'updated@example.com' }),
+        dbUser({ password: 'new-hash', isAdmin: true, email: 'updated@x.com' }),
       );
 
       const result = await dao.update('testuser', {
-        ssoUserId: 'ba-updated',
-        email: 'updated@example.com',
+        password: 'new-hash',
+        isAdmin: true,
+        email: 'updated@x.com',
       });
 
       expect(mockRepo.update).toHaveBeenCalledWith(
         'testuser',
-        expect.objectContaining({ ssoUserId: 'ba-updated', email: 'updated@example.com' }),
+        expect.objectContaining({ password: 'new-hash', isAdmin: true, email: 'updated@x.com' }),
       );
-      expect(result!.ssoUserId).toBe('ba-updated');
-      expect(result!.email).toBe('updated@example.com');
+      expect(result!.isAdmin).toBe(true);
     });
 
-    it('should not include ssoUserId in update when value is undefined', async () => {
-      mockRepo.update.mockResolvedValue(dbUser({ ssoUserId: null }));
+    it('does not include password in update when undefined', async () => {
+      mockRepo.update.mockResolvedValue(dbUser());
 
-      await dao.update('testuser', { ssoUserId: undefined });
+      await dao.update('testuser', { isAdmin: true });
 
       const updateArg = mockRepo.update.mock.calls[0][1];
-      expect(updateArg).not.toHaveProperty('ssoUserId');
+      expect(updateArg).not.toHaveProperty('password');
     });
 
-    it('should include ssoUserId as null when explicitly set to null', async () => {
-      mockRepo.update.mockResolvedValue(dbUser({ ssoUserId: null }));
+    it('does not include email in update when undefined', async () => {
+      mockRepo.update.mockResolvedValue(dbUser());
 
-      await dao.update('testuser', { ssoUserId: null as any });
+      await dao.update('testuser', { isAdmin: true });
 
+      const updateArg = mockRepo.update.mock.calls[0][1];
+      expect(updateArg).not.toHaveProperty('email');
+    });
+
+    it('sets email to null when email is explicitly null', async () => {
+      mockRepo.update.mockResolvedValue(dbUser({ email: null }));
+
+      await dao.update('testuser', { email: null as any });
+
+      const updateArg = mockRepo.update.mock.calls[0][1];
+      expect(updateArg).toHaveProperty('email', null);
+    });
+
+    it('returns null when user not found', async () => {
+      mockRepo.update.mockResolvedValue(null);
+
+      const result = await dao.update('ghost', { isAdmin: true });
+
+      expect(result).toBeNull();
+    });
+  });
+
+  // ── delete ───────────────────────────────────────────────────
+
+  describe('delete', () => {
+    it('delegates to repository and returns true on success', async () => {
+      mockRepo.delete.mockResolvedValue(true);
+
+      const result = await dao.delete('testuser');
+
+      expect(result).toBe(true);
+      expect(mockRepo.delete).toHaveBeenCalledWith('testuser');
+    });
+
+    it('returns false when user not found', async () => {
+      mockRepo.delete.mockResolvedValue(false);
+
+      const result = await dao.delete('ghost');
+
+      expect(result).toBe(false);
+    });
+  });
+
+  // ── exists ───────────────────────────────────────────────────
+
+  describe('exists', () => {
+    it('returns true when user exists', async () => {
+      mockRepo.exists.mockResolvedValue(true);
+      expect(await dao.exists('testuser')).toBe(true);
+      expect(mockRepo.exists).toHaveBeenCalledWith('testuser');
+    });
+
+    it('returns false when user does not exist', async () => {
+      mockRepo.exists.mockResolvedValue(false);
+      expect(await dao.exists('ghost')).toBe(false);
+    });
+  });
+
+  // ── count ────────────────────────────────────────────────────
+
+  describe('count', () => {
+    it('delegates to repository', async () => {
+      mockRepo.count.mockResolvedValue(5);
+      expect(await dao.count()).toBe(5);
+      expect(mockRepo.count).toHaveBeenCalled();
+    });
+  });
+
+  // ── validateCredentials ──────────────────────────────────────
+
+  describe('validateCredentials', () => {
+    it('returns false immediately when user not found', async () => {
+      mockRepo.findByUsername.mockResolvedValue(null);
+
+      const result = await dao.validateCredentials('ghost', 'pass');
+
+      expect(result).toBe(false);
+      expect(bcrypt.compare).not.toHaveBeenCalled();
+    });
+
+    it('returns true when password matches', async () => {
+      mockRepo.findByUsername.mockResolvedValue(dbUser({ password: 'hashed' }));
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+      const result = await dao.validateCredentials('testuser', 'plaintext');
+
+      expect(bcrypt.compare).toHaveBeenCalledWith('plaintext', 'hashed');
+      expect(result).toBe(true);
+    });
+
+    it('returns false when password does not match', async () => {
+      mockRepo.findByUsername.mockResolvedValue(dbUser({ password: 'hashed' }));
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+
+      const result = await dao.validateCredentials('testuser', 'wrong');
+
+      expect(result).toBe(false);
+    });
+  });
+
+  // ── updatePassword ───────────────────────────────────────────
+
+  describe('updatePassword', () => {
+    it('hashes the new password and updates via repository', async () => {
+      mockRepo.update.mockResolvedValue(dbUser({ password: 'hashed-pw' }));
+
+      const result = await dao.updatePassword('testuser', 'newpass');
+
+      expect(bcrypt.hash).toHaveBeenCalledWith('newpass', 10);
       expect(mockRepo.update).toHaveBeenCalledWith(
         'testuser',
-        expect.objectContaining({ ssoUserId: null }),
+        expect.objectContaining({ password: 'hashed-pw' }),
       );
+      expect(result).toBe(true);
+    });
+
+    it('returns false when user not found', async () => {
+      mockRepo.update.mockResolvedValue(null);
+
+      const result = await dao.updatePassword('ghost', 'newpass');
+
+      expect(result).toBe(false);
+    });
+  });
+
+  // ── findAdmins ───────────────────────────────────────────────
+
+  describe('findAdmins', () => {
+    it('returns admin users mapped', async () => {
+      mockRepo.findAdmins.mockResolvedValue([
+        dbUser({ username: 'admin1', isAdmin: true }),
+        dbUser({ username: 'admin2', isAdmin: true }),
+      ]);
+
+      const result = await dao.findAdmins();
+
+      expect(result).toHaveLength(2);
+      expect(result.every((u) => u.isAdmin)).toBe(true);
+      expect(mockRepo.findAdmins).toHaveBeenCalled();
+    });
+
+    it('returns empty array when no admins exist', async () => {
+      mockRepo.findAdmins.mockResolvedValue([]);
+      const result = await dao.findAdmins();
+      expect(result).toEqual([]);
     });
   });
 });

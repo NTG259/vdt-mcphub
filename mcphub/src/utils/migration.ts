@@ -54,7 +54,6 @@ export async function migrateToDatabase(): Promise<boolean> {
             password,
             isAdmin: user.isAdmin || false,
             email: user.email ?? null,
-            ssoUserId: (user as any).ssoUserId ?? null,
           });
           console.log(`  - Created user: ${user.username}`);
         } else {
@@ -151,7 +150,6 @@ export async function migrateToDatabase(): Promise<boolean> {
           owner: key.owner,
           accessType: key.accessType,
           allowedGroups: key.allowedGroups ?? [],
-          allowedServers: key.allowedServers ?? [],
         } as any);
         console.log(`  - Migrated bearer key: ${key.name} (${key.id ?? 'no-id'})`);
       }
@@ -174,7 +172,6 @@ export async function migrateToDatabase(): Promise<boolean> {
           kind: 'system',
           accessType: 'all',
           allowedGroups: [],
-          allowedServers: [],
         } as any);
         console.log(
           `  - Migrated legacy bearer auth config to key: default (enabled=${enableBearerAuth})`,
@@ -308,7 +305,6 @@ export async function initializeDatabaseMode(): Promise<boolean> {
             kind: 'system',
             accessType: 'all',
             allowedGroups: [],
-            allowedServers: [],
           } as any);
           console.log(
             `  - Migrated legacy DB routing bearer auth config to key: default (enabled=${enableBearerAuth})`,

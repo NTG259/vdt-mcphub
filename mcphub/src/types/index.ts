@@ -5,11 +5,11 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { RequestOptions } from '@modelcontextprotocol/sdk/shared/protocol.js';
 // User interface
 export interface IUser {
+  id?: string;
   username: string;
   password: string;
   isAdmin?: boolean;
   email?: string | null;
-  ssoUserId?: string | null;
 }
 
 // Group interface for server grouping
@@ -232,7 +232,7 @@ export interface OAuthServerConfig {
 }
 
 // Bearer authentication key configuration
-export type BearerKeyAccessType = 'all' | 'groups' | 'servers' | 'custom';
+export type BearerKeyAccessType = 'all' | 'groups';
 export type BearerKeyKind = 'system' | 'user';
 
 export interface BearerKey {
@@ -243,8 +243,7 @@ export interface BearerKey {
   kind?: BearerKeyKind; // Defaults to 'system' for keys created before user-level keys existed
   owner?: string; // Required for user-level keys
   accessType: BearerKeyAccessType; // Access scope type
-  allowedGroups?: string[]; // Allowed group names when accessType === 'groups' or 'custom'
-  allowedServers?: string[]; // Allowed server names when accessType === 'servers' or 'custom'
+  allowedGroups?: string[]; // Allowed group IDs/names when accessType === 'groups'
 }
 
 // Represents the settings for MCP servers

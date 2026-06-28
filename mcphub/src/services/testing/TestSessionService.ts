@@ -1,13 +1,13 @@
 import { TestSessionDao, TestSessionDaoDbImpl, TestSessionDaoMemImpl } from '../../dao/TestSessionDao.js';
+import { getBuiltinPromptDao, getBuiltinResourceDao } from '../../dao/index.js';
 import { SandboxLeasePool } from '../sandbox/SandboxLeasePool.js';
 import { ModelCaller, ModelMessage } from './ModelCaller.js';
 import { ToolRunner } from './ToolRunner.js';
-import { CreateTestSessionInput, ITestSession } from '../../types/index.js';
+import { BuiltinPrompt, BuiltinResource, CreateTestSessionInput, ITestSession } from '../../types/index.js';
 
 const SANDBOX_ENABLED = process.env.SANDBOX_ENABLED === 'true';
 const MAX_TOOL_ROUNDS = 10;
 
-// Built-in tools exposed to the model inside a testing session
 const BUILTIN_TOOLS = [
   {
     type: 'function',
@@ -57,9 +57,27 @@ const BUILTIN_TOOLS = [
 
 const useDb = process.env.USE_DB === 'true';
 
+function renderTemplate(template: string, args: Record<string, string>): string {
+  return template.replace(/\{\{(\w+)\}\}/g, (_, key) => args[key] ?? `{{${key}}}`);
+}
+
+async function loadResources(skill: BuiltinPrompt): Promise<BuiltinResource[]> {
+  if (!skill.resources?.length) return [];
+  const resourceDao = getBuiltinResourceDao();
+  const results: BuiltinResource[] = [];
+  for (const uri of skill.resources) {
+    const resource = await resourceDao.findByUri(uri);
+    if (resource && resource.enabled !== false) {
+      results.push(resource);
+    }
+  }
+  return results;
+}
+
 export class TestSessionService {
   private dao: TestSessionDao;
   private pool: SandboxLeasePool;
+  private cancelledIds = new Set<string>();
 
   constructor() {
     this.dao = useDb ? new TestSessionDaoDbImpl() : new TestSessionDaoMemImpl();
@@ -71,6 +89,7 @@ export class TestSessionService {
       modelId: input.modelId,
       skillName: input.skillName,
       groupId: input.groupId,
+      arguments: input.arguments,
       status: 'queued',
     });
   }
@@ -84,16 +103,33 @@ export class TestSessionService {
   }
 
   async cancel(id: string): Promise<ITestSession | null> {
+    const session = await this.dao.findById(id);
+    if (!session) return null;
+    this.cancelledIds.add(id);
     return this.dao.update(id, { status: 'cancelled', finishedAt: new Date().toISOString() });
   }
 
-  // Runs the full test session lifecycle:
-  //  1. Acquire sandbox lease (if sandbox is enabled)
-  //  2. Loop: call model → if tool_call → run in sandbox → feed result back
-  //  3. Release sandbox in finally block
   async run(sessionId: string): Promise<ITestSession> {
-    let session = await this.dao.findById(sessionId);
+    const session = await this.dao.findById(sessionId);
     if (!session) throw new Error(`TestSession ${sessionId} not found`);
+
+    if (session.status !== 'queued') {
+      return session;
+    }
+
+    // Resolve skill template
+    const promptDao = getBuiltinPromptDao();
+    const skill = await promptDao.findByName(session.skillName);
+    if (!skill || skill.type !== 'skill' || skill.enabled === false) {
+      return (await this.dao.update(sessionId, {
+        status: 'error',
+        errorMessage: `Skill '${session.skillName}' not found or disabled`,
+        finishedAt: new Date().toISOString(),
+      }))!;
+    }
+
+    const renderedPrompt = renderTemplate(skill.template, session.arguments ?? {});
+    const resources = await loadResources(skill);
 
     await this.dao.update(sessionId, { status: 'running', startedAt: new Date().toISOString() });
 
@@ -104,25 +140,34 @@ export class TestSessionService {
       if (SANDBOX_ENABLED) {
         const lease = await this.pool.acquire({ testSessionId: sessionId });
         leaseId = lease.id;
-        await this.dao.update(sessionId, {
-          sandboxLeaseId: lease.id,
-          sandboxProvider: 'lxd',
-        });
+        await this.dao.update(sessionId, { sandboxLeaseId: lease.id, sandboxProvider: 'lxd' });
         logs.push(`[sandbox] acquired container: ${lease.containerName}`);
       }
 
       const caller = new ModelCaller(session.modelId);
       const runner = leaseId ? new ToolRunner(leaseId, ['bash', 'write_file', 'read_file']) : null;
 
-      const messages: ModelMessage[] = [
-        {
+      // Build initial messages: rendered skill prompt + resource contents
+      const messages: ModelMessage[] = [{ role: 'user', content: renderedPrompt }];
+      for (const resource of resources) {
+        logs.push(`[resource] loaded: ${resource.uri}`);
+        messages.push({
           role: 'user',
-          content: `You are running skill: ${session.skillName}. Group: ${session.groupId}. Complete the task.`,
-        },
-      ];
+          content: `Resource ${resource.uri}:\n${resource.content}`,
+        });
+      }
 
       let finalText = '';
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+        // Check cancellation before each round
+        if (this.cancelledIds.has(sessionId)) {
+          logs.push('[cancelled] session cancelled by user');
+          this.cancelledIds.delete(sessionId);
+          return (await this.dao.update(sessionId, {
+            logs: logs.join('\n'),
+          }))!;
+        }
+
         const response = await caller.call(messages, BUILTIN_TOOLS);
 
         if (response.type === 'text') {
@@ -145,28 +190,31 @@ export class TestSessionService {
           }
 
           logs.push(`[tool] ${isError ? 'error' : 'ok'}: ${toolOutput.slice(0, 200)}`);
-
           messages.push({ role: 'assistant', content: JSON.stringify({ tool, input }) });
           messages.push({ role: 'tool', content: toolOutput, toolName: tool });
         }
       }
 
-      const updated = await this.dao.update(sessionId, {
-        status: 'passed',
+      // Set 'failed' if model never produced a final text response
+      const finalStatus = finalText ? 'passed' : 'failed';
+      if (!finalText) {
+        logs.push(`[failed] model did not produce a final answer within ${MAX_TOOL_ROUNDS} rounds`);
+      }
+
+      return (await this.dao.update(sessionId, {
+        status: finalStatus,
         result: finalText,
         logs: logs.join('\n'),
         finishedAt: new Date().toISOString(),
-      });
-
-      return updated!;
+      }))!;
     } catch (err) {
       logs.push(`[error] ${String(err)}`);
-      const updated = await this.dao.update(sessionId, {
+      return (await this.dao.update(sessionId, {
         status: 'error',
+        errorMessage: String(err),
         logs: logs.join('\n'),
         finishedAt: new Date().toISOString(),
-      });
-      return updated!;
+      }))!;
     } finally {
       if (leaseId) {
         try {

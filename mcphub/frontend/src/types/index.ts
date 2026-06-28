@@ -129,57 +129,27 @@ export interface TestModelOption {
   enabled: boolean;
 }
 
-// Test session status
-export type TestSessionStatus = 'running' | 'completed' | 'failed' | 'cancelled';
-
-// Timeline event types
-export type TimelineEventType = 'prompt' | 'resource' | 'tool';
-
-export interface TimelineEvent {
-  timestamp: string;
-  type: TimelineEventType;
-  name: string;
-  server?: string;
-  input?: Record<string, unknown> | null;
-  output?: Record<string, unknown> | string | null;
-  duration?: number | null;
-  status?: 'success' | 'error';
-  errorMessage?: string;
-}
-
-export interface ToolBreakdown {
-  tool: string;
-  count: number;
-  avgDuration: number;
-  successRate: number;
-}
-
-export interface TestSessionStats {
-  totalToolCalls: number;
-  successCount: number;
-  errorCount: number;
-  totalDuration: number;
-  avgToolDuration: number;
-  uniqueToolsUsed: string[];
-  promptsRead: string[];
-  resourcesRead: string[];
-  toolBreakdown: ToolBreakdown[];
-}
+// Test session status — mirrors backend TestSessionStatus
+export type TestSessionStatus = 'queued' | 'running' | 'passed' | 'failed' | 'error' | 'cancelled';
 
 export interface TestSession {
   id: string;
+  modelId: string;
   skillName: string;
-  group?: string;
-  agentName: string;
-  agentVersion?: string;
-  startedBy: string;
-  startTime: string;
-  endTime?: string | null;
-  status: TestSessionStatus;
-  notes?: string;
+  groupId: string;
   arguments?: Record<string, string>;
-  stats: TestSessionStats;
-  events?: TimelineEvent[];
+  sandboxLeaseId?: string;
+  sandboxProvider?: string;
+  status: TestSessionStatus;
+  logs?: string;
+  result?: string;
+  errorMessage?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  // optional note attached by user before run
+  notes?: string;
 }
 
 // Proxychains4 configuration for STDIO servers (Linux/macOS only)
@@ -363,7 +333,7 @@ export interface ApiResponse<T = any> {
 }
 
 // Bearer authentication key configuration (frontend view model)
-export type BearerKeyAccessType = 'all' | 'groups' | 'servers' | 'custom';
+export type BearerKeyAccessType = 'all' | 'groups';
 export type BearerKeyKind = 'system' | 'user';
 
 export interface BearerKey {
@@ -375,7 +345,6 @@ export interface BearerKey {
   owner?: string;
   accessType: BearerKeyAccessType;
   allowedGroups?: string[];
-  allowedServers?: string[];
 }
 
 // Auth types

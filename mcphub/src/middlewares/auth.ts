@@ -148,3 +148,12 @@ export const auth = async (req: Request, res: Response, next: NextFunction): Pro
     res.status(401).json({ success: false, message: 'Token is not valid' });
   }
 };
+
+export const requireAdmin = (req: Request, res: Response, next: NextFunction): void => {
+  const user = (req as any).user;
+  if (!user?.isAdmin) {
+    res.status(403).json({ success: false, message: 'Admin access required' });
+    return;
+  }
+  next();
+};

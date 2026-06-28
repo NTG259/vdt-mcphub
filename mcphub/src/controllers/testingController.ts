@@ -15,6 +15,20 @@ function getSessionService(): TestSessionService {
   return _sessionService;
 }
 
+export async function provisionSandbox(req: Request, res: Response): Promise<void> {
+  const { containerName } = req.body as { containerName?: string };
+  if (!containerName || typeof containerName !== 'string' || !containerName.trim()) {
+    res.status(400).json({ success: false, error: 'containerName is required' });
+    return;
+  }
+  try {
+    const lease = await SandboxLeasePool.getInstance().provisionContainer(containerName.trim());
+    res.status(201).json({ success: true, data: lease });
+  } catch (err) {
+    res.status(500).json({ success: false, error: String(err) });
+  }
+}
+
 export async function getSandboxPoolStatus(req: Request, res: Response): Promise<void> {
   try {
     const status = await SandboxLeasePool.getInstance().getPoolStatus();

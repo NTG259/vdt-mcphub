@@ -22,7 +22,6 @@ export class BearerKeyDaoDbImpl implements BearerKeyDao {
       owner: entity.owner,
       accessType: entity.accessType,
       allowedGroups: entity.allowedGroups ?? [],
-      allowedServers: entity.allowedServers ?? [],
     };
   }
 
@@ -60,7 +59,6 @@ export class BearerKeyDaoDbImpl implements BearerKeyDao {
       owner: data.owner,
       accessType: data.accessType,
       allowedGroups: data.allowedGroups ?? [],
-      allowedServers: data.allowedServers ?? [],
     } as any);
     return this.toModel(entity as any);
   }
@@ -77,7 +75,6 @@ export class BearerKeyDaoDbImpl implements BearerKeyDao {
       owner: data.owner,
       accessType: data.accessType,
       allowedGroups: data.allowedGroups,
-      allowedServers: data.allowedServers,
     } as any);
     return entity ? this.toModel(entity as any) : null;
   }
@@ -90,29 +87,4 @@ export class BearerKeyDaoDbImpl implements BearerKeyDao {
     return await this.repository.deleteByOwner(owner);
   }
 
-  async updateServerName(oldName: string, newName: string): Promise<number> {
-    const allKeys = await this.repository.findAll();
-    let updatedCount = 0;
-
-    for (const key of allKeys) {
-      let updated = false;
-
-      if (key.allowedServers && key.allowedServers.length > 0) {
-        const newServers = key.allowedServers.map((server) => {
-          if (server === oldName) {
-            updated = true;
-            return newName;
-          }
-          return server;
-        });
-
-        if (updated) {
-          await this.repository.update(key.id, { allowedServers: newServers });
-          updatedCount++;
-        }
-      }
-    }
-
-    return updatedCount;
-  }
 }

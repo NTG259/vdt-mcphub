@@ -568,18 +568,24 @@ const SkillsPage: React.FC = () => {
             ))}
           </select>
         )}
-        <div className="relative flex-1 min-w-[180px]">
-          <Search
-            size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-          />
+        <div
+          className="hub-card flex items-center gap-2 px-2.5 flex-1 min-w-[180px]"
+          style={{ height: 30, background: 'var(--hub-surface)', maxWidth: 360 }}
+        >
+          <Search size={13} style={{ color: 'var(--hub-ink-3)' }} />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('skills.searchPlaceholder')}
-            className="w-full pl-8 pr-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="flex-1 bg-transparent outline-none text-[13px]"
+            style={{ color: 'var(--hub-ink)' }}
           />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery('')} className="hub-icon-btn sm">
+              <X size={11} />
+            </button>
+          )}
         </div>
       </div>
 

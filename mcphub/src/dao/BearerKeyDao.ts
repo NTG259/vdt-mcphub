@@ -16,10 +16,6 @@ export interface BearerKeyDao {
   update(id: string, data: Partial<Omit<BearerKey, 'id'>>): Promise<BearerKey | null>;
   delete(id: string): Promise<boolean>;
   deleteByOwner(owner: string): Promise<number>;
-  /**
-   * Update server name in all bearer keys (when server is renamed)
-   */
-  updateServerName(oldName: string, newName: string): Promise<number>;
 }
 
 /**
@@ -63,7 +59,6 @@ export class BearerKeyDaoImpl extends JsonFileBaseDao implements BearerKeyDao {
           kind: 'system',
           accessType: 'all',
           allowedGroups: [],
-          allowedServers: [],
         },
       ];
     }
@@ -153,33 +148,4 @@ export class BearerKeyDaoImpl extends JsonFileBaseDao implements BearerKeyDao {
     return deletedCount;
   }
 
-  async updateServerName(oldName: string, newName: string): Promise<number> {
-    const keys = await this.loadKeysWithMigration();
-    let updatedCount = 0;
-
-    for (const key of keys) {
-      let updated = false;
-
-      if (key.allowedServers && key.allowedServers.length > 0) {
-        const newServers = key.allowedServers.map((server) => {
-          if (server === oldName) {
-            updated = true;
-            return newName;
-          }
-          return server;
-        });
-
-        if (updated) {
-          key.allowedServers = newServers;
-          updatedCount++;
-        }
-      }
-    }
-
-    if (updatedCount > 0) {
-      await this.saveKeys(keys);
-    }
-
-    return updatedCount;
-  }
 }

@@ -21,6 +21,7 @@ import { safeStringify } from './utils/serialization.js';
 import { resolveTrustProxySetting } from './utils/proxyTrust.js';
 import http from 'http';
 import { mcpConnectionRateLimiter } from './utils/rateLimit.js';
+import { SandboxLeasePool } from './services/sandbox/SandboxLeasePool.js';
 
 /**
  * Get the directory of the current module
@@ -74,6 +75,11 @@ export class AppServer {
       initMiddlewares(this.app);
       await initRoutes(this.app);
       console.log('Server initialized successfully');
+
+      if (process.env.SANDBOX_ENABLED === 'true') {
+        SandboxLeasePool.getInstance().startCleanupJob();
+        console.log('Sandbox cleanup job started');
+      }
 
       initUpstreamServers()
         .then(() => {
@@ -219,6 +225,11 @@ export class AppServer {
           resolve();
         });
       });
+    }
+
+    // Stop sandbox cleanup job
+    if (process.env.SANDBOX_ENABLED === 'true') {
+      SandboxLeasePool.getInstance().stopCleanupJob();
     }
 
     // Close all MCP clients

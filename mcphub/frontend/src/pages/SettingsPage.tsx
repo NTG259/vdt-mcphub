@@ -10,7 +10,6 @@ import { PermissionChecker } from '@/components/PermissionChecker';
 import { PERMISSIONS } from '@/constants/permissions';
 import { Copy, Check, Download, Edit, Trash2, RefreshCw, Key, Lock, SlidersHorizontal, ShieldCheck, Package, KeyRound, FileDown, X, FileText } from 'lucide-react';
 import type { BearerKey, User } from '@/types';
-import { useServerContext } from '@/contexts/ServerContext';
 import { useGroupData } from '@/hooks/useGroupData';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { useAuth } from '@/contexts/AuthContext';
@@ -24,7 +23,6 @@ import {
 interface BearerKeyRowProps {
   keyData: BearerKey;
   loading: boolean;
-  availableServers: { value: string; label: string }[];
   availableGroups: { value: string; label: string }[];
   isAdmin: boolean;
   onSave: (
@@ -32,9 +30,8 @@ interface BearerKeyRowProps {
     payload: {
       name: string;
       enabled: boolean;
-      accessType: 'all' | 'groups' | 'servers' | 'custom';
+      accessType: 'all' | 'groups';
       allowedGroups: string;
-      allowedServers: string;
     },
   ) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -43,7 +40,6 @@ interface BearerKeyRowProps {
 const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
   keyData,
   loading,
-  availableServers,
   availableGroups,
   isAdmin,
   onSave,
@@ -53,11 +49,10 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(keyData.name);
   const [enabled, setEnabled] = useState<boolean>(keyData.enabled);
-  const [accessType, setAccessType] = useState<'all' | 'groups' | 'servers' | 'custom'>(
+  const [accessType, setAccessType] = useState<'all' | 'groups'>(
     keyData.accessType || 'all',
   );
   const [selectedGroups, setSelectedGroups] = useState<string[]>(keyData.allowedGroups || []);
-  const [selectedServers, setSelectedServers] = useState<string[]>(keyData.allowedServers || []);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -67,7 +62,6 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
       setEnabled(keyData.enabled);
       setAccessType(keyData.accessType || 'all');
       setSelectedGroups(keyData.allowedGroups || []);
-      setSelectedServers(keyData.allowedServers || []);
     }
   }, [keyData, isEditing]);
 
@@ -79,20 +73,6 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
       showToast(t('settings.selectAtLeastOneGroup') || 'Please select at least one group', 'error');
       return;
     }
-    if (isSystemKey && accessType === 'servers' && selectedServers.length === 0) {
-      showToast(
-        t('settings.selectAtLeastOneServer') || 'Please select at least one server',
-        'error',
-      );
-      return;
-    }
-    if (isSystemKey && accessType === 'custom' && selectedGroups.length === 0 && selectedServers.length === 0) {
-      showToast(
-        t('settings.selectAtLeastOneGroupOrServer') || 'Please select at least one group or server',
-        'error',
-      );
-      return;
-    }
 
     setSaving(true);
     try {
@@ -101,7 +81,6 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
         enabled,
         accessType,
         allowedGroups: selectedGroups.join(', '),
-        allowedServers: selectedServers.join(', '),
       });
       setIsEditing(false);
     } finally {
@@ -122,7 +101,6 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
   };
 
   const isGroupsMode = accessType === 'groups';
-  const isCustomMode = accessType === 'custom';
 
   // Helper function to format access type display text
   const formatAccessTypeDisplay = (key: BearerKey): string => {
@@ -134,19 +112,6 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
     }
     if (key.accessType === 'groups') {
       return `${t('settings.bearerKeyAccessGroups') || 'Groups'}: ${key.allowedGroups}`;
-    }
-    if (key.accessType === 'servers') {
-      return `${t('settings.bearerKeyAccessServers') || 'Servers'}: ${key.allowedServers}`;
-    }
-    if (key.accessType === 'custom') {
-      const parts: string[] = [];
-      if (key.allowedGroups && key.allowedGroups.length > 0) {
-        parts.push(`${t('settings.bearerKeyAccessGroups') || 'Groups'}: ${key.allowedGroups}`);
-      }
-      if (key.allowedServers && key.allowedServers.length > 0) {
-        parts.push(`${t('settings.bearerKeyAccessServers') || 'Servers'}: ${key.allowedServers}`);
-      }
-      return `${t('settings.bearerKeyAccessCustom') || 'Custom'}: ${parts.join('; ')}`;
     }
     return '';
   };
@@ -204,7 +169,7 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
                   className="block w-full py-2 px-3 border border-gray-300 bg-white dark:bg-gray-800 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm form-select transition-shadow duration-200"
                   value={accessType}
                   onChange={(e) =>
-                    setAccessType(e.target.value as 'all' | 'groups' | 'servers' | 'custom')
+                    setAccessType(e.target.value as 'all' | 'groups')
                   }
                   disabled={loading}
                 >
@@ -212,67 +177,22 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
                   <option value="groups">
                     {t('settings.bearerKeyAccessGroups') || 'Specific Groups'}
                   </option>
-                  <option value="servers">
-                    {t('settings.bearerKeyAccessServers') || 'Specific Servers'}
-                  </option>
-                  <option value="custom">
-                    {t('settings.bearerKeyAccessCustom') || 'Custom (Groups & Servers)'}
-                  </option>
                 </select>
               </div>}
 
-              {/* Show single selector for groups or servers mode */}
-              {isAdmin && isSystemKey && !isCustomMode && (
+              {isAdmin && isSystemKey && isGroupsMode && (
                 <div className="flex-1 min-w-[200px]">
-                  <label
-                    className={`block text-sm font-medium mb-1 ${accessType === 'all' ? 'text-gray-400' : 'text-gray-700'}`}
-                  >
-                    {isGroupsMode
-                      ? t('settings.bearerKeyAllowedGroups') || 'Allowed groups'
-                      : t('settings.bearerKeyAllowedServers') || 'Allowed servers'}
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    {t('settings.bearerKeyAllowedGroups') || 'Allowed groups'}
                   </label>
                   <MultiSelect
-                    options={isGroupsMode ? availableGroups : availableServers}
-                    selected={isGroupsMode ? selectedGroups : selectedServers}
-                    onChange={isGroupsMode ? setSelectedGroups : setSelectedServers}
-                    placeholder={
-                      isGroupsMode
-                        ? t('settings.selectGroups') || 'Select groups...'
-                        : t('settings.selectServers') || 'Select servers...'
-                    }
-                    disabled={loading || accessType === 'all'}
+                    options={availableGroups}
+                    selected={selectedGroups}
+                    onChange={setSelectedGroups}
+                    placeholder={t('settings.selectGroups') || 'Select groups...'}
+                    disabled={loading}
                   />
                 </div>
-              )}
-
-              {/* Show both selectors for custom mode */}
-              {isAdmin && isSystemKey && isCustomMode && (
-                <>
-                  <div className="flex-1 min-w-[200px]">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      {t('settings.bearerKeyAllowedGroups') || 'Allowed groups'}
-                    </label>
-                    <MultiSelect
-                      options={availableGroups}
-                      selected={selectedGroups}
-                      onChange={setSelectedGroups}
-                      placeholder={t('settings.selectGroups') || 'Select groups...'}
-                      disabled={loading}
-                    />
-                  </div>
-                  <div className="flex-1 min-w-[200px]">
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      {t('settings.bearerKeyAllowedServers') || 'Allowed servers'}
-                    </label>
-                    <MultiSelect
-                      options={availableServers}
-                      selected={selectedServers}
-                      onChange={setSelectedServers}
-                      placeholder={t('settings.selectServers') || 'Select servers...'}
-                      disabled={loading}
-                    />
-                  </div>
-                </>
               )}
 
               <div className="flex justify-end gap-2">
@@ -347,7 +267,6 @@ const SettingsPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const { allServers: servers } = useServerContext(); // Use allServers for settings (not paginated)
   const { groups } = useGroupData();
   const { auth } = useAuth();
   const isAdmin = auth.user?.isAdmin === true;
@@ -628,9 +547,8 @@ const SettingsPage: React.FC = () => {
     enabled: boolean;
     kind: 'system' | 'user';
     owner: string;
-    accessType: 'all' | 'groups' | 'servers' | 'custom';
+    accessType: 'all' | 'groups';
     allowedGroups: string;
-    allowedServers: string;
   }>({
     name: '',
     enabled: true,
@@ -638,30 +556,18 @@ const SettingsPage: React.FC = () => {
     owner: '',
     accessType: 'all',
     allowedGroups: '',
-    allowedServers: '',
   });
 
   const [newSelectedGroups, setNewSelectedGroups] = useState<string[]>([]);
-  const [newSelectedServers, setNewSelectedServers] = useState<string[]>([]);
-
-  // Prepare options for MultiSelect
-  const availableServers = servers.map((server) => ({
-    value: server.name,
-    label: server.name,
-  }));
 
   const availableGroups = groups.map((group) => ({
     value: group.name,
     label: group.name,
   }));
 
-  // Reset selected arrays when accessType changes
   useEffect(() => {
-    if (newBearerKey.accessType !== 'groups' && newBearerKey.accessType !== 'custom') {
+    if (newBearerKey.accessType !== 'groups') {
       setNewSelectedGroups([]);
-    }
-    if (newBearerKey.accessType !== 'servers' && newBearerKey.accessType !== 'custom') {
-      setNewSelectedServers([]);
     }
   }, [newBearerKey.accessType]);
 
@@ -756,25 +662,6 @@ const SettingsPage: React.FC = () => {
       showToast(t('settings.selectAtLeastOneGroup') || 'Please select at least one group', 'error');
       return;
     }
-    if (newBearerKey.kind === 'system' && newBearerKey.accessType === 'servers' && newSelectedServers.length === 0) {
-      showToast(
-        t('settings.selectAtLeastOneServer') || 'Please select at least one server',
-        'error',
-      );
-      return;
-    }
-    if (
-      newBearerKey.kind === 'system' &&
-      newBearerKey.accessType === 'custom' &&
-      newSelectedGroups.length === 0 &&
-      newSelectedServers.length === 0
-    ) {
-      showToast(
-        t('settings.selectAtLeastOneGroupOrServer') || 'Please select at least one group or server',
-        'error',
-      );
-      return;
-    }
 
     const created = await createBearerKey({
       name: newBearerKey.name,
@@ -783,14 +670,8 @@ const SettingsPage: React.FC = () => {
       owner: isAdmin && newBearerKey.kind === 'user' ? newBearerKey.owner : undefined,
       accessType: newBearerKey.accessType,
       allowedGroups:
-        (newBearerKey.accessType === 'groups' || newBearerKey.accessType === 'custom') &&
-        newSelectedGroups.length > 0
+        newBearerKey.accessType === 'groups' && newSelectedGroups.length > 0
           ? newSelectedGroups
-          : undefined,
-      allowedServers:
-        (newBearerKey.accessType === 'servers' || newBearerKey.accessType === 'custom') &&
-        newSelectedServers.length > 0
-          ? newSelectedServers
           : undefined,
     } as any);
     if (!created) return;
@@ -803,10 +684,8 @@ const SettingsPage: React.FC = () => {
       owner: '',
       accessType: 'all',
       allowedGroups: '',
-      allowedServers: '',
     });
     setNewSelectedGroups([]);
-    setNewSelectedServers([]);
     await refreshBearerKeys();
   };
 
@@ -815,9 +694,8 @@ const SettingsPage: React.FC = () => {
     payload: {
       name: string;
       enabled: boolean;
-      accessType: 'all' | 'groups' | 'servers' | 'custom';
+      accessType: 'all' | 'groups';
       allowedGroups: string;
-      allowedServers: string;
     },
   ) => {
     await updateBearerKey(id, {
@@ -825,7 +703,6 @@ const SettingsPage: React.FC = () => {
       enabled: payload.enabled,
       accessType: payload.accessType,
       allowedGroups: parseCommaSeparated(payload.allowedGroups),
-      allowedServers: parseCommaSeparated(payload.allowedServers),
     } as any);
     await refreshBearerKeys();
   };
@@ -1022,7 +899,6 @@ const SettingsPage: React.FC = () => {
                           key={key.id}
                           keyData={key}
                           loading={loading}
-                          availableServers={availableServers}
                           availableGroups={availableGroups}
                           isAdmin={isAdmin}
                           onSave={handleSaveExistingBearerKey}
@@ -1131,7 +1007,7 @@ const SettingsPage: React.FC = () => {
                           onChange={(e) =>
                             setNewBearerKey((prev) => ({
                               ...prev,
-                              accessType: e.target.value as 'all' | 'groups' | 'servers' | 'custom',
+                              accessType: e.target.value as 'all' | 'groups',
                             }))
                           }
                           disabled={loading}
@@ -1142,77 +1018,22 @@ const SettingsPage: React.FC = () => {
                           <option value="groups">
                             {t('settings.bearerKeyAccessGroups') || 'Specific Groups'}
                           </option>
-                          <option value="servers">
-                            {t('settings.bearerKeyAccessServers') || 'Specific Servers'}
-                          </option>
-                          <option value="custom">
-                            {t('settings.bearerKeyAccessCustom') || 'Custom (Groups & Servers)'}
-                          </option>
                         </select>
                       </div>}
 
-                      {isAdmin && newBearerKey.kind === 'system' && newBearerKey.accessType !== 'custom' && (
+                      {isAdmin && newBearerKey.kind === 'system' && newBearerKey.accessType === 'groups' && (
                         <div className="flex-1 min-w-[200px]">
-                          <label
-                            className={`block text-sm font-medium mb-1 ${newBearerKey.accessType === 'all' ? 'text-gray-400' : 'text-gray-700'}`}
-                          >
-                            {newBearerKey.accessType === 'groups'
-                              ? t('settings.bearerKeyAllowedGroups') || 'Allowed groups'
-                              : t('settings.bearerKeyAllowedServers') || 'Allowed servers'}
+                          <label className="block text-sm font-medium text-gray-700 mb-1">
+                            {t('settings.bearerKeyAllowedGroups') || 'Allowed groups'}
                           </label>
                           <MultiSelect
-                            options={
-                              newBearerKey.accessType === 'groups'
-                                ? availableGroups
-                                : availableServers
-                            }
-                            selected={
-                              newBearerKey.accessType === 'groups'
-                                ? newSelectedGroups
-                                : newSelectedServers
-                            }
-                            onChange={
-                              newBearerKey.accessType === 'groups'
-                                ? setNewSelectedGroups
-                                : setNewSelectedServers
-                            }
-                            placeholder={
-                              newBearerKey.accessType === 'groups'
-                                ? t('settings.selectGroups') || 'Select groups...'
-                                : t('settings.selectServers') || 'Select servers...'
-                            }
-                            disabled={loading || newBearerKey.accessType === 'all'}
+                            options={availableGroups}
+                            selected={newSelectedGroups}
+                            onChange={setNewSelectedGroups}
+                            placeholder={t('settings.selectGroups') || 'Select groups...'}
+                            disabled={loading}
                           />
                         </div>
-                      )}
-
-                      {isAdmin && newBearerKey.kind === 'system' && newBearerKey.accessType === 'custom' && (
-                        <>
-                          <div className="flex-1 min-w-[200px]">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                              {t('settings.bearerKeyAllowedGroups') || 'Allowed groups'}
-                            </label>
-                            <MultiSelect
-                              options={availableGroups}
-                              selected={newSelectedGroups}
-                              onChange={setNewSelectedGroups}
-                              placeholder={t('settings.selectGroups') || 'Select groups...'}
-                              disabled={loading}
-                            />
-                          </div>
-                          <div className="flex-1 min-w-[200px]">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                              {t('settings.bearerKeyAllowedServers') || 'Allowed servers'}
-                            </label>
-                            <MultiSelect
-                              options={availableServers}
-                              selected={newSelectedServers}
-                              onChange={setNewSelectedServers}
-                              placeholder={t('settings.selectServers') || 'Select servers...'}
-                              disabled={loading}
-                            />
-                          </div>
-                        </>
                       )}
 
                       <div className="flex justify-end gap-2">

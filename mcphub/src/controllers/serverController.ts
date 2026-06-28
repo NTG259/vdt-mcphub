@@ -871,9 +871,6 @@ export const updateServer = async (req: Request, res: Response): Promise<void> =
       const groupDao = getGroupDao();
       await groupDao.updateServerName(name, newName);
 
-      // Update references in bearer keys
-      const bearerKeyDao = getBearerKeyDao();
-      await bearerKeyDao.updateServerName(name, newName);
     }
 
     // Use the final server name (new name if renaming, otherwise original name)

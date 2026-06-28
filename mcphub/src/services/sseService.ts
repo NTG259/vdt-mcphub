@@ -169,90 +169,19 @@ const isBearerKeyAllowedForRequest = async (req: Request, key: BearerKey): Promi
 
   try {
     const groupDao = getGroupDao();
-    const serverDao = getServerDao();
 
-    // Step 1: Try to match as a group (by name or id), since group has higher priority
     let matchedGroup = await groupDao.findByName(paramValue);
     if (!matchedGroup && isValidUUID(paramValue)) {
-      // Only try findById if the parameter is a valid UUID
       matchedGroup = await groupDao.findById(paramValue);
     }
 
     if (matchedGroup) {
-      // Matched as a group
-      if (key.accessType === 'groups') {
-        // For group-scoped keys, check if the matched group is in allowedGroups
-        const allowedGroups = key.allowedGroups || [];
-        return allowedGroups.includes(matchedGroup.name) || allowedGroups.includes(matchedGroup.id);
-      }
-
-      if (key.accessType === 'servers') {
-        // For server-scoped keys, check if any server in the group is allowed
-        const allowedServers = key.allowedServers || [];
-        if (allowedServers.length === 0) {
-          return false;
-        }
-
-        if (!Array.isArray(matchedGroup.servers)) {
-          return false;
-        }
-
-        const groupServerNames = matchedGroup.servers.map((server) =>
-          typeof server === 'string' ? server : server.name,
-        );
-        return groupServerNames.some((name) => allowedServers.includes(name));
-      }
-
-      if (key.accessType === 'custom') {
-        // For custom-scoped keys, check if the group is allowed OR if any server in the group is allowed
-        const allowedGroups = key.allowedGroups || [];
-        const allowedServers = key.allowedServers || [];
-
-        // Check if the group itself is allowed
-        const groupAllowed =
-          allowedGroups.includes(matchedGroup.name) || allowedGroups.includes(matchedGroup.id);
-        if (groupAllowed) {
-          return true;
-        }
-
-        // Check if any server in the group is allowed
-        if (allowedServers.length > 0 && Array.isArray(matchedGroup.servers)) {
-          const groupServerNames = matchedGroup.servers.map((server) =>
-            typeof server === 'string' ? server : server.name,
-          );
-          return groupServerNames.some((name) => allowedServers.includes(name));
-        }
-
-        return false;
-      }
-
-      // Unknown accessType with matched group
-      return false;
+      const allowedGroups = key.allowedGroups || [];
+      return allowedGroups.includes(matchedGroup.name) || allowedGroups.includes(matchedGroup.id);
     }
 
-    // Step 2: Not a group, try to match as a server name
-    const matchedServer = await serverDao.findById(paramValue);
-
-    if (matchedServer) {
-      // Matched as a server
-      if (key.accessType === 'groups') {
-        // For group-scoped keys, server access is not allowed
-        return false;
-      }
-
-      if (key.accessType === 'servers' || key.accessType === 'custom') {
-        // For server-scoped or custom-scoped keys, check if the server is in allowedServers
-        const allowedServers = key.allowedServers || [];
-        return allowedServers.includes(matchedServer.name);
-      }
-
-      // Unknown accessType with matched server
-      return false;
-    }
-
-    // Step 3: Not a valid group or server, deny access
     console.warn(
-      `Bearer key access denied: parameter '${paramValue}' does not match any group or server`,
+      `Bearer key access denied: parameter '${paramValue}' does not match any group`,
     );
     return false;
   } catch (error) {

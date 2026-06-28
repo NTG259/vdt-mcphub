@@ -56,5 +56,15 @@
   },
   "bearerKeys": [],
   "prompts": [],
-  "resources": []
+  "resources": [],
+  "sandboxLeases": [
+    {
+      "id": "lease-01",
+      "provider": "lxd",
+      "containerName": "mcphub-sandbox-01",
+      "status": "available",
+      "updatedAt": "2026-06-27T04:06:53.294Z",
+      "lastResetAt": "2026-06-27T04:06:53.294Z"
+    }
+  ]
 }
