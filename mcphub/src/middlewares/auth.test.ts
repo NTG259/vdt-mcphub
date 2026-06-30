@@ -38,20 +38,6 @@ jest.mock('../config/jwt.js', () => ({
   JWT_SECRET: 'test-secret',
 }));
 
-jest.mock('../models/OAuth.js', () => ({
-  getToken: jest.fn().mockResolvedValue(null),
-}));
-
-jest.mock('../services/oauthServerService.js', () => ({
-  isOAuthServerEnabled: jest.fn(() => false),
-}));
-
-jest.mock('../services/betterAuthConfig.js', () => ({
-  getBetterAuthRuntimeConfig: jest.fn(() => ({
-    enabled: false,
-  })),
-}));
-
 import { auth } from './auth.js';
 
 describe('auth middleware', () => {

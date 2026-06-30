@@ -13,18 +13,8 @@ jest.mock('openid-client', () => ({
 }));
 
 // Mock dependencies BEFORE any imports that use them
-jest.mock('../../src/models/OAuth.js', () => ({
-  OAuthModel: {
-    getOAuthToken: jest.fn(),
-  },
-}));
-
 jest.mock('../../src/db/connection.js', () => ({
   getDatabase: jest.fn(),
-}));
-
-jest.mock('../../src/services/vectorSearchService.js', () => ({
-  VectorSearchService: jest.fn(),
 }));
 
 jest.mock('../../src/utils/oauthBearer.js', () => ({

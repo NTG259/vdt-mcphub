@@ -167,7 +167,7 @@ export const normalizeServerConfigForPersistence = (config: ServerConfig): Serve
 
   // Default visibility to 'private' so file-defined and freshly-created servers behave
   // identically to the pre-#817 implicit admin-only behaviour. Operators opt servers in
-  // to 'public' (or eventually 'group') from the dashboard.
+  // to 'public' from the dashboard.
   const visibility = config.visibility ?? 'private';
 
   const normalized: ServerConfig = {

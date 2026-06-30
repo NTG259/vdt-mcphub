@@ -72,6 +72,9 @@ import {
   cancelTestSession,
   getSandboxPoolStatus,
   provisionSandbox,
+  listSandboxLeases,
+  repairSandboxLease,
+  markSandboxLeaseAvailable,
 } from '../controllers/testingController.js';
 import {
   listBuiltinResources,
@@ -118,7 +121,6 @@ import {
   authenticatedRouteRateLimiter,
   hostedInternalEventRateLimiter,
   templateRateLimiter,
-  mcpConnectionRateLimiter,
 } from '../utils/rateLimit.js';
 
 const router = express.Router();
@@ -250,6 +252,9 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   authenticatedRouter.get('/testing/models', requireAdmin, getTestModels);
   authenticatedRouter.get('/testing/sandbox/pool', requireAdmin, getSandboxPoolStatus);
   authenticatedRouter.post('/testing/sandbox/pool', requireAdmin, provisionSandbox);
+  authenticatedRouter.get('/testing/sandbox/leases', requireAdmin, listSandboxLeases);
+  authenticatedRouter.post('/testing/sandbox/leases/:id/repair', requireAdmin, repairSandboxLease);
+  authenticatedRouter.post('/testing/sandbox/leases/:id/mark-available', requireAdmin, markSandboxLeaseAvailable);
   authenticatedRouter.get('/testing/sessions', requireAdmin, listTestSessions);
   authenticatedRouter.post('/testing/sessions', requireAdmin, createTestSession);
   authenticatedRouter.get('/testing/sessions/:id', requireAdmin, getTestSession);

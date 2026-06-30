@@ -124,13 +124,9 @@ export async function migrateToDatabase(): Promise<boolean> {
         routing: settings.systemConfig.routing || {},
         install: settings.systemConfig.install || {},
         toolResultCompression: settings.systemConfig.toolResultCompression || {},
-        mcpRouter: settings.systemConfig.mcpRouter || {},
-        nameSeparator: settings.systemConfig.nameSeparator,
-        oauth: settings.systemConfig.oauth || {},
+nameSeparator: settings.systemConfig.nameSeparator,
         oauthServer: settings.systemConfig.oauthServer || {},
-        auth: settings.systemConfig.auth || {},
         enableSessionRebuild: settings.systemConfig.enableSessionRebuild,
-        discovery: settings.systemConfig.discovery || {},
       };
       await systemConfigRepo.update(systemConfig);
       console.log('  - System configuration updated');

@@ -64,7 +64,6 @@ import {
 } from '../utils/serialization.js';
 import {
   MCP_APPS_CAPABILITIES,
-  filterModelVisibleTools,
   hasMcpAppsCapability,
   isAppOnlyTool,
   stripMcpAppsMetadata,
@@ -74,6 +73,7 @@ import {
   injectRefreshFlag,
   clearRunnerCache,
 } from '../utils/cacheUtils.js';
+import { normalizeParametersForSchema } from '../utils/parameterConversion.js';
 
 const servers: { [sessionId: string]: Server } = {};
 
@@ -2022,6 +2022,14 @@ const projectToolForDownstream = (
   };
 };
 
+const normalizeToolArguments = (args: unknown, tool?: Tool): Record<string, unknown> => {
+  const toolArgs = args && typeof args === 'object' && !Array.isArray(args) ? args : {};
+  return normalizeParametersForSchema(
+    toolArgs as Record<string, unknown>,
+    (tool?.inputSchema as Record<string, unknown>) || {},
+  );
+};
+
 export const handleListToolsRequest = async (_: any, extra: any) => {
   const sessionId = extra.sessionId || '';
   const group = getGroup(sessionId);
@@ -2152,8 +2160,7 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
         // For OpenAPI servers, use the OpenAPI client
         const openApiClient = targetServerInfo.openApiClient;
 
-        // Use toolArgs if it has properties, otherwise fallback to request.params.arguments
-        const finalArgs = toolArgs && typeof toolArgs === 'object' ? toolArgs : {};
+        const finalArgs = normalizeToolArguments(toolArgs, tool);
 
         console.log('Invoking OpenAPI tool', {
           toolName,
@@ -2241,8 +2248,7 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
         throw new Error(`Client not found for server: ${targetServerInfo.name}`);
       }
 
-      // Use toolArgs if it has properties, otherwise fallback to request.params.arguments
-      const finalArgs = toolArgs && typeof toolArgs === 'object' ? toolArgs : {};
+      const finalArgs = normalizeToolArguments(toolArgs, tool);
 
       console.log('Invoking tool', {
         toolName,
@@ -2315,11 +2321,12 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
 
       // Remove server prefix from tool name if present
       const cleanToolName = normalizeToolNameForServer(serverInfo.name, request.params.name);
+      const finalArgs = normalizeToolArguments(request.params.arguments, tool);
 
       console.log('Invoking OpenAPI tool', {
         toolName: cleanToolName,
         serverName: serverInfo.name,
-        arguments: summarizeArgumentsForLogging(request.params.arguments),
+        arguments: summarizeArgumentsForLogging(finalArgs),
       });
 
       // Extract passthrough headers from extra or request context
@@ -2349,7 +2356,6 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
         }
       }
 
-      const finalArgs = request.params.arguments || {};
       await reserveHostedIfNeeded(serverInfo.name, cleanToolName);
       const result = await openApiClient.callTool(
         cleanToolName,
@@ -2375,7 +2381,7 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
         tool: cleanToolName,
         duration,
         status: 'success',
-        input: request.params.arguments,
+        input: finalArgs,
         output: result,
         group,
         username,
@@ -2406,14 +2412,15 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
 
     const cleanToolName = normalizeToolNameForServer(serverInfo.name, request.params.name);
     await reserveHostedIfNeeded(serverInfo.name, cleanToolName);
+    const finalArgs = normalizeToolArguments(request.params.arguments, tool);
     const result = await callToolWithReconnect(
       serverInfo,
-      { ...request.params, name: cleanToolName },
+      { ...request.params, name: cleanToolName, arguments: finalArgs },
       serverInfo.options || {},
     );
     await settleHostedIfNeeded({
       success: !result.isError,
-      requestContent: request.params.arguments,
+      requestContent: finalArgs,
       responseContent: result,
     });
     console.log('Tool call result', {
@@ -2429,7 +2436,7 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
       tool: cleanToolName,
       duration,
       status: result.isError ? 'error' : 'success',
-      input: request.params.arguments,
+      input: finalArgs,
       output: result,
       group,
       username,
@@ -2906,6 +2913,60 @@ export const getFilteredServerInfosForGroup = async (
   }
 
   return { filteredServerInfos, serverConfigsByName };
+};
+
+// Returns MCP tools visible to a group, applying the same config + group filters
+// as handleListToolsRequest but addressable directly by groupId.
+export const getGroupMcpTools = async (groupId: string): Promise<Tool[]> => {
+  const { filteredServerInfos, serverConfigsByName } =
+    await getFilteredServerInfosForGroup(groupId);
+  const allTools: Tool[] = [];
+  for (const serverInfo of filteredServerInfos) {
+    if (!serverInfo.tools?.length) continue;
+    let tools = await filterToolsByConfig(serverInfo.name, serverInfo.tools);
+    tools = await filterToolsByGroup(
+      groupId,
+      serverInfo.name,
+      tools,
+      serverConfigsByName.get(serverInfo.name),
+    );
+    allTools.push(...tools);
+  }
+  return allTools;
+};
+
+// Calls an MCP tool by its prefixed name (e.g. "serverName__toolName") within a
+// group, verifying the server belongs to the group before dispatching.
+export const callMcpToolInGroup = async (
+  toolName: string,
+  args: Record<string, unknown>,
+  groupId: string,
+): Promise<{ output: string; isError: boolean }> => {
+  const { filteredServerInfos } = await getFilteredServerInfosForGroup(groupId);
+  const serverInfo = filteredServerInfos.find(
+    (s) => s.status === 'connected' && s.tools.some((t) => t.name === toolName),
+  );
+  if (!serverInfo) {
+    throw new Error(`Tool '${toolName}' not found in group '${groupId}'`);
+  }
+  if (!serverInfo.client) {
+    throw new Error(`Server '${serverInfo.name}' has no active client`);
+  }
+  const cleanToolName = normalizeToolNameForServer(serverInfo.name, toolName);
+  const result = await callToolWithReconnect(
+    serverInfo,
+    { name: cleanToolName, arguments: args },
+    serverInfo.options || {},
+  );
+  const isError = !!result?.isError;
+  const content = result?.content;
+  let output: string;
+  if (Array.isArray(content)) {
+    output = content.map((c: any) => (c.type === 'text' ? c.text : JSON.stringify(c))).join('\n');
+  } else {
+    output = JSON.stringify(result);
+  }
+  return { output, isError };
 };
 
 const getGroupServerConfig = async (

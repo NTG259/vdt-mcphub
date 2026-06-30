@@ -120,8 +120,7 @@ Download the running hub's mcp_settings.json. Default: stdout (pretty JSON).`,
   discover: `mcphub discover [subcommand] [--remote <url>] [--search <q>]
                           [--category <c>] [--tag <t>] [--limit <n>]
 
-Browse the public marketplace API (requires the hub to have
-systemConfig.discovery.enabled=true).
+Browse the public marketplace API.
 
 Subcommands:
   (default)                        list market servers

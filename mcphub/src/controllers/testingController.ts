@@ -38,6 +38,43 @@ export async function getSandboxPoolStatus(req: Request, res: Response): Promise
   }
 }
 
+export async function listSandboxLeases(req: Request, res: Response): Promise<void> {
+  try {
+    const leases = await SandboxLeasePool.getInstance().listLeases();
+    res.json({ success: true, data: leases });
+  } catch (err) {
+    res.status(500).json({ success: false, error: String(err) });
+  }
+}
+
+export async function repairSandboxLease(req: Request, res: Response): Promise<void> {
+  const { id } = req.params;
+  try {
+    const lease = await SandboxLeasePool.getInstance().repair(id);
+    if (!lease) {
+      res.status(404).json({ success: false, error: `Sandbox lease '${id}' not found` });
+      return;
+    }
+    res.json({ success: true, data: lease });
+  } catch (err) {
+    res.status(500).json({ success: false, error: String(err) });
+  }
+}
+
+export async function markSandboxLeaseAvailable(req: Request, res: Response): Promise<void> {
+  const { id } = req.params;
+  try {
+    const lease = await SandboxLeasePool.getInstance().markAvailable(id);
+    if (!lease) {
+      res.status(404).json({ success: false, error: `Sandbox lease '${id}' not found` });
+      return;
+    }
+    res.json({ success: true, data: lease });
+  } catch (err) {
+    res.status(500).json({ success: false, error: String(err) });
+  }
+}
+
 export async function getTestModels(req: Request, res: Response): Promise<void> {
   const models: TestModelOption[] = isAdmin(req)
     ? MODEL_CATALOG

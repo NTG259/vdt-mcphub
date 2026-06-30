@@ -16,13 +16,25 @@ const defaultSystemConfig = {
     enableGlobalRoute: true,
     enableGroupNameRoute: true,
     enableBearerAuth: true,
-    bearerAuthKey: 'test-key',
     bearerAuthHeaderName: 'Authorization',
     jsonBodyLimit: '1mb',
     skipAuth: false,
   },
   enableSessionRebuild: false,
 };
+
+const defaultEnabledBearerKeys = [
+  {
+    id: 'test-key-id',
+    name: 'default',
+    token: 'test-key',
+    enabled: true,
+    accessType: 'all',
+    allowedGroups: [],
+    allowedServers: [],
+  },
+];
+let currentEnabledBearerKeys: any[] = [...defaultEnabledBearerKeys];
 
 // Mutable mock config that can be changed in tests
 let currentSystemConfig = { ...defaultSystemConfig };
@@ -51,28 +63,7 @@ jest.mock('../dao/index.js', () => ({
     get: jest.fn().mockImplementation(() => Promise.resolve(currentSystemConfig)),
   })),
   getBearerKeyDao: jest.fn(() => ({
-    // Keep these unit tests aligned with legacy routing semantics:
-    // enableBearerAuth + bearerAuthKey -> one enabled key (token=bearerAuthKey)
-    // otherwise -> no enabled keys (bearer auth effectively disabled)
-    findEnabled: jest.fn().mockImplementation(async () => {
-      const routing = (currentSystemConfig as any)?.routing || {};
-      const enabled = !!routing.enableBearerAuth;
-      const token = String(routing.bearerAuthKey || '').trim();
-      if (!enabled || !token) {
-        return [];
-      }
-      return [
-        {
-          id: 'test-key-id',
-          name: 'default',
-          token,
-          enabled: true,
-          accessType: 'all',
-          allowedGroups: [],
-          allowedServers: [],
-        },
-      ];
-    }),
+    findEnabled: jest.fn().mockImplementation(async () => currentEnabledBearerKeys),
   })),
   getGroupDao: jest.fn(() => ({
     findByName: jest.fn().mockResolvedValue(null),
@@ -235,6 +226,7 @@ describe('sseService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     resetMockStreamableHTTPServerTransport();
+    currentEnabledBearerKeys = [...defaultEnabledBearerKeys];
     (UserContextService.getInstance as jest.MockedFunction<any>).mockReturnValue({
       getCurrentUser: jest.fn(() => ({ username: 'testuser' })),
       hasUser: jest.fn(() => true),
@@ -248,7 +240,6 @@ describe('sseService', () => {
         enableGlobalRoute: true,
         enableGroupNameRoute: true,
         enableBearerAuth: true,
-        bearerAuthKey: 'test-key',
         skipAuth: false,
       },
       enableSessionRebuild: false, // Default to false for tests
@@ -273,7 +264,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -296,7 +286,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
       });
@@ -315,7 +304,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
       });
@@ -336,7 +324,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
       });
@@ -359,7 +346,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'test-key',
           bearerAuthHeaderName: 'X-MCP-Authorization',
           skipAuth: false,
         },
@@ -383,7 +369,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'group-token',
           skipAuth: false,
         },
       });
@@ -533,7 +518,6 @@ describe('sseService', () => {
           enableGlobalRoute: false,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: '',
           skipAuth: false,
         },
       });
@@ -555,7 +539,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -578,7 +561,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -606,7 +588,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -636,7 +617,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -659,7 +639,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -682,7 +661,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
       });
@@ -707,7 +685,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'group-token',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -777,7 +754,6 @@ describe('sseService', () => {
           enableGlobalRoute: false,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: '',
           skipAuth: false,
         },
       });
@@ -802,7 +778,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -826,7 +801,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -860,7 +834,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: true, // Enable session rebuild
@@ -889,7 +862,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: true,
@@ -928,7 +900,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: true,
@@ -972,7 +943,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
       });
@@ -994,7 +964,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -1023,7 +992,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: false,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false,
@@ -1049,7 +1017,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: false, // Disable session rebuild
@@ -1084,7 +1051,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
         enableSessionRebuild: true, // Enable session rebuild
@@ -1114,7 +1080,6 @@ describe('sseService', () => {
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: 'test-key',
           skipAuth: false,
         },
       });

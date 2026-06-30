@@ -26,14 +26,9 @@ export class SystemConfigRepository {
         id: this.DEFAULT_ID,
         routing: {},
         install: {},
-        smartRouting: {},
-        toolResultCompression: {},
-        mcpRouter: {},
-        nameSeparator: '-',
-        oauth: {},
-        auth: {},
+toolResultCompression: {},
+nameSeparator: '-',
         enableSessionRebuild: false,
-        discovery: {},
       });
       config = await this.repository.save(config);
     }

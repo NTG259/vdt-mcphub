@@ -18,13 +18,9 @@ export class SystemConfigDaoDbImpl implements SystemConfigDao {
       routing: config.routing as any,
       install: config.install as any,
       toolResultCompression: config.toolResultCompression as any,
-      mcpRouter: config.mcpRouter as any,
       nameSeparator: config.nameSeparator,
-      oauth: config.oauth as any,
       oauthServer: config.oauthServer as any,
-      auth: config.auth as any,
       enableSessionRebuild: config.enableSessionRebuild,
-      discovery: config.discovery as any,
     };
   }
 
@@ -34,13 +30,9 @@ export class SystemConfigDaoDbImpl implements SystemConfigDao {
       routing: updated.routing as any,
       install: updated.install as any,
       toolResultCompression: updated.toolResultCompression as any,
-      mcpRouter: updated.mcpRouter as any,
       nameSeparator: updated.nameSeparator,
-      oauth: updated.oauth as any,
       oauthServer: updated.oauthServer as any,
-      auth: updated.auth as any,
       enableSessionRebuild: updated.enableSessionRebuild,
-      discovery: updated.discovery as any,
     };
   }
 
@@ -50,13 +42,9 @@ export class SystemConfigDaoDbImpl implements SystemConfigDao {
       routing: config.routing as any,
       install: config.install as any,
       toolResultCompression: config.toolResultCompression as any,
-      mcpRouter: config.mcpRouter as any,
       nameSeparator: config.nameSeparator,
-      oauth: config.oauth as any,
       oauthServer: config.oauthServer as any,
-      auth: config.auth as any,
       enableSessionRebuild: config.enableSessionRebuild,
-      discovery: config.discovery as any,
     };
   }
 

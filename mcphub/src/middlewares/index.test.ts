@@ -47,11 +47,6 @@ jest.mock('./i18n.js', () => ({
   i18nMiddleware: jest.fn((_req, _res, next) => next()),
 }));
 
-jest.mock('../services/betterAuthConfig.js', () => ({
-  getBetterAuthRuntimeConfig: jest.fn(() => ({
-    basePath: '/better-auth',
-  })),
-}));
 
 import { initMiddlewares } from './index.js';
 

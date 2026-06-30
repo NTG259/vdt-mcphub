@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ITestSession, TestSessionStatus } from '../types/index.js';
+import { ITestSession, TestSessionStatus, ToolCallRecord } from '../types/index.js';
 import { TestSessionRepository } from '../db/repositories/TestSessionRepository.js';
 import { TestSession } from '../db/entities/TestSession.js';
 
@@ -30,6 +30,7 @@ export class TestSessionDaoDbImpl implements TestSessionDao {
       status: entity.status as TestSessionStatus,
       logs: entity.logs,
       result: entity.result,
+      toolCalls: entity.toolCalls ? (JSON.parse(entity.toolCalls) as ToolCallRecord[]) : undefined,
       startedAt: entity.startedAt?.toISOString(),
       finishedAt: entity.finishedAt?.toISOString(),
       createdAt: entity.createdAt.toISOString(),
@@ -70,6 +71,7 @@ export class TestSessionDaoDbImpl implements TestSessionDao {
     const updates: any = { ...data };
     if (data.startedAt) updates.startedAt = new Date(data.startedAt);
     if (data.finishedAt) updates.finishedAt = new Date(data.finishedAt);
+    if (data.toolCalls !== undefined) updates.toolCalls = JSON.stringify(data.toolCalls);
     const entity = await this.repository.update(id, updates);
     return entity ? this.toModel(entity) : null;
   }

@@ -1,4 +1,7 @@
-import { convertParametersToTypes } from '../../src/utils/parameterConversion.js';
+import {
+  convertParametersToTypes,
+  normalizeParametersForSchema,
+} from '../../src/utils/parameterConversion.js';
 
 describe('Parameter Conversion Utilities', () => {
   describe('convertParametersToTypes', () => {
@@ -254,6 +257,96 @@ describe('Parameter Conversion Utilities', () => {
       const result = convertParametersToTypes(params, schema);
 
       expect(result.config).toEqual({ key: 'value' });
+    });
+  });
+
+  describe('normalizeParametersForSchema', () => {
+    it('omits optional null values when the schema does not allow null', () => {
+      const params = {
+        host: '117.0.134.230',
+        username: 'giang',
+        privateKeyPath: null,
+      };
+      const schema = {
+        type: 'object',
+        required: ['host', 'username'],
+        properties: {
+          host: { type: 'string' },
+          username: { type: 'string' },
+          privateKeyPath: { type: 'string' },
+        },
+      };
+
+      const result = normalizeParametersForSchema(params, schema);
+
+      expect(result).toEqual({
+        host: '117.0.134.230',
+        username: 'giang',
+      });
+    });
+
+    it('keeps required null values so upstream validation can report the error', () => {
+      const params = { host: null };
+      const schema = {
+        type: 'object',
+        required: ['host'],
+        properties: {
+          host: { type: 'string' },
+        },
+      };
+
+      const result = normalizeParametersForSchema(params, schema);
+
+      expect(result).toEqual({ host: null });
+    });
+
+    it('keeps optional null values when the schema allows null', () => {
+      const params = {
+        nullableType: null,
+        nullableAnyOf: null,
+        nullableOpenApi: null,
+      };
+      const schema = {
+        type: 'object',
+        properties: {
+          nullableType: { type: ['string', 'null'] },
+          nullableAnyOf: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+          nullableOpenApi: { type: 'string', nullable: true },
+        },
+      };
+
+      const result = normalizeParametersForSchema(params, schema);
+
+      expect(result).toEqual(params);
+    });
+
+    it('normalizes nested optional null values', () => {
+      const params = {
+        ssh: {
+          username: 'giang',
+          privateKeyPath: null,
+        },
+      };
+      const schema = {
+        type: 'object',
+        properties: {
+          ssh: {
+            type: 'object',
+            properties: {
+              username: { type: 'string' },
+              privateKeyPath: { type: 'string' },
+            },
+          },
+        },
+      };
+
+      const result = normalizeParametersForSchema(params, schema);
+
+      expect(result).toEqual({
+        ssh: {
+          username: 'giang',
+        },
+      });
     });
   });
 });

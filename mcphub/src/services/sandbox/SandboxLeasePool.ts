@@ -8,7 +8,6 @@ import {
   ISandboxLease,
 } from '../../types/index.js';
 
-const POOL_SIZE = Number(process.env.SANDBOX_POOL_SIZE ?? 3);
 const CLEANUP_INTERVAL_MS = 60_000;
 const useDb = process.env.USE_DB === 'true';
 
@@ -62,6 +61,17 @@ export class SandboxLeasePool {
     return this.provider.provisionContainer(containerName);
   }
 
+  async repair(leaseId: string): Promise<ISandboxLease | null> {
+    const lease = await this.dao.findById(leaseId);
+    if (!lease) return null;
+    await this.provider.reset(leaseId);
+    return this.dao.update(leaseId, {
+      status: 'available',
+      errorMessage: undefined,
+      lastResetAt: new Date().toISOString(),
+    });
+  }
+
   async cleanupExpiredLeases(): Promise<void> {
     const expired = await this.dao.findExpired();
     for (const lease of expired) {
@@ -71,6 +81,23 @@ export class SandboxLeasePool {
         await this.dao.update(lease.id, { status: 'broken' });
       }
     }
+  }
+
+  async listLeases(): Promise<ISandboxLease[]> {
+    return this.dao.findAll();
+  }
+
+  async markAvailable(leaseId: string): Promise<ISandboxLease | null> {
+    const lease = await this.dao.findById(leaseId);
+    if (!lease) return null;
+    return this.dao.update(leaseId, {
+      status: 'available',
+      errorMessage: undefined,
+      testSessionId: undefined,
+      leasedAt: undefined,
+      expiresAt: undefined,
+      lastResetAt: new Date().toISOString(),
+    });
   }
 
   async getPoolStatus(): Promise<{

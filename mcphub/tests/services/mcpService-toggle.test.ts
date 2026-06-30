@@ -23,18 +23,6 @@ jest.mock('@modelcontextprotocol/sdk/client/stdio.js', () => ({
   })),
 }));
 
-jest.mock('../../src/services/oauthService.js', () => ({
-  initializeAllOAuthClients: jest.fn(),
-}));
-
-jest.mock('../../src/services/oauthClientRegistration.js', () => ({
-  registerOAuthClient: jest.fn(),
-}));
-
-jest.mock('../../src/services/mcpOAuthProvider.js', () => ({
-  createOAuthProvider: jest.fn(),
-}));
-
 jest.mock('../../src/services/groupService.js', () => ({
   getServersInGroup: jest.fn(),
   getServerConfigInGroup: jest.fn(),
@@ -61,20 +49,6 @@ jest.mock('../../src/services/services.js', () => ({
   getDataService: jest.fn(() => ({
     filterData: (data: any) => data,
   })),
-}));
-
-jest.mock('../../src/services/smartRoutingService.js', () => ({
-  initSmartRoutingService: jest.fn(),
-  handleSearchToolsRequest: jest.fn(),
-  handleDescribeToolRequest: jest.fn(),
-  isSmartRoutingGroup: jest.fn(),
-  getSmartRoutingTools: jest.fn(),
-}));
-
-jest.mock('../../src/services/vectorSearchService.js', () => ({
-  searchToolsByVector: jest.fn(),
-  saveToolsAsVectorEmbeddings: mockSaveToolsAsVectorEmbeddings,
-  removeServerToolEmbeddings: mockRemoveServerToolEmbeddings,
 }));
 
 jest.mock('../../src/config/index.js', () => ({

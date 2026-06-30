@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { ApiResponse } from '../types/index.js';
 import { handleCallToolRequest, getServerByName } from '../services/mcpService.js';
-import { convertParametersToTypes } from '../utils/parameterConversion.js';
+import { normalizeParametersForSchema } from '../utils/parameterConversion.js';
 import { getNameSeparator } from '../config/index.js';
 
 /**
@@ -65,7 +65,7 @@ export const callTool = async (req: Request, res: Response): Promise<void> => {
     }
 
     // Convert parameters to proper types based on the tool's input schema
-    const convertedArgs = convertParametersToTypes(toolArgs, inputSchema);
+    const convertedArgs = normalizeParametersForSchema(toolArgs, inputSchema);
 
     // Create a mock request structure for handleCallToolRequest
     const mockRequest = {

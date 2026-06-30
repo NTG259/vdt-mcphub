@@ -47,18 +47,6 @@ const mockTreeKill = jest.fn((_pid: number, _signal: string, cb?: (err?: Error) 
 });
 jest.mock('tree-kill', () => mockTreeKill);
 
-jest.mock('../../src/services/oauthService.js', () => ({
-  initializeAllOAuthClients: jest.fn(),
-}));
-
-jest.mock('../../src/services/oauthClientRegistration.js', () => ({
-  registerOAuthClient: jest.fn(),
-}));
-
-jest.mock('../../src/services/mcpOAuthProvider.js', () => ({
-  createOAuthProvider: jest.fn(),
-}));
-
 jest.mock('../../src/services/groupService.js', () => ({
   getServersInGroup: jest.fn(),
   getServerConfigInGroup: jest.fn(),
@@ -92,20 +80,6 @@ jest.mock('../../src/services/services.js', () => ({
   getDataService: jest.fn(() => ({
     filterData: (data: any) => data,
   })),
-}));
-
-jest.mock('../../src/services/smartRoutingService.js', () => ({
-  initSmartRoutingService: jest.fn(),
-  handleSearchToolsRequest: jest.fn(),
-  handleDescribeToolRequest: jest.fn(),
-  isSmartRoutingGroup: jest.fn(),
-  getSmartRoutingTools: jest.fn(),
-}));
-
-jest.mock('../../src/services/vectorSearchService.js', () => ({
-  searchToolsByVector: jest.fn(),
-  saveToolsAsVectorEmbeddings: jest.fn().mockResolvedValue(undefined),
-  removeServerToolEmbeddings: mockRemoveServerToolEmbeddings,
 }));
 
 jest.mock('../../src/config/index.js', () => ({

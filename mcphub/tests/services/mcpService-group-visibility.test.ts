@@ -118,27 +118,6 @@ jest.mock('../../src/services/sseService.js', () => ({
   getGroup: jest.fn(),
 }));
 
-jest.mock('../../src/services/vectorSearchService.js', () => ({
-  removeServerToolEmbeddings: jest.fn(),
-  saveToolsAsVectorEmbeddings: jest.fn(),
-}));
-
-jest.mock('../../src/services/smartRoutingService.js', () => ({
-  initSmartRoutingService: jest.fn(),
-  getSmartRoutingTools: jest.fn(),
-  handleSearchToolsRequest: jest.fn(),
-  handleDescribeToolRequest: jest.fn(),
-  isSmartRoutingGroup: jest.fn(() => false),
-}));
-
-jest.mock('../../src/services/oauthService.js', () => ({
-  initializeAllOAuthClients: jest.fn(),
-}));
-
-jest.mock('../../src/services/mcpOAuthProvider.js', () => ({
-  createOAuthProvider: jest.fn(),
-}));
-
 jest.mock('../../src/services/hostedAuthService.js', () => ({
   assertHostedToolAllowed: jest.fn(),
   filterHostedTools: jest.fn((_ctx: any, _name: string, tools: any[]) => tools),
@@ -260,10 +239,6 @@ jest.mock('../../src/utils/mcpApps.js', () => ({
 
 jest.mock('../../src/clients/openapi.js', () => ({
   OpenAPIClient: jest.fn(),
-}));
-
-jest.mock('../../src/services/cloudService.js', () => ({
-  getCloudService: jest.fn(() => ({ isEnabled: false })),
 }));
 
 jest.mock('../../src/services/changelogService.js', () => ({

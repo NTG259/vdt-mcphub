@@ -3,7 +3,6 @@ import { ApiResponse, BuiltinResource } from '../types/index.js';
 import { getBuiltinPromptDao, getBuiltinResourceDao } from '../dao/index.js';
 import { handleReadResourceRequest } from '../services/mcpService.js';
 
-const ALLOWED_CREATE_FIELDS = ['uri', 'name', 'description', 'mimeType', 'content', 'enabled', 'type', 'sensitive'] as const;
 const ALLOWED_UPDATE_FIELDS = ['name', 'description', 'mimeType', 'content', 'enabled', 'type', 'sensitive'] as const;
 
 function isAdmin(req: Request): boolean {

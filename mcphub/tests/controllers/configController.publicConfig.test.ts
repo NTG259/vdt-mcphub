@@ -16,10 +16,6 @@ jest.mock('../../src/services/services.js', () => ({
   })),
 }));
 
-jest.mock('../../src/services/betterAuthConfig.js', () => ({
-  getBetterAuthRuntimeConfig: getBetterAuthRuntimeConfigMock,
-}));
-
 import { getPublicConfig } from '../../src/controllers/configController.js';
 
 describe('ConfigController - getPublicConfig', () => {

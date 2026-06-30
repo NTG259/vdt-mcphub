@@ -1,4 +1,4 @@
-import { ApiResponse, TestModelOption, TestSession } from '@/types';
+import { ApiResponse, TestModelOption, TestSession, SandboxLease } from '@/types';
 import { apiGet, apiPost } from '../utils/fetchInterceptor';
 
 export async function fetchTestModels(): Promise<TestModelOption[]> {
@@ -59,6 +59,30 @@ export async function getSandboxPoolStatus(): Promise<SandboxPoolStatus> {
   const response: ApiResponse<SandboxPoolStatus> = await apiGet('/testing/sandbox/pool');
   if (!response.success || !response.data) {
     throw new Error('Failed to fetch sandbox pool status');
+  }
+  return response.data;
+}
+
+export async function listSandboxLeases(): Promise<SandboxLease[]> {
+  const response: ApiResponse<SandboxLease[]> = await apiGet('/testing/sandbox/leases');
+  if (!response.success || !response.data) {
+    throw new Error('Failed to fetch sandbox leases');
+  }
+  return response.data;
+}
+
+export async function repairSandboxLease(id: string): Promise<SandboxLease> {
+  const response: ApiResponse<SandboxLease> = await apiPost(`/testing/sandbox/leases/${id}/repair`, {});
+  if (!response.success || !response.data) {
+    throw new Error((response as any).error ?? 'Failed to repair sandbox lease');
+  }
+  return response.data;
+}
+
+export async function markSandboxLeaseAvailable(id: string): Promise<SandboxLease> {
+  const response: ApiResponse<SandboxLease> = await apiPost(`/testing/sandbox/leases/${id}/mark-available`, {});
+  if (!response.success || !response.data) {
+    throw new Error((response as any).error ?? 'Failed to mark sandbox lease as available');
   }
   return response.data;
 }

@@ -5,7 +5,6 @@ import {
   TemplateExportOptions,
   TemplateImportResult,
   TemplateImportDetail,
-  IGroupServerConfig,
   ServerConfig,
 } from '../types/index.js';
 import { getServerDao, getGroupDao } from '../dao/index.js';

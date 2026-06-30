@@ -32,18 +32,6 @@ jest.mock('@modelcontextprotocol/sdk/client/stdio.js', () => ({
   StdioClientTransport: jest.fn(),
 }));
 
-jest.mock('../../src/services/oauthService.js', () => ({
-  initializeAllOAuthClients: jest.fn(),
-}));
-
-jest.mock('../../src/services/oauthClientRegistration.js', () => ({
-  registerOAuthClient: jest.fn(),
-}));
-
-jest.mock('../../src/services/mcpOAuthProvider.js', () => ({
-  createOAuthProvider: jest.fn(async () => undefined),
-}));
-
 jest.mock('../../src/services/groupService.js', () => ({
   getServersInGroup: jest.fn(),
   getServerConfigInGroup: jest.fn(),
@@ -53,23 +41,10 @@ jest.mock('../../src/services/sseService.js', () => ({
   getGroup: jest.fn(() => ''),
 }));
 
-jest.mock('../../src/services/vectorSearchService.js', () => ({
-  removeServerToolEmbeddings: jest.fn(),
-  saveToolsAsVectorEmbeddings: jest.fn().mockResolvedValue(undefined),
-}));
-
 jest.mock('../../src/services/services.js', () => ({
   getDataService: jest.fn(() => ({
     filterData: (data: any) => data,
   })),
-}));
-
-jest.mock('../../src/services/smartRoutingService.js', () => ({
-  initSmartRoutingService: jest.fn(),
-  getSmartRoutingTools: jest.fn(),
-  handleSearchToolsRequest: jest.fn(),
-  handleDescribeToolRequest: jest.fn(),
-  isSmartRoutingGroup: jest.fn(() => false),
 }));
 
 const mockLogToolCall = jest.fn().mockResolvedValue(undefined);
@@ -222,5 +197,74 @@ describe('handleCallToolRequest null / primitive tool result payloads (issue #92
 
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain('401');
+  });
+
+  it('omits optional null arguments before forwarding regular MCP tool calls', async () => {
+    const callTool = jest.fn().mockResolvedValue({
+      content: [{ type: 'text', text: 'ok' }],
+      isError: false,
+    });
+    const serverInfo = {
+      name: 'system-server',
+      status: 'connected',
+      enabled: true,
+      tools: [
+        {
+          name: 'system-server::system_stats',
+          description: 'Get system stats',
+          inputSchema: {
+            type: 'object',
+            required: ['host', 'username'],
+            properties: {
+              host: { type: 'string' },
+              username: { type: 'string' },
+              includeDisk: { type: 'boolean' },
+              privateKeyPath: { type: 'string' },
+            },
+          },
+        },
+      ],
+      client: { callTool, close: jest.fn() },
+      transport: {},
+      options: {},
+    } as any;
+
+    mcpService.setServerInfosForTest([serverInfo]);
+
+    try {
+      const result = await mcpService.handleCallToolRequest(
+        {
+          params: {
+            name: 'system-server::system_stats',
+            arguments: {
+              host: '117.0.134.230',
+              username: 'giang',
+              includeDisk: true,
+              privateKeyPath: null,
+            },
+          },
+        },
+        { sessionId: 'session-1' },
+      );
+
+      expect(result).toEqual({
+        content: [{ type: 'text', text: 'ok' }],
+        isError: false,
+      });
+      expect(callTool).toHaveBeenCalledWith(
+        {
+          name: 'system_stats',
+          arguments: {
+            host: '117.0.134.230',
+            username: 'giang',
+            includeDisk: true,
+          },
+        },
+        undefined,
+        {},
+      );
+    } finally {
+      mcpService.setServerInfosForTest([]);
+    }
   });
 });

@@ -51,10 +51,7 @@ function client(globals: GlobalFlags, remote: string | undefined, deps: Discover
 }
 
 function notEnabledHint(): string {
-  return (
-    'Discovery is not enabled on the target hub.\n' +
-    'Ask an admin to set `systemConfig.discovery.enabled = true` in mcp_settings.json.'
-  );
+  return 'Discovery is not enabled on the target hub.';
 }
 
 async function list(args: string[], globals: GlobalFlags, deps: DiscoverDeps): Promise<void> {

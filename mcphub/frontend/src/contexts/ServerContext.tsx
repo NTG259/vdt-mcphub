@@ -70,7 +70,7 @@ interface ServerContextType {
   handleServerEdit: (server: Server) => Promise<any>;
   handleServerRemove: (serverName: string) => Promise<boolean>;
   handleServerToggle: (server: Server, enabled: boolean) => Promise<boolean>;
-  handleServerVisibilityChange: (server: Server, visibility: 'private' | 'group' | 'public') => Promise<boolean>;
+  handleServerVisibilityChange: (server: Server, visibility: 'private' | 'public') => Promise<boolean>;
   handleServerReload: (server: Server) => Promise<boolean>;
   handleServerReinstall: (server: Server) => Promise<boolean>;
 }
@@ -418,7 +418,7 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const handleServerVisibilityChange = useCallback(
-    async (server: Server, visibility: 'private' | 'group' | 'public') => {
+    async (server: Server, visibility: 'private' | 'public') => {
       try {
         const encodedServerName = encodeURIComponent(server.name);
         const serverData: ApiResponse<{

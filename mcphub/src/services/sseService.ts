@@ -9,7 +9,6 @@ import config from '../config/index.js';
 import {
   getBearerKeyDao,
   getGroupDao,
-  getServerDao,
   getSystemConfigDao,
   getUserDao,
 } from '../dao/index.js';
@@ -222,6 +221,12 @@ const validateBearerAuth = async (req: Request): Promise<BearerAuthResult> => {
 
   const bearerKeyDao = getBearerKeyDao();
   const enabledKeys = await bearerKeyDao.findEnabled();
+
+  // Allow token via query param ?token= (used by clients that can't set headers, e.g. Goose CLI)
+  const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : null;
+  if (queryToken && !req.headers['authorization']) {
+    req.headers['authorization'] = `Bearer ${queryToken}`;
+  }
 
   const authHeader = getBearerAuthHeaderValue(req.headers, systemConfig);
   const hasBearerHeader = !!authHeader && authHeader.startsWith('Bearer ');
@@ -502,7 +507,6 @@ export const handleSseConnection = async (req: Request, res: Response): Promise<
     enableGlobalRoute: true,
     enableGroupNameRoute: true,
     enableBearerAuth: true,
-    bearerAuthKey: '',
   };
   const group = req.params.group;
 

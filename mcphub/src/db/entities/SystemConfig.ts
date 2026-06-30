@@ -16,31 +16,16 @@ export class SystemConfig {
   install?: Record<string, any>;
 
   @Column({ type: 'simple-json', nullable: true })
-  smartRouting?: Record<string, any>;
-
-  @Column({ type: 'simple-json', nullable: true })
   toolResultCompression?: Record<string, any>;
-
-  @Column({ type: 'simple-json', nullable: true })
-  mcpRouter?: Record<string, any>;
 
   @Column({ type: 'varchar', length: 10, nullable: true })
   nameSeparator?: string;
 
   @Column({ type: 'simple-json', nullable: true })
-  oauth?: Record<string, any>;
-
-  @Column({ type: 'simple-json', nullable: true })
   oauthServer?: Record<string, any>;
-
-  @Column({ type: 'simple-json', nullable: true })
-  auth?: Record<string, any>;
 
   @Column({ type: 'boolean', nullable: true })
   enableSessionRebuild?: boolean;
-
-  @Column({ type: 'simple-json', nullable: true })
-  discovery?: Record<string, any>;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;

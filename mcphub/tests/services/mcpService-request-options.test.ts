@@ -25,14 +25,6 @@ jest.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
   StreamableHTTPClientTransport: jest.fn(),
 }));
 
-jest.mock('../../src/services/oauthService.js', () => ({
-  initializeAllOAuthClients: jest.fn().mockResolvedValue(undefined),
-}));
-
-jest.mock('../../src/services/mcpOAuthProvider.js', () => ({
-  createOAuthProvider: jest.fn(async () => undefined),
-}));
-
 jest.mock('../../src/services/groupService.js', () => ({
   getServersInGroup: jest.fn(),
   getServerConfigInGroup: jest.fn(),
@@ -42,23 +34,10 @@ jest.mock('../../src/services/sseService.js', () => ({
   getGroup: jest.fn(() => ''),
 }));
 
-jest.mock('../../src/services/vectorSearchService.js', () => ({
-  removeServerToolEmbeddings: jest.fn(),
-  saveToolsAsVectorEmbeddings: jest.fn().mockResolvedValue(undefined),
-}));
-
 jest.mock('../../src/services/services.js', () => ({
   getDataService: jest.fn(() => ({
     filterData: (data: any) => data,
   })),
-}));
-
-jest.mock('../../src/services/smartRoutingService.js', () => ({
-  initSmartRoutingService: jest.fn(),
-  getSmartRoutingTools: jest.fn(),
-  handleSearchToolsRequest: jest.fn(),
-  handleDescribeToolRequest: jest.fn(),
-  isSmartRoutingGroup: jest.fn(() => false),
 }));
 
 jest.mock('../../src/services/activityLoggingService.js', () => ({

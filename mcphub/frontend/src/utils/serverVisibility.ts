@@ -1,4 +1,4 @@
-export type ServerVisibility = 'private' | 'group' | 'public';
+export type ServerVisibility = 'private' | 'public';
 
 type VisibilityTranslator = (key: string, options?: { defaultValue?: string }) => string;
 
@@ -32,13 +32,6 @@ const VISIBILITY_META: Record<
     longFallback: 'Private — only the owner and admins',
     className: 'bg-[var(--hub-bg-2)] text-[var(--hub-ink-2)] border-[var(--hub-line-2)]',
   },
-  group: {
-    shortKey: 'server.visibilityGroupShort',
-    shortFallback: 'Group',
-    longKey: 'server.visibilityGroup',
-    longFallback: 'Group (reserved — not yet implemented)',
-    className: 'bg-[oklch(0.97_0.02_85)] text-[oklch(0.45_0.07_85)] border-[oklch(0.88_0.04_85)]',
-  },
   public: {
     shortKey: 'server.visibilityPublicShort',
     shortFallback: 'Public',
@@ -49,7 +42,7 @@ const VISIBILITY_META: Record<
 };
 
 export const normalizeServerVisibility = (visibility?: string): ServerVisibility => {
-  if (visibility === 'public' || visibility === 'group') {
+  if (visibility === 'public') {
     return visibility;
   }
   return 'private';
@@ -72,30 +65,17 @@ export const getServerVisibilityDisplay = (
 
 export const getServerVisibilityOptions = (
   t: VisibilityTranslator,
-  visibility?: string,
 ): VisibilityOption[] => {
-  const currentVisibility = normalizeServerVisibility(visibility);
-  const options: VisibilityOption[] = [
+  return [
     {
       value: 'private',
       label: t('server.visibilityPrivateShort', { defaultValue: 'Private' }),
       disabled: false,
     },
+    {
+      value: 'public',
+      label: t('server.visibilityPublicShort', { defaultValue: 'Public' }),
+      disabled: false,
+    },
   ];
-
-  if (currentVisibility === 'group') {
-    options.push({
-      value: 'group',
-      label: t('server.visibilityGroupShort', { defaultValue: 'Group' }),
-      disabled: true,
-    });
-  }
-
-  options.push({
-    value: 'public',
-    label: t('server.visibilityPublicShort', { defaultValue: 'Public' }),
-    disabled: false,
-  });
-
-  return options;
 };

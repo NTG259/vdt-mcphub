@@ -17,15 +17,12 @@ interface RoutingConfig {
   enableGlobalRoute: boolean;
   enableGroupNameRoute: boolean;
   enableBearerAuth: boolean;
-  bearerAuthKey: string;
   bearerAuthHeaderName: string;
   jsonBodyLimit: string;
   skipAuth: boolean;
 }
 
 interface InstallConfig {
-  pythonIndexUrl: string;
-  npmRegistry: string;
   baseUrl: string;
 }
 
@@ -38,19 +35,11 @@ interface ToolResultCompressionConfig {
   strategy: ToolResultCompressionStrategy;
 }
 
-interface MCPRouterConfig {
-  apiKey: string;
-  referer: string;
-  title: string;
-  baseUrl: string;
-}
-
 interface SystemSettings {
   systemConfig?: {
     routing?: RoutingConfig;
     install?: InstallConfig;
     toolResultCompression?: ToolResultCompressionConfig;
-    mcpRouter?: MCPRouterConfig;
     nameSeparator?: string;
     enableSessionRebuild?: boolean;
   };
@@ -58,7 +47,6 @@ interface SystemSettings {
 }
 
 interface TempRoutingConfig {
-  bearerAuthKey: string;
   bearerAuthHeaderName: string;
   jsonBodyLimit: string;
 }
@@ -69,7 +57,6 @@ interface SettingsContextValue {
   setTempRoutingConfig: React.Dispatch<React.SetStateAction<TempRoutingConfig>>;
   installConfig: InstallConfig;
   toolResultCompressionConfig: ToolResultCompressionConfig;
-  mcpRouterConfig: MCPRouterConfig;
   nameSeparator: string;
   enableSessionRebuild: boolean;
   bearerKeys: BearerKey[];
@@ -88,8 +75,6 @@ interface SettingsContextValue {
     updates: Partial<ToolResultCompressionConfig>,
   ) => Promise<boolean | undefined>;
   updateRoutingConfigBatch: (updates: Partial<RoutingConfig>) => Promise<boolean | undefined>;
-  updateMCPRouterConfig: (key: keyof MCPRouterConfig, value: any) => Promise<boolean | undefined>;
-  updateMCPRouterConfigBatch: (updates: Partial<MCPRouterConfig>) => Promise<boolean | undefined>;
   updateNameSeparator: (value: string) => Promise<boolean | undefined>;
   updateSessionRebuild: (value: boolean) => Promise<boolean | undefined>;
   exportMCPSettings: (serverName?: string) => Promise<any>;
@@ -128,21 +113,17 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
     enableGlobalRoute: true,
     enableGroupNameRoute: true,
     enableBearerAuth: true,
-    bearerAuthKey: '',
     bearerAuthHeaderName: 'Authorization',
     jsonBodyLimit: '1mb',
     skipAuth: false,
   });
 
   const [tempRoutingConfig, setTempRoutingConfig] = useState<TempRoutingConfig>({
-    bearerAuthKey: '',
     bearerAuthHeaderName: 'Authorization',
     jsonBodyLimit: '1mb',
   });
 
   const [installConfig, setInstallConfig] = useState<InstallConfig>({
-    pythonIndexUrl: '',
-    npmRegistry: '',
     baseUrl: 'http://localhost:3000',
   });
 
@@ -153,13 +134,6 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
       maxOutputTokens: 1200,
       strategy: 'auto',
     });
-
-  const [mcpRouterConfig, setMCPRouterConfig] = useState<MCPRouterConfig>({
-    apiKey: '',
-    referer: 'https://www.mcphub.app',
-    title: 'MCPHub',
-    baseUrl: 'https://api.mcprouter.to/v1',
-  });
 
   const [nameSeparator, setNameSeparator] = useState<string>('-');
   const [enableSessionRebuild, setEnableSessionRebuild] = useState<boolean>(false);
@@ -187,7 +161,6 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
           enableGlobalRoute: data.data.systemConfig.routing.enableGlobalRoute ?? true,
           enableGroupNameRoute: data.data.systemConfig.routing.enableGroupNameRoute ?? true,
           enableBearerAuth: data.data.systemConfig.routing.enableBearerAuth ?? true,
-          bearerAuthKey: data.data.systemConfig.routing.bearerAuthKey || '',
           bearerAuthHeaderName:
             data.data.systemConfig.routing.bearerAuthHeaderName || 'Authorization',
           jsonBodyLimit: data.data.systemConfig.routing.jsonBodyLimit || '1mb',
@@ -196,8 +169,6 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
       }
       if (data.success && data.data?.systemConfig?.install) {
         setInstallConfig({
-          pythonIndexUrl: data.data.systemConfig.install.pythonIndexUrl || '',
-          npmRegistry: data.data.systemConfig.install.npmRegistry || '',
           baseUrl: data.data.systemConfig.install.baseUrl || 'http://localhost:3000',
         });
       }
@@ -211,14 +182,6 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
           strategy: ['auto', 'json', 'log', 'search', 'diff', 'text'].includes(strategy)
             ? strategy
             : 'auto',
-        });
-      }
-      if (data.success && data.data?.systemConfig?.mcpRouter) {
-        setMCPRouterConfig({
-          apiKey: data.data.systemConfig.mcpRouter.apiKey || '',
-          referer: data.data.systemConfig.mcpRouter.referer || 'https://www.mcphub.app',
-          title: data.data.systemConfig.mcpRouter.title || 'MCPHub',
-          baseUrl: data.data.systemConfig.mcpRouter.baseUrl || 'https://api.mcprouter.to/v1',
         });
       }
       if (data.success && data.data?.systemConfig?.nameSeparator !== undefined) {
@@ -422,72 +385,6 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
     }
   };
 
-  // Update MCP Router configuration
-  const updateMCPRouterConfig = async (key: keyof MCPRouterConfig, value: any) => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const data = await apiPut('/system-config', {
-        mcpRouter: {
-          [key]: value,
-        },
-      });
-
-      if (data.success) {
-        setMCPRouterConfig({
-          ...mcpRouterConfig,
-          [key]: value,
-        });
-        showToast(t('settings.systemConfigUpdated'));
-        return true;
-      } else {
-        setError(data.error || 'Failed to update MCP Router config');
-        showToast(data.error || t('errors.failedToUpdateMCPRouterConfig'));
-        return false;
-      }
-    } catch (error) {
-      console.error('Failed to update MCP Router config', { key, value, error });
-      setError(error instanceof Error ? error.message : 'Failed to update MCP Router config');
-      showToast(t('errors.failedToUpdateMCPRouterConfig'));
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Batch update MCP Router configuration
-  const updateMCPRouterConfigBatch = async (updates: Partial<MCPRouterConfig>) => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const data = await apiPut('/system-config', {
-        mcpRouter: updates,
-      });
-
-      if (data.success) {
-        setMCPRouterConfig({
-          ...mcpRouterConfig,
-          ...updates,
-        });
-        showToast(t('settings.systemConfigUpdated'));
-        return true;
-      } else {
-        setError(data.error || 'Failed to update MCP Router config');
-        showToast(data.error || t('errors.failedToUpdateMCPRouterConfig'));
-        return false;
-      }
-    } catch (error) {
-      console.error('Failed to batch update MCP Router config', { updates, error });
-      setError(error instanceof Error ? error.message : 'Failed to update MCP Router config');
-      showToast(t('errors.failedToUpdateMCPRouterConfig'));
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Update name separator
   const updateNameSeparator = async (value: string) => {
     setLoading(true);
@@ -647,7 +544,6 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
   useEffect(() => {
     if (routingConfig) {
       setTempRoutingConfig({
-        bearerAuthKey: routingConfig.bearerAuthKey,
         bearerAuthHeaderName: routingConfig.bearerAuthHeaderName,
         jsonBodyLimit: routingConfig.jsonBodyLimit,
       });
@@ -660,7 +556,6 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
     setTempRoutingConfig,
     installConfig,
     toolResultCompressionConfig,
-    mcpRouterConfig,
     nameSeparator,
     enableSessionRebuild,
     bearerKeys,
@@ -674,8 +569,6 @@ export const SettingsProvider: React.FC<SettingsProviderProps> = ({ children }) 
     updateToolResultCompressionConfig,
     updateToolResultCompressionConfigBatch,
     updateRoutingConfigBatch,
-    updateMCPRouterConfig,
-    updateMCPRouterConfigBatch,
     updateNameSeparator,
     updateSessionRebuild,
     exportMCPSettings,

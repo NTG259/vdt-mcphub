@@ -7,11 +7,6 @@ import { BearerKey, SystemConfig } from '../types/index.js';
 import { safeCompare } from '../utils/safeCompare.js';
 import { getBearerTokenFromHeaders } from '../utils/bearerAuth.js';
 
-const isTestEnv =
-  process.env.NODE_ENV === 'test' ||
-  process.env.JEST_WORKER_ID !== undefined ||
-  process.env.VITEST_WORKER_ID !== undefined;
-
 const validateBearerAuth = async (req: Request, systemConfig?: SystemConfig | null): Promise<BearerKey | null> => {
   const enableBearerAuth = systemConfig?.routing?.enableBearerAuth ?? true;
   if (!enableBearerAuth) {

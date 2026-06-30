@@ -41,7 +41,7 @@ interface ServerCardProps {
   onRemove: (serverName: string) => void;
   onEdit: (server: Server) => void;
   onToggle?: (server: Server, enabled: boolean) => Promise<boolean>;
-  onVisibilityChange?: (server: Server, visibility: 'private' | 'group' | 'public') => Promise<boolean>;
+  onVisibilityChange?: (server: Server, visibility: 'private' | 'public') => Promise<boolean>;
   onRefresh?: () => void;
   onReload?: (server: Server) => Promise<boolean>;
   onReinstall?: (server: Server) => Promise<boolean>;
@@ -238,7 +238,7 @@ const ServerCard = ({
     e.stopPropagation();
     if (!canManage || isUpdatingVisibility || !onVisibilityChange) return;
 
-    const nextVisibility = e.target.value as 'private' | 'group' | 'public';
+    const nextVisibility = e.target.value as 'private' | 'public';
     if (nextVisibility === normalizeServerVisibility(server.visibility ?? server.config?.visibility)) {
       return;
     }
@@ -432,7 +432,7 @@ const ServerCard = ({
     translateVisibility,
     server.visibility ?? server.config?.visibility,
   );
-  const visibilityOptions = getServerVisibilityOptions(translateVisibility, visibility.value);
+  const visibilityOptions = getServerVisibilityOptions(translateVisibility);
   const capabilitySummaries: CapabilitySummary[] = [
     {
       key: 'tools',

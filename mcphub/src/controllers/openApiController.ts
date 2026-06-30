@@ -8,7 +8,7 @@ import {
 import { getServerByName } from '../services/mcpService.js';
 import { getGroupByIdOrName } from '../services/groupService.js';
 import { getNameSeparator } from '../config/index.js';
-import { convertParametersToTypes } from '../utils/parameterConversion.js';
+import { normalizeParametersForSchema } from '../utils/parameterConversion.js';
 
 /**
  * Controller for OpenAPI generation endpoints
@@ -125,7 +125,7 @@ export const executeToolViaOpenAPI = async (req: Request, res: Response): Promis
 
     // Prepare arguments from query params (GET) or body (POST)
     let args = req.method === 'GET' ? req.query : req.body || {};
-    args = convertParametersToTypes(args, inputSchema);
+    args = normalizeParametersForSchema(args, inputSchema);
 
     // Create a mock request structure that matches what handleCallToolRequest expects
     const mockRequest = {

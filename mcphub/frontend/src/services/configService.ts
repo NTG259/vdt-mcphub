@@ -6,14 +6,11 @@ export interface SystemConfig {
     enableGlobalRoute?: boolean;
     enableGroupNameRoute?: boolean;
     enableBearerAuth?: boolean;
-    bearerAuthKey?: string;
     bearerAuthHeaderName?: string;
     jsonBodyLimit?: string;
     skipAuth?: boolean;
   };
   install?: {
-    pythonIndexUrl?: string;
-    npmRegistry?: string;
     baseUrl?: string;
   };
   toolResultCompression?: {

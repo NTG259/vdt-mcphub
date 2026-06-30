@@ -129,8 +129,33 @@ export interface TestModelOption {
   enabled: boolean;
 }
 
+export type SandboxLeaseStatus = 'available' | 'leased' | 'resetting' | 'broken';
+
+export interface SandboxLease {
+  id: string;
+  provider: string;
+  containerName: string;
+  status: SandboxLeaseStatus;
+  testSessionId?: string;
+  leasedAt?: string;
+  expiresAt?: string;
+  lastResetAt?: string;
+  errorMessage?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 // Test session status — mirrors backend TestSessionStatus
 export type TestSessionStatus = 'queued' | 'running' | 'passed' | 'failed' | 'error' | 'cancelled';
+
+export interface ToolCallRecord {
+  tool: string;
+  input: Record<string, unknown>;
+  output: string;
+  isError: boolean;
+  startedAt: string;
+  finishedAt: string;
+}
 
 export interface TestSession {
   id: string;
@@ -144,6 +169,7 @@ export interface TestSession {
   logs?: string;
   result?: string;
   errorMessage?: string;
+  toolCalls?: ToolCallRecord[];
   startedAt?: string;
   finishedAt?: string;
   createdAt: string;
@@ -174,8 +200,7 @@ export interface ServerConfig {
   headers?: Record<string, string>;
   passthroughHeaders?: string[];
   enabled?: boolean;
-  // Per-server visibility for non-admin users. See issue #817. 'group' reserved.
-  visibility?: 'private' | 'group' | 'public';
+  visibility?: 'private' | 'public';
   enableKeepAlive?: boolean; // Enable keep-alive for this server (requires global enable as well)
   keepAliveInterval?: number; // Keep-alive ping interval in milliseconds (default: 60000ms)
   tools?: Record<string, { enabled: boolean; description?: string }>; // Tool-specific configurations with enable/disable state and custom descriptions
@@ -234,7 +259,7 @@ export interface OpenAPISecurityConfig {
 export interface Server {
   name: string;
   owner?: string;
-  visibility?: 'private' | 'group' | 'public';
+  visibility?: 'private' | 'public';
   status: ServerStatus;
   error?: string;
   tools?: Tool[];
@@ -278,8 +303,7 @@ export interface ServerFormData {
   env: EnvVar[];
   headers: EnvVar[];
   passthroughHeaders?: string;
-  // Visibility for non-admin users. See issue #817. 'group' is reserved.
-  visibility?: 'private' | 'group' | 'public';
+  visibility?: 'private' | 'public';
   options?: {
     timeout?: number;
     resetTimeoutOnProgress?: boolean;

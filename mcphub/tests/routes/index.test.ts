@@ -107,45 +107,12 @@ jest.mock('../../src/controllers/healthController.js', () => ({
   healthCheck: routeHandler,
 }));
 
-jest.mock('../../src/controllers/betterAuthController.js', () => ({
-  getBetterAuthUser: routeHandler,
-}));
-
 jest.mock('../../src/controllers/openApiController.js', () => ({
   getOpenAPISpec: routeHandler,
   getOpenAPIServers: routeHandler,
   getOpenAPIStats: routeHandler,
   executeToolViaOpenAPI: routeHandler,
   getGroupOpenAPISpec: routeHandler,
-}));
-
-jest.mock('../../src/controllers/oauthCallbackController.js', () => ({
-  handleOAuthCallback: routeHandler,
-}));
-
-jest.mock('../../src/controllers/oauthServerController.js', () => ({
-  getAuthorize: routeHandler,
-  postAuthorize: routeHandler,
-  postToken: routeHandler,
-  getUserInfo: routeHandler,
-  getMetadata: routeHandler,
-  getProtectedResourceMetadata: routeHandler,
-}));
-
-jest.mock('../../src/controllers/oauthClientController.js', () => ({
-  getAllClients: routeHandler,
-  getClient: routeHandler,
-  createClient: routeHandler,
-  updateClient: routeHandler,
-  deleteClient: routeHandler,
-  regenerateSecret: routeHandler,
-}));
-
-jest.mock('../../src/controllers/oauthDynamicRegistrationController.js', () => ({
-  registerClient: routeHandler,
-  getClientConfiguration: routeHandler,
-  updateClientConfiguration: routeHandler,
-  deleteClientRegistration: routeHandler,
 }));
 
 jest.mock('../../src/controllers/bearerKeyController.js', () => ({
@@ -182,10 +149,6 @@ jest.mock('../../src/controllers/contextCostController.js', () => ({
 
 jest.mock('../../src/middlewares/auth.js', () => ({
   auth: authMiddleware,
-}));
-
-jest.mock('../../src/services/betterAuthConfig.js', () => ({
-  getBetterAuthRuntimeConfig: () => ({ enabled: false, basePath: '/better-auth' }),
 }));
 
 import {

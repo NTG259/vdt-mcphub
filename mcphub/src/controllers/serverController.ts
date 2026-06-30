@@ -1291,11 +1291,9 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
       routing,
       install,
       toolResultCompression,
-      mcpRouter,
       nameSeparator,
       enableSessionRebuild,
       oauthServer,
-      auth,
     } = req.body;
 
     const hasRoutingUpdate =
@@ -1303,7 +1301,6 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
       (typeof routing.enableGlobalRoute === 'boolean' ||
         typeof routing.enableGroupNameRoute === 'boolean' ||
         typeof routing.enableBearerAuth === 'boolean' ||
-        typeof routing.bearerAuthKey === 'string' ||
         typeof routing.bearerAuthHeaderName === 'string' ||
         typeof routing.jsonBodyLimit === 'string' ||
         typeof routing.skipAuth === 'boolean');
@@ -1320,13 +1317,6 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
         typeof toolResultCompression.minTokens === 'number' ||
         typeof toolResultCompression.maxOutputTokens === 'number' ||
         typeof toolResultCompression.strategy === 'string');
-
-    const hasMcpRouterUpdate =
-      mcpRouter &&
-      (typeof mcpRouter.apiKey === 'string' ||
-        typeof mcpRouter.referer === 'string' ||
-        typeof mcpRouter.title === 'string' ||
-        typeof mcpRouter.baseUrl === 'string');
 
     const hasNameSeparatorUpdate = typeof nameSeparator === 'string';
 
@@ -1346,32 +1336,13 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
             typeof oauthServer.dynamicRegistration.requiresAuthentication === 'boolean' ||
             Array.isArray(oauthServer.dynamicRegistration.allowedGrantTypes))));
 
-    const hasBetterAuthUpdate =
-      auth?.betterAuth &&
-      (typeof auth.betterAuth.enabled === 'boolean' ||
-        typeof auth.betterAuth.basePath === 'string' ||
-        Array.isArray(auth.betterAuth.trustedOrigins) ||
-        (auth.betterAuth.providers &&
-          (typeof auth.betterAuth.providers.google?.enabled === 'boolean' ||
-            typeof auth.betterAuth.providers.github?.enabled === 'boolean' ||
-            (auth.betterAuth.providers.oidc &&
-              (typeof auth.betterAuth.providers.oidc.enabled === 'boolean' ||
-                typeof auth.betterAuth.providers.oidc.providerId === 'string' ||
-                typeof auth.betterAuth.providers.oidc.discoveryUrl === 'string' ||
-                Array.isArray(auth.betterAuth.providers.oidc.scopes) ||
-                typeof auth.betterAuth.providers.oidc.pkce === 'boolean' ||
-                typeof auth.betterAuth.providers.oidc.prompt === 'string' ||
-                auth.betterAuth.providers.oidc.prompt === null)))));
-
     if (
       !hasRoutingUpdate &&
       !hasInstallUpdate &&
       !hasToolResultCompressionUpdate &&
-      !hasMcpRouterUpdate &&
       !hasNameSeparatorUpdate &&
       !hasSessionRebuildUpdate &&
-      !hasOAuthServerUpdate &&
-      !hasBetterAuthUpdate
+      !hasOAuthServerUpdate
     ) {
       res.status(400).json({
         success: false,
@@ -1390,7 +1361,6 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
           enableGlobalRoute: true,
           enableGroupNameRoute: true,
           enableBearerAuth: true,
-          bearerAuthKey: '',
           bearerAuthHeaderName: 'Authorization',
           jsonBodyLimit: '1mb',
           skipAuth: false,
@@ -1406,13 +1376,6 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
           maxOutputTokens: 1200,
           strategy: 'auto',
         },
-        mcpRouter: {
-          apiKey: '',
-          referer: 'https://www.mcphub.app',
-          title: 'MCPHub',
-          baseUrl: 'https://api.mcprouter.to/v1',
-        },
-        auth: {},
       };
     }
 
@@ -1421,7 +1384,6 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
         enableGlobalRoute: true,
         enableGroupNameRoute: true,
         enableBearerAuth: true,
-        bearerAuthKey: '',
         bearerAuthHeaderName: 'Authorization',
         jsonBodyLimit: '1mb',
         skipAuth: false,
@@ -1445,23 +1407,6 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
       };
     }
 
-    if (!systemConfig.mcpRouter) {
-      systemConfig.mcpRouter = {
-        apiKey: '',
-        referer: 'https://www.mcphub.app',
-        title: 'MCPHub',
-        baseUrl: 'https://api.mcprouter.to/v1',
-      };
-    }
-
-    if (!systemConfig.auth) {
-      systemConfig.auth = {};
-    }
-
-    if (!systemConfig.auth.betterAuth) {
-      systemConfig.auth.betterAuth = {};
-    }
-
     if (!systemConfig.oauthServer) {
       systemConfig.oauthServer = {};
     }
@@ -1477,10 +1422,6 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
 
       if (typeof routing.enableBearerAuth === 'boolean') {
         systemConfig.routing.enableBearerAuth = routing.enableBearerAuth;
-      }
-
-      if (typeof routing.bearerAuthKey === 'string') {
-        systemConfig.routing.bearerAuthKey = routing.bearerAuthKey;
       }
 
       if (typeof routing.bearerAuthHeaderName === 'string') {
@@ -1505,21 +1446,6 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
       }
       if (typeof install.baseUrl === 'string') {
         systemConfig.install.baseUrl = install.baseUrl;
-      }
-    }
-
-    if (mcpRouter) {
-      if (typeof mcpRouter.apiKey === 'string') {
-        systemConfig.mcpRouter.apiKey = mcpRouter.apiKey;
-      }
-      if (typeof mcpRouter.referer === 'string') {
-        systemConfig.mcpRouter.referer = mcpRouter.referer;
-      }
-      if (typeof mcpRouter.title === 'string') {
-        systemConfig.mcpRouter.title = mcpRouter.title;
-      }
-      if (typeof mcpRouter.baseUrl === 'string') {
-        systemConfig.mcpRouter.baseUrl = mcpRouter.baseUrl;
       }
     }
 
@@ -1601,82 +1527,6 @@ export const updateSystemConfig = async (req: Request, res: Response): Promise<v
         }
 
         target.dynamicRegistration = dynamicTarget;
-      }
-    }
-
-    if (auth?.betterAuth) {
-      const target = systemConfig.auth.betterAuth;
-      const providersTarget = target.providers || {};
-
-      if (typeof auth.betterAuth.enabled === 'boolean') {
-        target.enabled = auth.betterAuth.enabled;
-      }
-
-      if (typeof auth.betterAuth.basePath === 'string') {
-        target.basePath = auth.betterAuth.basePath.trim();
-      }
-
-      if (Array.isArray(auth.betterAuth.trustedOrigins)) {
-        target.trustedOrigins = auth.betterAuth.trustedOrigins
-          .filter((origin: any): origin is string => typeof origin === 'string')
-          .map((origin: string) => origin.trim())
-          .filter((origin: string) => origin.length > 0);
-      }
-
-      if (auth.betterAuth.providers) {
-        if (typeof auth.betterAuth.providers.google?.enabled === 'boolean') {
-          providersTarget.google = {
-            ...(providersTarget.google || {}),
-            enabled: auth.betterAuth.providers.google.enabled,
-          };
-        }
-
-        if (typeof auth.betterAuth.providers.github?.enabled === 'boolean') {
-          providersTarget.github = {
-            ...(providersTarget.github || {}),
-            enabled: auth.betterAuth.providers.github.enabled,
-          };
-        }
-
-        if (auth.betterAuth.providers.oidc) {
-          const oidcTarget = {
-            ...(providersTarget.oidc || {}),
-          };
-
-          if (typeof auth.betterAuth.providers.oidc.enabled === 'boolean') {
-            oidcTarget.enabled = auth.betterAuth.providers.oidc.enabled;
-          }
-
-          if (typeof auth.betterAuth.providers.oidc.providerId === 'string') {
-            oidcTarget.providerId = auth.betterAuth.providers.oidc.providerId.trim();
-          }
-
-          if (typeof auth.betterAuth.providers.oidc.discoveryUrl === 'string') {
-            oidcTarget.discoveryUrl = auth.betterAuth.providers.oidc.discoveryUrl.trim();
-          }
-
-          if (Array.isArray(auth.betterAuth.providers.oidc.scopes)) {
-            oidcTarget.scopes = auth.betterAuth.providers.oidc.scopes
-              .filter((scope: any): scope is string => typeof scope === 'string')
-              .map((scope: string) => scope.trim())
-              .filter((scope: string) => scope.length > 0);
-          }
-
-          if (typeof auth.betterAuth.providers.oidc.pkce === 'boolean') {
-            oidcTarget.pkce = auth.betterAuth.providers.oidc.pkce;
-          }
-
-          if (typeof auth.betterAuth.providers.oidc.prompt === 'string') {
-            const promptValue = auth.betterAuth.providers.oidc.prompt.trim();
-            oidcTarget.prompt = promptValue || undefined;
-          } else if (auth.betterAuth.providers.oidc.prompt === null) {
-            oidcTarget.prompt = undefined;
-          }
-
-          providersTarget.oidc = oidcTarget;
-        }
-
-        target.providers = providersTarget;
       }
     }
 

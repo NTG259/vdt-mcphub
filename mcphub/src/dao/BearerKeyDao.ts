@@ -42,7 +42,7 @@ export class BearerKeyDaoImpl extends JsonFileBaseDao implements BearerKeyDao {
     }
 
     // Perform one-time migration from legacy routing config if present
-    const routing = settings.systemConfig?.routing || {};
+    const routing = (settings.systemConfig?.routing || {}) as any;
     const enableBearerAuth: boolean = !!routing.enableBearerAuth;
     const rawKey: string = (routing.bearerAuthKey || '').trim();
 

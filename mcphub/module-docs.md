@@ -142,7 +142,6 @@ Quản lý cấu hình kết nối đến các MCP Server bên ngoài — nguồ
 |---------|---------|
 | `private` | Chỉ owner và admin thấy server này |
 | `public` | Mọi user đăng nhập đều thấy |
-| `group` | Dự phòng cho tương lai (phân quyền theo group membership) |
 
 ### Quan hệ với module khác
 

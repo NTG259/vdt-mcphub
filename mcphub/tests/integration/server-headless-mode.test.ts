@@ -24,17 +24,6 @@ jest.mock('../../src/models/User.js', () => ({
   initializeDefaultUser: jest.fn().mockResolvedValue(undefined),
 }));
 
-jest.mock('../../src/services/oauthService.js', () => ({
-  __esModule: true,
-  initOAuthProvider: jest.fn(),
-  getOAuthRouter: jest.fn(() => null),
-}));
-
-jest.mock('../../src/services/oauthServerService.js', () => ({
-  __esModule: true,
-  initOAuthServer: jest.fn().mockResolvedValue(undefined),
-}));
-
 jest.mock('../../src/middlewares/index.js', () => ({
   __esModule: true,
   initMiddlewares: initMiddlewaresMock,

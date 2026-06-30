@@ -177,7 +177,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed }) => {
       </div>
 
       <div className="p-2.5 border-t border-[var(--hub-line)]">
-        <UserProfileMenu collapsed={collapsed} version={appVersion} />
+        <UserProfileMenu collapsed={collapsed} />
       </div>
     </aside>
   );

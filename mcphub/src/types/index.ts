@@ -61,61 +61,6 @@ export interface ChangelogUpdateInfo {
 }
 
 // OAuth Provider Configuration for MCP Authorization Server
-export interface OAuthProviderConfig {
-  enabled?: boolean; // Enable/disable OAuth provider
-  issuerUrl: string; // Authorization server's issuer identifier (e.g., 'http://auth.external.com')
-  baseUrl?: string; // Base URL for the authorization server metadata endpoints (defaults to issuerUrl)
-  serviceDocumentationUrl?: string; // URL for human-readable OAuth documentation
-  scopesSupported?: string[]; // List of OAuth scopes supported
-  endpoints: {
-    authorizationUrl: string; // External OAuth authorization endpoint
-    tokenUrl: string; // External OAuth token endpoint
-    revocationUrl?: string; // External OAuth revocation endpoint (optional)
-  };
-  // Token verification function details
-  verifyAccessToken?: {
-    endpoint?: string; // Optional: External endpoint to verify access tokens
-    headers?: Record<string, string>; // Optional: Headers for token verification requests
-  };
-  // Client management
-  clients?: Array<{
-    client_id: string; // Client identifier
-    redirect_uris: string[]; // Allowed redirect URIs for this client
-    scopes?: string[]; // Scopes this client can request
-  }>;
-}
-
-export interface BetterAuthProviderToggle {
-  enabled?: boolean; // Enable/disable the provider
-}
-
-export interface BetterAuthOidcProviderConfig extends BetterAuthProviderToggle {
-  providerId?: string; // Provider identifier used by Better Auth generic OAuth plugin
-  discoveryUrl?: string; // OIDC discovery URL for a local issuer
-  scopes?: string[]; // Requested scopes for login
-  pkce?: boolean; // Enable/disable PKCE for the provider
-  prompt?:
-    | 'none'
-    | 'login'
-    | 'create'
-    | 'consent'
-    | 'select_account'
-    | 'select_account consent'
-    | 'login consent';
-}
-
-export interface BetterAuthConfig {
-  enabled?: boolean; // Enable/disable Better Auth integration
-  basePath?: string; // Base path to mount Better Auth handler
-  trustedOrigins?: string[]; // Explicitly trusted origins for social/OIDC login requests
-  disableAutoCreate?: boolean; // When true, SSO login will not auto-create new users
-  providers?: {
-    google?: BetterAuthProviderToggle;
-    github?: BetterAuthProviderToggle;
-    oidc?: BetterAuthOidcProviderConfig;
-  };
-}
-
 export type ToolResultCompressionStrategy = 'auto' | 'json' | 'log' | 'search' | 'diff' | 'text';
 
 export interface ToolResultCompressionConfig {
@@ -130,7 +75,6 @@ export interface SystemConfig {
     enableGlobalRoute?: boolean; // Controls whether the /sse endpoint without group is enabled
     enableGroupNameRoute?: boolean; // Controls whether group routing by name is allowed
     enableBearerAuth?: boolean; // Controls whether MCP endpoints require bearer authentication
-    bearerAuthKey?: string; // Legacy bearer auth key (used for one-time migration)
     bearerAuthHeaderName?: string; // Header name used to receive bearer credentials for MCP/API requests (default: 'Authorization')
     jsonBodyLimit?: string; // JSON request body size limit used by Express parser (default: '1mb'), including OpenAPI schema uploads
     skipAuth?: boolean; // Controls whether the dashboard requires login
@@ -141,26 +85,9 @@ export interface SystemConfig {
     baseUrl?: string; // Base URL for group card copy operations
   };
   toolResultCompression?: ToolResultCompressionConfig;
-  mcpRouter?: {
-    apiKey?: string; // MCPRouter API key for authentication
-    referer?: string; // Referer header for MCPRouter API requests
-    title?: string; // Title header for MCPRouter API requests
-    baseUrl?: string; // Base URL for MCPRouter API (default: https://api.mcprouter.to/v1)
-  };
   nameSeparator?: string; // Separator used between server name and tool/prompt name (default: '-')
-  oauth?: OAuthProviderConfig; // OAuth provider configuration for upstream MCP servers
   oauthServer?: OAuthServerConfig; // OAuth authorization server configuration for MCPHub itself
   enableSessionRebuild?: boolean; // Controls whether server session rebuild is enabled
-  auth?: {
-    betterAuth?: BetterAuthConfig; // Better Auth integration configuration
-  };
-  discovery?: {
-    // Public unauthenticated read-only discovery API for the local market catalog.
-    // When enabled, exposes /discovery/servers and /.well-known/mcp-marketplace so
-    // external MCP clients (e.g. OpenClaw, Claude Desktop installers) can find and
-    // install servers programmatically. Off by default to avoid leaking catalog data.
-    enabled?: boolean;
-  };
 }
 
 export interface UserConfig {
@@ -274,9 +201,8 @@ export interface ProxychainsConfig {
   configPath?: string; // Path to custom proxychains4 configuration file (optional, overrides above settings)
 }
 
-// Visibility level for a server, used by non-admin filtering. See issue #817.
-// 'group' is reserved; group membership plumbing arrives in a follow-up.
-export type ServerVisibility = 'private' | 'group' | 'public';
+// Visibility level for a server, used by non-admin filtering.
+export type ServerVisibility = 'private' | 'public';
 
 // Configuration details for an individual server
 export interface ServerConfig {
@@ -293,8 +219,6 @@ export interface ServerConfig {
   // Per-server visibility for non-admin users.
   //   'private' — only the owner (or admins) can see this server. Default.
   //   'public'  — every authenticated user can see this server.
-  //   'group'   — reserved for group-scoped visibility once user→group membership lands.
-  // See issue #817.
   visibility?: ServerVisibility;
   enableKeepAlive?: boolean; // Enable keep-alive for this server (requires global enable as well)
   keepAliveInterval?: number; // Keep-alive ping interval in milliseconds (default: 60000ms for SSE servers)
@@ -403,7 +327,7 @@ export interface ServerInfo {
   version?: string; // Upstream server version reported during MCP initialization
   instructions?: string; // Upstream server instructions reported during MCP initialization
   owner?: string; // Owner of the server, defaults to 'admin' user
-  visibility?: ServerVisibility; // Carried over from ServerConfig so dataService.filterData can apply #817 visibility rules at runtime.
+  visibility?: ServerVisibility;
   status: 'connected' | 'connecting' | 'disconnected' | 'oauth_required'; // Current connection status
   error: string | null; // Error message if any
   tools: Tool[]; // List of tools available on the server
@@ -669,7 +593,7 @@ export interface ServerCost {
 export interface TestModelOption {
   id: string;
   label: string;
-  provider: 'ollama';
+  provider: 'ollama' | 'goose';
   model: string;
   digest?: string;
   enabled: boolean;
@@ -705,6 +629,15 @@ export interface ISandboxLease {
 
 export type TestSessionStatus = 'queued' | 'running' | 'passed' | 'failed' | 'error' | 'cancelled';
 
+export interface ToolCallRecord {
+  tool: string;
+  input: Record<string, unknown>;
+  output: string;
+  isError: boolean;
+  startedAt: string;
+  finishedAt: string;
+}
+
 export interface ITestSession {
   id: string;
   modelId: string;
@@ -717,6 +650,7 @@ export interface ITestSession {
   logs?: string;
   result?: string;
   errorMessage?: string;
+  toolCalls?: ToolCallRecord[];
   startedAt?: string;
   finishedAt?: string;
   createdAt: string;

@@ -1,9 +1,21 @@
-import { TestSessionDao, TestSessionDaoDbImpl, TestSessionDaoMemImpl } from '../../dao/TestSessionDao.js';
+import {
+  TestSessionDao,
+  TestSessionDaoDbImpl,
+  TestSessionDaoMemImpl,
+} from '../../dao/TestSessionDao.js';
 import { getBuiltinPromptDao, getBuiltinResourceDao } from '../../dao/index.js';
 import { SandboxLeasePool } from '../sandbox/SandboxLeasePool.js';
 import { ModelCaller, ModelMessage } from './ModelCaller.js';
 import { ToolRunner } from './ToolRunner.js';
-import { BuiltinPrompt, BuiltinResource, CreateTestSessionInput, ITestSession } from '../../types/index.js';
+import { runGooseAgent } from './GooseCaller.js';
+import { getGroupMcpTools } from '../mcpService.js';
+import {
+  BuiltinPrompt,
+  BuiltinResource,
+  CreateTestSessionInput,
+  ITestSession,
+  ToolCallRecord,
+} from '../../types/index.js';
 
 const SANDBOX_ENABLED = process.env.SANDBOX_ENABLED === 'true';
 const MAX_TOOL_ROUNDS = 10;
@@ -78,6 +90,8 @@ export class TestSessionService {
   private dao: TestSessionDao;
   private pool: SandboxLeasePool;
   private cancelledIds = new Set<string>();
+  private releasedLeaseIds = new Set<string>();
+  private abortControllers = new Map<string, AbortController>();
 
   constructor() {
     this.dao = useDb ? new TestSessionDaoDbImpl() : new TestSessionDaoMemImpl();
@@ -106,6 +120,13 @@ export class TestSessionService {
     const session = await this.dao.findById(id);
     if (!session) return null;
     this.cancelledIds.add(id);
+    // Abort Goose subprocess if running
+    this.abortControllers.get(id)?.abort();
+    // Release sandbox immediately if already acquired, don't wait for run() to detect cancellation
+    if (session.sandboxLeaseId) {
+      this.releasedLeaseIds.add(session.sandboxLeaseId);
+      this.pool.release(session.sandboxLeaseId).catch(() => {});
+    }
     return this.dao.update(id, { status: 'cancelled', finishedAt: new Date().toISOString() });
   }
 
@@ -133,63 +154,139 @@ export class TestSessionService {
 
     await this.dao.update(sessionId, { status: 'running', startedAt: new Date().toISOString() });
 
-    let leaseId: string | undefined;
     const logs: string[] = [];
+
+    const appendLog = (line: string) => {
+      logs.push(line);
+      this.dao.update(sessionId, { logs: logs.join('\n') }).catch(() => {});
+    };
+
+    // ── Goose agent path ─────────────────────────────────────────
+    if (session.modelId === 'goose') {
+      const abort = new AbortController();
+      this.abortControllers.set(sessionId, abort);
+
+      // Prepend resource content into the prompt
+      let fullPrompt = renderedPrompt;
+      for (const resource of resources) {
+        appendLog(`[resource] loaded: ${resource.uri}`);
+        fullPrompt += `\n\nResource ${resource.uri}:\n${resource.content}`;
+      }
+
+      try {
+        appendLog(`[goose] starting agent for group '${session.groupId}'`);
+        const { text: finalText, toolCalls } = await runGooseAgent(fullPrompt, session.groupId, appendLog, abort.signal);
+        const finalStatus = finalText ? 'passed' : 'failed';
+        if (finalText) {
+          appendLog(`[goose] done — ${finalText.length} chars`);
+        } else {
+          appendLog('[failed] Goose did not produce a response');
+        }
+
+        return (await this.dao.update(sessionId, {
+          status: finalStatus,
+          result: finalText,
+          toolCalls,
+          logs: logs.join('\n'),
+          finishedAt: new Date().toISOString(),
+        }))!;
+      } catch (err) {
+        const isCancelled = this.cancelledIds.has(sessionId);
+        if (isCancelled) {
+          this.cancelledIds.delete(sessionId);
+          return (await this.dao.update(sessionId, { logs: logs.join('\n') }))!;
+        }
+        appendLog(`[error] ${String(err)}`);
+        return (await this.dao.update(sessionId, {
+          status: 'error',
+          errorMessage: String(err),
+          logs: logs.join('\n'),
+          finishedAt: new Date().toISOString(),
+        }))!;
+      } finally {
+        this.abortControllers.delete(sessionId);
+      }
+    }
+
+    // ── Ollama/ModelCaller path ──────────────────────────────────
+    let leaseId: string | undefined;
 
     try {
       if (SANDBOX_ENABLED) {
         const lease = await this.pool.acquire({ testSessionId: sessionId });
         leaseId = lease.id;
         await this.dao.update(sessionId, { sandboxLeaseId: lease.id, sandboxProvider: 'lxd' });
-        logs.push(`[sandbox] acquired container: ${lease.containerName}`);
+        appendLog(`[sandbox] acquired container: ${lease.containerName}`);
       }
 
       const caller = new ModelCaller(session.modelId);
-      const runner = leaseId ? new ToolRunner(leaseId, ['bash', 'write_file', 'read_file']) : null;
+      const runner = new ToolRunner(session.groupId, leaseId);
+
+      // Fetch MCP tools exposed by the group and merge with sandbox built-ins
+      const mcpTools = await getGroupMcpTools(session.groupId);
+      appendLog(`[group] ${mcpTools.length} MCP tool(s) available from group '${session.groupId}'`);
+      const sandboxTools = SANDBOX_ENABLED ? BUILTIN_TOOLS : [];
+      const allTools = [
+        ...sandboxTools,
+        ...mcpTools.map((t) => ({
+          type: 'function',
+          function: {
+            name: t.name,
+            description: t.description,
+            parameters: t.inputSchema,
+          },
+        })),
+      ];
 
       // Build initial messages: rendered skill prompt + resource contents
       const messages: ModelMessage[] = [{ role: 'user', content: renderedPrompt }];
       for (const resource of resources) {
-        logs.push(`[resource] loaded: ${resource.uri}`);
+        appendLog(`[resource] loaded: ${resource.uri}`);
         messages.push({
           role: 'user',
           content: `Resource ${resource.uri}:\n${resource.content}`,
         });
       }
 
+      const toolCallRecords: ToolCallRecord[] = [];
       let finalText = '';
       for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
         // Check cancellation before each round
         if (this.cancelledIds.has(sessionId)) {
-          logs.push('[cancelled] session cancelled by user');
+          appendLog('[cancelled] session cancelled by user');
           this.cancelledIds.delete(sessionId);
           return (await this.dao.update(sessionId, {
+            toolCalls: toolCallRecords,
             logs: logs.join('\n'),
           }))!;
         }
 
-        const response = await caller.call(messages, BUILTIN_TOOLS);
+        const response = await caller.call(messages, allTools);
 
         if (response.type === 'text') {
           finalText = response.text ?? '';
-          logs.push(`[model] final answer after ${round} tool round(s)`);
+          appendLog(`[model] final answer after ${round} tool round(s)`);
           break;
         }
 
         if (response.type === 'tool_call' && response.toolCall) {
           const { tool, input } = response.toolCall;
-          logs.push(`[tool] calling: ${tool}`);
+          const callStartedAt = new Date().toISOString();
+          appendLog(`[tool] calling: ${tool}`);
 
-          let toolOutput = 'Sandbox is disabled — tool not executed.';
-          let isError = false;
+          const result = await runner.run(response.toolCall);
+          const toolOutput = result.output;
+          const isError = result.isError;
 
-          if (runner) {
-            const result = await runner.run(response.toolCall);
-            toolOutput = result.output;
-            isError = result.isError;
-          }
-
-          logs.push(`[tool] ${isError ? 'error' : 'ok'}: ${toolOutput.slice(0, 200)}`);
+          appendLog(`[tool] ${isError ? 'error' : 'ok'}: ${toolOutput.slice(0, 200)}`);
+          toolCallRecords.push({
+            tool,
+            input,
+            output: toolOutput,
+            isError,
+            startedAt: callStartedAt,
+            finishedAt: new Date().toISOString(),
+          });
           messages.push({ role: 'assistant', content: JSON.stringify({ tool, input }) });
           messages.push({ role: 'tool', content: toolOutput, toolName: tool });
         }
@@ -198,17 +295,18 @@ export class TestSessionService {
       // Set 'failed' if model never produced a final text response
       const finalStatus = finalText ? 'passed' : 'failed';
       if (!finalText) {
-        logs.push(`[failed] model did not produce a final answer within ${MAX_TOOL_ROUNDS} rounds`);
+        appendLog(`[failed] model did not produce a final answer within ${MAX_TOOL_ROUNDS} rounds`);
       }
 
       return (await this.dao.update(sessionId, {
         status: finalStatus,
         result: finalText,
+        toolCalls: toolCallRecords,
         logs: logs.join('\n'),
         finishedAt: new Date().toISOString(),
       }))!;
     } catch (err) {
-      logs.push(`[error] ${String(err)}`);
+      appendLog(`[error] ${String(err)}`);
       return (await this.dao.update(sessionId, {
         status: 'error',
         errorMessage: String(err),
@@ -216,10 +314,10 @@ export class TestSessionService {
         finishedAt: new Date().toISOString(),
       }))!;
     } finally {
-      if (leaseId) {
+      if (leaseId && !this.releasedLeaseIds.delete(leaseId)) {
         try {
           await this.pool.release(leaseId);
-          logs.push('[sandbox] released');
+          appendLog('[sandbox] released');
         } catch {
           // release errors are non-fatal
         }

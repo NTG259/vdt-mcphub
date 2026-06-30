@@ -38,6 +38,9 @@ export class TestSession {
   @Column({ type: 'text', nullable: true })
   result?: string;
 
+  @Column({ type: 'text', nullable: true, name: 'tool_calls' })
+  toolCalls?: string;
+
   @Column({ type: 'timestamp', nullable: true, name: 'started_at' })
   startedAt?: Date;
 

@@ -13,14 +13,6 @@ jest.mock('../../src/services/groupService.js', () => ({
   normalizeGroupServers: mockNormalizeGroupServers,
 }));
 
-jest.mock('../../src/utils/smartRouting.js', () => ({
-  getSmartRoutingConfig: mockGetSmartRoutingConfig,
-}));
-
-jest.mock('../../src/services/smartRoutingService.js', () => ({
-  getSmartRoutingMetaToolDefinitions: mockGetSmartRoutingMetaToolDefinitions,
-}));
-
 // getNameSeparator lives in config/index.js — mock the whole module
 jest.mock('../../src/config/index.js', () => ({
   getNameSeparator: () => '-',

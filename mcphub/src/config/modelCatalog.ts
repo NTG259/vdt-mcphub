@@ -2,6 +2,13 @@ import { TestModelOption } from '../types/index.js';
 
 export const MODEL_CATALOG: TestModelOption[] = [
   {
+    id: 'goose',
+    label: 'Goose Agent',
+    provider: 'goose',
+    model: 'goose',
+    enabled: true,
+  },
+  {
     id: 'ollama-qwen3-8b-instruct-q4-k-m',
     label: 'Qwen3-8B',
     provider: 'ollama',

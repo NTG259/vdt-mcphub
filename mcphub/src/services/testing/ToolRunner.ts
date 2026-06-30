@@ -1,4 +1,5 @@
 import { SandboxLeasePool } from '../sandbox/SandboxLeasePool.js';
+import { callMcpToolInGroup } from '../mcpService.js';
 import { ToolCallRequest } from './ModelCaller.js';
 import { ExecCommandResult } from '../../types/index.js';
 import { posix as pathPosix } from 'node:path';
@@ -9,53 +10,60 @@ export interface ToolRunResult {
   execResult?: ExecCommandResult;
 }
 
+const SANDBOX_TOOLS = new Set(['bash', 'write_file', 'read_file']);
+
 function isWorkspacePath(path: string): boolean {
   if (!path.startsWith('/')) return false;
   const normalized = pathPosix.normalize(path);
   return normalized.startsWith('/workspace/');
 }
 
-// Validates that the requested tool belongs to the group's allowed tools,
-// then executes it inside the sandbox container.
+// Dispatches tool calls: sandbox built-ins go to the LXD container,
+// everything else is forwarded to the MCP server that owns the tool within the group.
 export class ToolRunner {
-  private leaseId: string;
-  private allowedTools: Set<string>;
+  private leaseId: string | undefined;
+  private groupId: string;
   private pool: SandboxLeasePool;
 
-  constructor(leaseId: string, allowedTools: string[]) {
+  constructor(groupId: string, leaseId?: string) {
     this.leaseId = leaseId;
-    this.allowedTools = new Set(allowedTools);
+    this.groupId = groupId;
     this.pool = SandboxLeasePool.getInstance();
   }
 
   async run(request: ToolCallRequest): Promise<ToolRunResult> {
-    if (!this.allowedTools.has(request.tool)) {
-      return {
-        output: `Tool "${request.tool}" is not allowed in this group.`,
-        isError: true,
-      };
+    if (SANDBOX_TOOLS.has(request.tool)) {
+      return this.runSandboxTool(request);
     }
+    return this.runMcpTool(request);
+  }
 
-    // Built-in tool: bash — execute a shell command inside the sandbox
+  private async runSandboxTool(request: ToolCallRequest): Promise<ToolRunResult> {
+    if (!this.leaseId) {
+      return { output: 'Sandbox is disabled — tool not executed.', isError: true };
+    }
     if (request.tool === 'bash') {
       return this.runBash(request.input as { command: string; args?: string[] });
     }
-
-    // Built-in tool: write_file — write content to a path in the sandbox
     if (request.tool === 'write_file') {
       return this.runWriteFile(request.input as { path: string; content: string });
     }
-
-    // Built-in tool: read_file — read a file from the sandbox
     if (request.tool === 'read_file') {
       return this.runReadFile(request.input as { path: string });
     }
+    return { output: `Unknown sandbox tool: ${request.tool}`, isError: true };
+  }
 
-    return { output: `Unknown tool: ${request.tool}`, isError: true };
+  private async runMcpTool(request: ToolCallRequest): Promise<ToolRunResult> {
+    try {
+      return await callMcpToolInGroup(request.tool, request.input, this.groupId);
+    } catch (err) {
+      return { output: String(err), isError: true };
+    }
   }
 
   private async runBash(input: { command: string; args?: string[] }): Promise<ToolRunResult> {
-    const result = await this.pool.exec(this.leaseId, {
+    const result = await this.pool.exec(this.leaseId!, {
       command: input.command,
       args: input.args,
     });
@@ -72,7 +80,7 @@ export class ToolRunner {
       return { output: 'Write is only allowed inside /workspace/', isError: true };
     }
     try {
-      await this.pool.writeFile(this.leaseId, input.path, input.content);
+      await this.pool.writeFile(this.leaseId!, input.path, input.content);
       return { output: `Written to ${input.path}`, isError: false };
     } catch (err) {
       return { output: String(err), isError: true };
@@ -84,7 +92,7 @@ export class ToolRunner {
       return { output: 'Read is only allowed inside /workspace/', isError: true };
     }
     try {
-      const content = await this.pool.readFile(this.leaseId, input.path);
+      const content = await this.pool.readFile(this.leaseId!, input.path);
       return { output: content, isError: false };
     } catch (err) {
       return { output: String(err), isError: true };

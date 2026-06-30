@@ -1,11 +1,3 @@
-jest.mock('../../src/services/oauthService.js', () => ({
-  initializeAllOAuthClients: jest.fn(),
-}));
-
-jest.mock('../../src/services/mcpOAuthProvider.js', () => ({
-  createOAuthProvider: jest.fn(),
-}));
-
 jest.mock('../../src/services/sseService.js', () => ({
   getGroup: jest.fn(() => ''),
 }));
@@ -15,23 +7,10 @@ jest.mock('../../src/services/groupService.js', () => ({
   getServerConfigInGroup: jest.fn(),
 }));
 
-jest.mock('../../src/services/vectorSearchService.js', () => ({
-  removeServerToolEmbeddings: jest.fn(),
-  saveToolsAsVectorEmbeddings: jest.fn(),
-}));
-
 jest.mock('../../src/services/activityLoggingService.js', () => ({
   getActivityLoggingService: jest.fn(() => ({
     logToolCall: jest.fn(),
   })),
-}));
-
-jest.mock('../../src/services/smartRoutingService.js', () => ({
-  initSmartRoutingService: jest.fn(),
-  getSmartRoutingTools: jest.fn(),
-  handleSearchToolsRequest: jest.fn(),
-  handleDescribeToolRequest: jest.fn(),
-  isSmartRoutingGroup: jest.fn(() => false),
 }));
 
 jest.mock('../../src/services/services.js', () => ({
