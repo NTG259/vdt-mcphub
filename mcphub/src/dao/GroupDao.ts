@@ -41,6 +41,11 @@ export interface GroupDao extends BaseDao<IGroup, string> {
    * Update server name in all groups (when server is renamed)
    */
   updateServerName(oldName: string, newName: string): Promise<number>;
+
+  /**
+   * Remove a server from all groups (when server is deleted)
+   */
+  removeServerFromAllGroups(serverName: string): Promise<number>;
 }
 
 /**
@@ -257,5 +262,19 @@ export class GroupDaoImpl extends JsonFileBaseDao implements GroupDao {
     }
 
     return updatedCount;
+  }
+
+  async removeServerFromAllGroups(serverName: string): Promise<number> {
+    const groups = await this.getAll();
+    let count = 0;
+    for (const group of groups) {
+      const before = group.servers.length;
+      group.servers = group.servers.filter((s) =>
+        typeof s === 'string' ? s !== serverName : s.name !== serverName,
+      ) as IGroup['servers'];
+      if (group.servers.length < before) count++;
+    }
+    if (count > 0) await this.saveAll(groups);
+    return count;
   }
 }

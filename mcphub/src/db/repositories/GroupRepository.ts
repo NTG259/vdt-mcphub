@@ -127,6 +127,11 @@ export class GroupRepository {
       .execute();
     return result.affected ?? 0;
   }
+
+  async deleteAllByServerName(serverName: string): Promise<number> {
+    const result = await this.gsRepository.delete({ serverName });
+    return result.affected ?? 0;
+  }
 }
 
 export default GroupRepository;

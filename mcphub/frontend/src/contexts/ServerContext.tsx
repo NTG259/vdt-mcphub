@@ -372,21 +372,25 @@ export const ServerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   const handleServerRemove = useCallback(
-    async (serverName: string) => {
+    async (serverName: string, force = false): Promise<{ success: boolean; code?: string; groups?: string[] }> => {
       try {
         const encodedServerName = encodeURIComponent(serverName);
-        const result = await apiDelete(`/servers/${encodedServerName}`);
+        const url = force ? `/servers/${encodedServerName}?force=true` : `/servers/${encodedServerName}`;
+        const result = await apiDelete(url);
 
         if (!result || !result.success) {
+          if (result?.code === 'SERVER_IN_USE') {
+            return { success: false, code: 'SERVER_IN_USE', groups: result.details?.groups ?? [] };
+          }
           setError(result?.message || t('server.deleteError', { serverName }));
-          return false;
+          return { success: false };
         }
 
         setRefreshKey((prevKey) => prevKey + 1);
-        return true;
+        return { success: true };
       } catch (err) {
         setError(t('errors.general') + ': ' + (err instanceof Error ? err.message : String(err)));
-        return false;
+        return { success: false };
       }
     },
     [t],

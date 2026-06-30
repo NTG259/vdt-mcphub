@@ -125,4 +125,8 @@ export class GroupDaoDbImpl implements GroupDao {
   async updateServerName(oldName: string, newName: string): Promise<number> {
     return await this.repository.updateServerName(oldName, newName);
   }
+
+  async removeServerFromAllGroups(serverName: string): Promise<number> {
+    return await this.repository.deleteAllByServerName(serverName);
+  }
 }

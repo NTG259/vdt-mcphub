@@ -709,8 +709,25 @@ export const deleteServer = async (req: Request, res: Response): Promise<void> =
       return;
     }
 
+    const force = req.query.force === 'true';
+    if (!force) {
+      const groups = await getGroupDao().findByServer(existingServer.name);
+      if (groups.length > 0) {
+        res.status(409).json({
+          success: false,
+          code: 'SERVER_IN_USE',
+          message: 'Server is used by one or more groups',
+          details: { groups: groups.map((g) => g.name) },
+        });
+        return;
+      }
+    }
+
     const result = await removeServer(existingServer.name);
     if (result.success) {
+      if (force) {
+        await getGroupDao().removeServerFromAllGroups(existingServer.name);
+      }
       notifyToolChanged();
       res.json({
         success: true,
