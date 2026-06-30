@@ -7,6 +7,8 @@ import { BearerKeyDao, BearerKeyDaoImpl } from './BearerKeyDao.js';
 import { ActivityDao } from './ActivityDao.js';
 import { BuiltinPromptDao, BuiltinPromptDaoImpl } from './BuiltinPromptDao.js';
 import { BuiltinResourceDao, BuiltinResourceDaoImpl } from './BuiltinResourceDao.js';
+import { TestSessionDao, TestSessionDaoMemImpl } from './TestSessionDao.js';
+import { SandboxLeaseDao, SandboxLeaseDaoMemImpl } from './SandboxLeaseDao.js';
 
 /**
  * DAO Factory interface for creating DAO instances
@@ -20,6 +22,8 @@ export interface DaoFactory {
   getBearerKeyDao(): BearerKeyDao;
   getBuiltinPromptDao(): BuiltinPromptDao;
   getBuiltinResourceDao(): BuiltinResourceDao;
+  getTestSessionDao(): TestSessionDao;
+  getSandboxLeaseDao(): SandboxLeaseDao;
   getActivityDao?(): ActivityDao; // Optional - only available in database mode
 }
 
@@ -37,6 +41,8 @@ export class JsonFileDaoFactory implements DaoFactory {
   private bearerKeyDao: BearerKeyDao | null = null;
   private builtinPromptDao: BuiltinPromptDao | null = null;
   private builtinResourceDao: BuiltinResourceDao | null = null;
+  private testSessionDao: TestSessionDao | null = null;
+  private sandboxLeaseDao: SandboxLeaseDao | null = null;
 
   /**
    * Get singleton instance
@@ -108,6 +114,20 @@ export class JsonFileDaoFactory implements DaoFactory {
     return this.builtinResourceDao;
   }
 
+  getTestSessionDao(): TestSessionDao {
+    if (!this.testSessionDao) {
+      this.testSessionDao = new TestSessionDaoMemImpl();
+    }
+    return this.testSessionDao;
+  }
+
+  getSandboxLeaseDao(): SandboxLeaseDao {
+    if (!this.sandboxLeaseDao) {
+      this.sandboxLeaseDao = new SandboxLeaseDaoMemImpl();
+    }
+    return this.sandboxLeaseDao;
+  }
+
   /**
    * Reset all cached DAO instances (useful for testing)
    */
@@ -120,6 +140,8 @@ export class JsonFileDaoFactory implements DaoFactory {
     this.bearerKeyDao = null;
     this.builtinPromptDao = null;
     this.builtinResourceDao = null;
+    this.testSessionDao = null;
+    this.sandboxLeaseDao = null;
   }
 }
 
@@ -194,6 +216,14 @@ export function getBuiltinPromptDao(): BuiltinPromptDao {
 
 export function getBuiltinResourceDao(): BuiltinResourceDao {
   return getDaoFactory().getBuiltinResourceDao();
+}
+
+export function getTestSessionDao(): TestSessionDao {
+  return getDaoFactory().getTestSessionDao();
+}
+
+export function getSandboxLeaseDao(): SandboxLeaseDao {
+  return getDaoFactory().getSandboxLeaseDao();
 }
 
 export function getActivityDao(): ActivityDao | undefined {

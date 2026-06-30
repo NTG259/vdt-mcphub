@@ -18,6 +18,8 @@ import { BearerKeyDaoDbImpl } from './BearerKeyDaoDbImpl.js';
 import { BuiltinPromptDaoDbImpl } from './BuiltinPromptDaoDbImpl.js';
 import { BuiltinResourceDaoDbImpl } from './BuiltinResourceDaoDbImpl.js';
 import { ActivityDao, ActivityDaoDbImpl } from './ActivityDao.js';
+import { TestSessionDao, TestSessionDaoDbImpl } from './TestSessionDao.js';
+import { SandboxLeaseDao, SandboxLeaseDaoDbImpl } from './SandboxLeaseDao.js';
 
 /**
  * Database-backed DAO factory implementation
@@ -33,6 +35,8 @@ export class DatabaseDaoFactory implements DaoFactory {
   private bearerKeyDao: BearerKeyDao | null = null;
   private builtinPromptDao: BuiltinPromptDao | null = null;
   private builtinResourceDao: BuiltinResourceDao | null = null;
+  private testSessionDao: TestSessionDao | null = null;
+  private sandboxLeaseDao: SandboxLeaseDao | null = null;
   private activityDao: ActivityDao | null = null;
 
   /**
@@ -105,6 +109,20 @@ export class DatabaseDaoFactory implements DaoFactory {
     return this.builtinResourceDao!;
   }
 
+  getTestSessionDao(): TestSessionDao {
+    if (!this.testSessionDao) {
+      this.testSessionDao = new TestSessionDaoDbImpl();
+    }
+    return this.testSessionDao!;
+  }
+
+  getSandboxLeaseDao(): SandboxLeaseDao {
+    if (!this.sandboxLeaseDao) {
+      this.sandboxLeaseDao = new SandboxLeaseDaoDbImpl();
+    }
+    return this.sandboxLeaseDao!;
+  }
+
   getActivityDao(): ActivityDao {
     if (!this.activityDao) {
       this.activityDao = new ActivityDaoDbImpl();
@@ -124,6 +142,8 @@ export class DatabaseDaoFactory implements DaoFactory {
     this.bearerKeyDao = null;
     this.builtinPromptDao = null;
     this.builtinResourceDao = null;
+    this.testSessionDao = null;
+    this.sandboxLeaseDao = null;
     this.activityDao = null;
   }
 }

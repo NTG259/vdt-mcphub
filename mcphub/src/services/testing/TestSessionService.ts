@@ -1,9 +1,5 @@
-import {
-  TestSessionDao,
-  TestSessionDaoDbImpl,
-  TestSessionDaoMemImpl,
-} from '../../dao/TestSessionDao.js';
-import { getBuiltinPromptDao, getBuiltinResourceDao } from '../../dao/index.js';
+import { TestSessionDao } from '../../dao/TestSessionDao.js';
+import { getBuiltinPromptDao, getBuiltinResourceDao, getTestSessionDao } from '../../dao/index.js';
 import { SandboxLeasePool } from '../sandbox/SandboxLeasePool.js';
 import { ModelCaller, ModelMessage } from './ModelCaller.js';
 import { ToolRunner } from './ToolRunner.js';
@@ -67,8 +63,6 @@ const BUILTIN_TOOLS = [
   },
 ];
 
-const useDb = process.env.USE_DB === 'true';
-
 function renderTemplate(template: string, args: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => args[key] ?? `{{${key}}}`);
 }
@@ -94,7 +88,7 @@ export class TestSessionService {
   private abortControllers = new Map<string, AbortController>();
 
   constructor() {
-    this.dao = useDb ? new TestSessionDaoDbImpl() : new TestSessionDaoMemImpl();
+    this.dao = getTestSessionDao();
     this.pool = SandboxLeasePool.getInstance();
   }
 

@@ -10,6 +10,8 @@ export * from './BearerKeyDao.js';
 export * from './ActivityDao.js';
 export * from './BuiltinPromptDao.js';
 export * from './BuiltinResourceDao.js';
+export * from './TestSessionDao.js';
+export * from './SandboxLeaseDao.js';
 
 // Export database implementations
 export * from './UserDaoDbImpl.js';
