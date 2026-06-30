@@ -8,6 +8,11 @@ import {
   deleteBuiltinResource,
 } from '@/services/builtinResourceService';
 
+export type DeleteResult =
+  | { success: true }
+  | { success: false; code: 'RESOURCE_IN_USE'; skills: string[] }
+  | { success: false; code?: string; message: string };
+
 export const useBuiltinResourceData = () => {
   const { t } = useTranslation();
   const [resources, setResources] = useState<BuiltinResource[]>([]);
@@ -58,16 +63,18 @@ export const useBuiltinResourceData = () => {
     }
   };
 
-  const removeResource = async (id: string) => {
-    try {
-      await deleteBuiltinResource(id);
+  const removeResource = async (id: string, force = false): Promise<DeleteResult> => {
+    const response = await deleteBuiltinResource(id, force);
+    if (response.success) {
       triggerRefresh();
       return { success: true };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : t('builtinResources.deleteError');
-      setError(message);
-      return { success: false, message };
     }
+    if (response.code === 'RESOURCE_IN_USE') {
+      return { success: false, code: 'RESOURCE_IN_USE', skills: response.details?.skills ?? [] };
+    }
+    const message = response.message || t('builtinResources.deleteError');
+    setError(message);
+    return { success: false, message };
   };
 
   useEffect(() => {

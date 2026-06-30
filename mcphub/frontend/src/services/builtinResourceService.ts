@@ -1,9 +1,8 @@
 import { BuiltinResource, ApiResponse } from '@/types';
 import { apiGet, apiPost, apiPut, apiDelete } from '../utils/fetchInterceptor';
 
-/**
- * Get all built-in resources
- */
+type DeleteResponse = ApiResponse & { code?: string; details?: { skills?: string[] } };
+
 export const getBuiltinResources = async (): Promise<BuiltinResource[]> => {
   const response: ApiResponse<BuiltinResource[]> = await apiGet('/resources');
   if (!response.success) {
@@ -12,9 +11,6 @@ export const getBuiltinResources = async (): Promise<BuiltinResource[]> => {
   return response.data || [];
 };
 
-/**
- * Get a single built-in resource by ID
- */
 export const getBuiltinResourceById = async (id: string): Promise<BuiltinResource> => {
   const response: ApiResponse<BuiltinResource> = await apiGet(`/resources/${id}`);
   if (!response.success) {
@@ -23,9 +19,6 @@ export const getBuiltinResourceById = async (id: string): Promise<BuiltinResourc
   return response.data!;
 };
 
-/**
- * Create a new built-in resource
- */
 export const createBuiltinResource = async (
   resource: Omit<BuiltinResource, 'id'>,
 ): Promise<BuiltinResource> => {
@@ -36,9 +29,6 @@ export const createBuiltinResource = async (
   return response.data!;
 };
 
-/**
- * Update an existing built-in resource
- */
 export const updateBuiltinResource = async (
   id: string,
   resource: Partial<BuiltinResource>,
@@ -50,12 +40,7 @@ export const updateBuiltinResource = async (
   return response.data!;
 };
 
-/**
- * Delete a built-in resource
- */
-export const deleteBuiltinResource = async (id: string): Promise<void> => {
-  const response: ApiResponse = await apiDelete(`/resources/${id}`);
-  if (!response.success) {
-    throw new Error(response.message || 'Failed to delete built-in resource');
-  }
+export const deleteBuiltinResource = async (id: string, force = false): Promise<DeleteResponse> => {
+  const url = force ? `/resources/${id}?force=true` : `/resources/${id}`;
+  return await apiDelete(url);
 };

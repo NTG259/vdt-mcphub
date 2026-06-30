@@ -297,6 +297,7 @@ const ResourcesPage: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingResource, setEditingResource] = useState<BuiltinResource | null>(null);
   const [resourceToDelete, setResourceToDelete] = useState<BuiltinResource | null>(null);
+  const [forceDeleteData, setForceDeleteData] = useState<{ resource: BuiltinResource; skills: string[] } | null>(null);
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [filterType, setFilterType] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -345,10 +346,20 @@ const ResourcesPage: React.FC = () => {
   };
 
   const handleConfirmDelete = async () => {
-    if (resourceToDelete) {
-      await removeResource(resourceToDelete.id);
+    if (!resourceToDelete) return;
+    const result = await removeResource(resourceToDelete.id);
+    if (result.success) {
+      setResourceToDelete(null);
+    } else if (!result.success && result.code === 'RESOURCE_IN_USE') {
+      setForceDeleteData({ resource: resourceToDelete, skills: result.skills });
       setResourceToDelete(null);
     }
+  };
+
+  const handleForceDelete = async () => {
+    if (!forceDeleteData) return;
+    await removeResource(forceDeleteData.resource.id, true);
+    setForceDeleteData(null);
   };
 
   return (
@@ -661,6 +672,67 @@ const ResourcesPage: React.FC = () => {
         })}
         variant="danger"
       />
+
+      {/* Force delete dialog — shown when resource is in use by prompts */}
+      {forceDeleteData && (
+        <div
+          className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setForceDeleteData(null); }}
+        >
+          <div className="hub-card max-w-md w-full" role="dialog" aria-modal="true">
+            <div className="p-6">
+              <div className="flex items-start gap-3">
+                <div className="flex-shrink-0">
+                  <svg className="w-6 h-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+                  </svg>
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-2">
+                    {t('builtinResources.confirmDelete')}
+                  </h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+                    {t('builtinResources.deleteInUseWarning', {
+                      name: forceDeleteData.resource.name || forceDeleteData.resource.uri,
+                    })}
+                  </p>
+                  <div
+                    className="rounded-lg border mb-3"
+                    style={{
+                      borderColor: 'var(--hub-line)',
+                      background: 'var(--hub-bg-2)',
+                      padding: '8px 12px',
+                    }}
+                  >
+                    <p className="text-xs font-medium mb-1.5" style={{ color: 'var(--hub-ink-2)' }}>
+                      {t('builtinResources.referencedBySkills')}
+                    </p>
+                    <ul className="space-y-0.5">
+                      {forceDeleteData.skills.map((skill) => (
+                        <li key={skill} className="flex items-center gap-1.5 text-sm" style={{ color: 'var(--hub-ink)' }}>
+                          <span className="w-1.5 h-1.5 rounded-full bg-red-400 flex-shrink-0" />
+                          <span className="hub-mono">{skill}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <p className="text-xs" style={{ color: 'var(--hub-ink-3)' }}>
+                    {t('builtinResources.deleteInUseNote')}
+                  </p>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 mt-5">
+                <button className="hub-btn" onClick={() => setForceDeleteData(null)}>
+                  {t('common.cancel')}
+                </button>
+                <button className="hub-btn danger" onClick={handleForceDelete}>
+                  {t('builtinResources.deleteAnyway')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

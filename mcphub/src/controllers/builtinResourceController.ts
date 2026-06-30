@@ -216,15 +216,18 @@ export const deleteBuiltinResource = async (req: Request, res: Response): Promis
       return;
     }
 
-    const usingSkills = await findSkillsUsingUri(existing.uri);
-    if (usingSkills.length > 0) {
-      res.status(409).json({
-        success: false,
-        code: 'RESOURCE_IN_USE',
-        message: 'Resource is referenced by one or more skills',
-        details: { skills: usingSkills },
-      });
-      return;
+    const force = req.query.force === 'true';
+    if (!force) {
+      const usingSkills = await findSkillsUsingUri(existing.uri);
+      if (usingSkills.length > 0) {
+        res.status(409).json({
+          success: false,
+          code: 'RESOURCE_IN_USE',
+          message: 'Resource is referenced by one or more skills',
+          details: { skills: usingSkills },
+        });
+        return;
+      }
     }
 
     await getBuiltinResourceDao().delete(id);
