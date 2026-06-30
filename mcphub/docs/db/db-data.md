@@ -82,6 +82,69 @@ Ví dụ bản ghi sau khi tạo:
 }
 ```
 
+## MCP Servers mặc định
+
+Ba server mẫu lấy từ `mcp_settings.json`. Insert sau bước `users` vì cột `owner` có FK → `users.id`.
+
+```sql
+-- playwright (headless browser automation)
+INSERT INTO servers (id, name, type, command, args, enabled, visibility)
+VALUES (
+  gen_random_uuid(),
+  'playwright',
+  'stdio',
+  'npx',
+  '["@playwright/mcp@latest","--headless"]',
+  true,
+  'public'
+)
+ON CONFLICT (name) DO NOTHING;
+
+-- fetch (HTTP fetch via uvx)
+INSERT INTO servers (id, name, type, command, args, enabled, visibility)
+VALUES (
+  gen_random_uuid(),
+  'fetch',
+  'stdio',
+  'uvx',
+  '["mcp-server-fetch"]',
+  true,
+  'public'
+)
+ON CONFLICT (name) DO NOTHING;
+
+-- slack (cần cập nhật env vars sau khi seed)
+INSERT INTO servers (id, name, type, command, args, env, enabled, visibility)
+VALUES (
+  gen_random_uuid(),
+  'slack',
+  'stdio',
+  'npx',
+  '["-y","@modelcontextprotocol/server-slack"]',
+  '{"SLACK_BOT_TOKEN":"your-bot-token","SLACK_TEAM_ID":"your-team-id"}',
+  false,
+  'private'
+)
+ON CONFLICT (name) DO NOTHING;
+```
+
+> **Lưu ý**: `args` và `env` lưu dưới dạng JSON text (cột `simple-json` của TypeORM). Giá trị truyền vào phải là chuỗi JSON hợp lệ.
+
+## Sandbox Leases mặc định
+
+```sql
+INSERT INTO sandbox_leases (id, provider, "containerName", status, "updatedAt", "lastResetAt")
+VALUES (
+  'lease-01',
+  'lxd',
+  'mcphub-sandbox-01',
+  'available',
+  NOW(),
+  NOW()
+)
+ON CONFLICT (id) DO NOTHING;
+```
+
 ## SQL seed (PostgreSQL)
 
 Dùng khi muốn seed thủ công thay vì để app tự init:
@@ -128,12 +191,14 @@ Do có FK constraint, cần insert theo thứ tự:
 2. `system_config`
 3. `servers`
 4. `groups`
-5. `bearer_keys`
-6. `user_configs`
-7. `builtin_prompts`
-8. `builtin_resources`
-9. `sandbox_leases` (chưa có `test_session_id`)
-10. `test_sessions`
-11. Cập nhật `sandbox_leases.test_session_id` nếu cần liên kết ngược
+5. `group_servers` — cần `groups.id` và `servers.name` đều tồn tại trước (FK cả hai chiều)
+6. `bearer_keys`
+7. `user_configs`
+8. `builtin_prompts`
+9. `builtin_resources`
+10. `builtin_prompt_resources` — cần `builtin_prompts.id` và `builtin_resources.id`
+11. `sandbox_leases` (chưa có `test_session_id`)
+12. `test_sessions`
+13. Cập nhật `sandbox_leases.test_session_id` nếu cần liên kết ngược
 
-`activities` và `builtin_prompts`/`builtin_resources` không có FK, có thể insert bất kỳ lúc nào.
+`activities` không có FK, có thể insert bất kỳ lúc nào.

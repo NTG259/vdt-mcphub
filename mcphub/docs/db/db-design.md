@@ -12,7 +12,7 @@ users ◄──────────────────── servers   
   └── user_configs (1-1 qua username, soft ref)
 
 groups ◄─────────────────── group_servers (group_id → id, CASCADE)
-  │                            soft ref → servers.name (không FK)
+  │                            server_name → servers.name (CASCADE DELETE/UPDATE)
   │                            lưu tools/prompts/resources được chọn
   │
   └──────────────────────── test_sessions (group_id → id, CASCADE)
@@ -316,6 +316,7 @@ Activity log không có FK để bảo toàn lịch sử ngay cả khi server, u
 | FK_groups_owner | groups | owner | users.id | SET NULL |
 | FK_bearer_keys_owner | bearer_keys | owner | users.id | SET NULL |
 | FK_group_servers_group | group_servers | group_id | groups.id | CASCADE |
+| FK_group_servers_server | group_servers | server_name | servers.name | CASCADE DELETE / CASCADE UPDATE |
 | FK_bpr_prompt | builtin_prompt_resources | prompt_id | builtin_prompts.id | CASCADE |
 | FK_bpr_resource | builtin_prompt_resources | resource_id | builtin_resources.id | CASCADE |
 | FK_test_sessions_group_id | test_sessions | group_id | groups.id | CASCADE |
