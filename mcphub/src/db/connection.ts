@@ -1,6 +1,7 @@
 import 'reflect-metadata'; // Ensure reflect-metadata is imported here too
 import { DataSource, DataSourceOptions } from 'typeorm';
 import entities from './entities/index.js';
+import { InitialSchema1751241600000 } from './migrations/1751241600000-InitialSchema.js';
 import { registerPostgresVectorType } from './types/postgresVectorType.js';
 import { isRetryableDbError } from '../utils/dbRetry.js';
 
@@ -42,7 +43,10 @@ const getDefaultConfig = async (): Promise<DataSourceOptions> => {
   return {
     type: 'postgres',
     url: process.env.DB_URL || '',
-    synchronize: true,
+    synchronize: false,
+    migrationsRun: true,
+    migrations: [InitialSchema1751241600000],
+    migrationsTableName: 'migrations',
     entities: entities,
     // Connection pool configuration for better resilience
     extra: {
