@@ -27,16 +27,16 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       arguments: entity.arguments,
       enabled: entity.enabled,
       type: entity.type as BuiltinPromptModel['type'],
-      resources: entity.resources?.map((r) => r.id),
+      resources: entity.resources?.map((r) => r.uri),
       tags: entity.tags,
     };
   }
 
-  private async resolveResourceEntities(ids?: string[]): Promise<BuiltinResource[]> {
-    if (!ids || ids.length === 0) return [];
+  private async resolveResourceEntities(uris?: string[]): Promise<BuiltinResource[]> {
+    if (!uris || uris.length === 0) return [];
     return await getAppDataSource()
       .getRepository(BuiltinResource)
-      .findBy({ id: In(ids) });
+      .findBy({ uri: In(uris) });
   }
 
   async findAll(): Promise<BuiltinPromptModel[]> {
