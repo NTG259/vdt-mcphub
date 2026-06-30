@@ -20,10 +20,10 @@ export class TestSession {
   @Column({ type: 'varchar', length: 255, name: 'skill_name' })
   skillName: string;
 
-  @Column({ type: 'varchar', length: 36, name: 'group_id' })
+  @Column({ type: 'uuid', name: 'group_id' })
   groupId: string;
 
-  @Column({ type: 'varchar', length: 36, nullable: true, name: 'sandbox_lease_id' })
+  @Column({ type: 'uuid', nullable: true, name: 'sandbox_lease_id' })
   sandboxLeaseId?: string;
 
   @Column({ type: 'varchar', length: 32, nullable: true, name: 'sandbox_provider' })

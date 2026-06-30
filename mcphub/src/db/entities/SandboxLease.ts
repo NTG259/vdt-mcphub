@@ -23,7 +23,7 @@ export class SandboxLease {
   @Column({ type: 'varchar', length: 32, default: 'available' })
   status: string;
 
-  @Column({ type: 'varchar', length: 36, nullable: true, name: 'test_session_id' })
+  @Column({ type: 'uuid', nullable: true, name: 'test_session_id' })
   testSessionId?: string;
 
   @Column({ type: 'timestamp', nullable: true, name: 'leased_at' })
