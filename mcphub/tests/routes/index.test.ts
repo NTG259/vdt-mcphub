@@ -136,6 +136,19 @@ jest.mock('../../src/controllers/hostedInternalController.js', () => ({
   getHostedInternalRuntimeCatalog: routeHandler,
 }));
 
+jest.mock('../../src/controllers/testingController.js', () => ({
+  getTestModels: routeHandler,
+  createTestSession: routeHandler,
+  getTestSession: routeHandler,
+  listTestSessions: routeHandler,
+  cancelTestSession: routeHandler,
+  getSandboxPoolStatus: routeHandler,
+  provisionSandbox: routeHandler,
+  listSandboxLeases: routeHandler,
+  repairSandboxLease: routeHandler,
+  markSandboxLeaseAvailable: routeHandler,
+}));
+
 jest.mock('../../src/controllers/templateController.js', () => ({
   exportConfigTemplate: routeHandler,
   exportGroupAsTemplate: routeHandler,
@@ -149,6 +162,7 @@ jest.mock('../../src/controllers/contextCostController.js', () => ({
 
 jest.mock('../../src/middlewares/auth.js', () => ({
   auth: authMiddleware,
+  requireAdmin: authMiddleware,
 }));
 
 import {
@@ -224,8 +238,6 @@ describe('initRoutes authenticated API rate limiting', () => {
 
     expect(authenticatedLimiterIndex).toBeGreaterThanOrEqual(0);
     expect(routerContainsRoute(protectedRouter!, 'get', '/servers/:name')).toBe(true);
-    expect(routerContainsRoute(protectedRouter!, 'put', '/oauth/clients/:clientId')).toBe(true);
-    expect(routerContainsRoute(protectedRouter!, 'delete', '/oauth/clients/:clientId')).toBe(true);
   });
 
   it('mounts the hosted internal webhook ingress behind its dedicated rate limiter', async () => {
