@@ -187,7 +187,6 @@ export interface McpSettings {
   bearerKeys?: BearerKey[]; // Bearer authentication keys (multi-key configuration)
   prompts?: BuiltinPrompt[]; // Built-in configuration-driven prompt templates
   resources?: BuiltinResource[]; // Built-in configuration-driven static resources
-  sandboxLeases?: ISandboxLease[]; // Pre-provisioned LXD container pool entries
 }
 
 // Proxychains4 configuration for STDIO servers (Linux/macOS only)
