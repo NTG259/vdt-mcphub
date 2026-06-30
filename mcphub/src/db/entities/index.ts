@@ -1,6 +1,7 @@
 import User from './User.js';
 import Server from './Server.js';
 import Group from './Group.js';
+import GroupServer from './GroupServer.js';
 import SystemConfig from './SystemConfig.js';
 import UserConfig from './UserConfig.js';
 import BearerKey from './BearerKey.js';
@@ -15,6 +16,7 @@ export default [
   User,
   Server,
   Group,
+  GroupServer,
   SystemConfig,
   UserConfig,
   BearerKey,
@@ -30,6 +32,7 @@ export {
   User,
   Server,
   Group,
+  GroupServer,
   SystemConfig,
   UserConfig,
   BearerKey,

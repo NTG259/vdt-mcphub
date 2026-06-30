@@ -104,12 +104,17 @@ export async function migrateToDatabase(): Promise<boolean> {
       for (const group of settings.groups) {
         const exists = await groupRepo.existsByName(group.name);
         if (!exists) {
-          await groupRepo.create({
-            name: group.name,
-            description: group.description,
-            servers: Array.isArray(group.servers) ? group.servers : [],
-            owner: group.owner,
-          });
+          const rawServers = Array.isArray(group.servers) ? group.servers : [];
+          await groupRepo.create(
+            { name: group.name, description: group.description, owner: group.owner },
+            rawServers.map((s: any, idx: number) => ({
+              serverName: typeof s === 'string' ? s : s.name,
+              position: idx,
+              tools: typeof s === 'string' || !s.tools || s.tools === 'all' ? null : s.tools,
+              prompts: typeof s === 'string' || !s.prompts || s.prompts === 'all' ? null : s.prompts,
+              resources: typeof s === 'string' || !s.resources || s.resources === 'all' ? null : s.resources,
+            })),
+          );
           console.log(`  - Created group: ${group.name}`);
         } else {
           console.log(`  - Group already exists: ${group.name}`);

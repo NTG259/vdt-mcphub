@@ -4,11 +4,10 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  OneToMany,
 } from 'typeorm';
+import { GroupServer } from './GroupServer.js';
 
-/**
- * Group entity for database storage
- */
 @Entity({ name: 'groups' })
 export class Group {
   @PrimaryGeneratedColumn('uuid')
@@ -20,8 +19,8 @@ export class Group {
   @Column({ type: 'text', nullable: true })
   description?: string;
 
-  @Column({ type: 'simple-json' })
-  servers: Array<string | { name: string; tools?: string[] | 'all' }>;
+  @OneToMany(() => GroupServer, (gs) => gs.group, { eager: true, cascade: true })
+  groupServers: GroupServer[];
 
   @Column({ type: 'uuid', nullable: true })
   owner?: string;

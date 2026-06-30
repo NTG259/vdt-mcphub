@@ -1,94 +1,131 @@
-import { Repository } from 'typeorm';
+import { DeepPartial, In, Repository } from 'typeorm';
 import { Group } from '../entities/Group.js';
+import { GroupServer } from '../entities/GroupServer.js';
 import { getAppDataSource } from '../connection.js';
 
-/**
- * Repository for Group entity
- */
+export type GsInput = {
+  serverName: string;
+  position: number;
+  tools?: string[] | null;
+  prompts?: string[] | null;
+  resources?: string[] | null;
+};
+
 export class GroupRepository {
   private repository: Repository<Group>;
+  private gsRepository: Repository<GroupServer>;
 
   constructor() {
     this.repository = getAppDataSource().getRepository(Group);
+    this.gsRepository = getAppDataSource().getRepository(GroupServer);
   }
 
-  /**
-   * Find all groups
-   */
   async findAll(): Promise<Group[]> {
     return await this.repository.find({ order: { createdAt: 'ASC' } });
   }
 
-  /**
-   * Find group by ID
-   */
   async findById(id: string): Promise<Group | null> {
     return await this.repository.findOne({ where: { id } });
   }
 
-  /**
-   * Find group by name
-   */
   async findByName(name: string): Promise<Group | null> {
     return await this.repository.findOne({ where: { name } });
   }
 
-  /**
-   * Create a new group
-   */
-  async create(group: Omit<Group, 'id' | 'createdAt' | 'updatedAt'>): Promise<Group> {
-    const newGroup = this.repository.create(group);
-    return await this.repository.save(newGroup);
+  async findByOwner(owner: string): Promise<Group[]> {
+    return await this.repository.find({ where: { owner }, order: { createdAt: 'ASC' } });
   }
 
-  /**
-   * Update an existing group
-   */
-  async update(id: string, groupData: Partial<Group>): Promise<Group | null> {
-    const group = await this.findById(id);
-    if (!group) {
-      return null;
+  async findByServer(serverName: string): Promise<Group[]> {
+    const rows = await this.gsRepository
+      .createQueryBuilder('gs')
+      .select('gs.group_id', 'groupId')
+      .where('gs.server_name = :serverName', { serverName })
+      .getRawMany<{ groupId: string }>();
+
+    if (rows.length === 0) return [];
+    return this.repository.findBy({ id: In(rows.map((r) => r.groupId)) });
+  }
+
+  async create(
+    group: Omit<Group, 'id' | 'createdAt' | 'updatedAt' | 'groupServers'>,
+    servers: GsInput[] = [],
+  ): Promise<Group> {
+    const newGroup = this.repository.create(group as DeepPartial<Group>);
+    const saved = await this.repository.save(newGroup);
+    if (servers.length > 0) {
+      await this.gsRepository.save(
+        servers.map((s) => this.gsRepository.create({ groupId: saved.id, ...s })),
+      );
     }
-    const updated = this.repository.merge(group, groupData);
-    return await this.repository.save(updated);
+    return (await this.findById(saved.id))!;
   }
 
-  /**
-   * Delete a group
-   */
+  async update(
+    id: string,
+    groupData: Partial<Omit<Group, 'groupServers'>>,
+    servers?: GsInput[],
+  ): Promise<Group | null> {
+    const group = await this.findById(id);
+    if (!group) return null;
+    this.repository.merge(group, groupData as any);
+    await this.repository.save(group);
+    if (servers !== undefined) {
+      await this.gsRepository.delete({ groupId: id });
+      if (servers.length > 0) {
+        await this.gsRepository.save(
+          servers.map((s) => this.gsRepository.create({ groupId: id, ...s })),
+        );
+      }
+    }
+    return this.findById(id);
+  }
+
   async delete(id: string): Promise<boolean> {
     const result = await this.repository.delete({ id });
     return (result.affected ?? 0) > 0;
   }
 
-  /**
-   * Check if group exists by ID
-   */
   async exists(id: string): Promise<boolean> {
-    const count = await this.repository.count({ where: { id } });
-    return count > 0;
+    return (await this.repository.count({ where: { id } })) > 0;
   }
 
-  /**
-   * Check if group exists by name
-   */
   async existsByName(name: string): Promise<boolean> {
-    const count = await this.repository.count({ where: { name } });
-    return count > 0;
+    return (await this.repository.count({ where: { name } })) > 0;
   }
 
-  /**
-   * Count total groups
-   */
   async count(): Promise<number> {
     return await this.repository.count();
   }
 
-  /**
-   * Find groups by owner
-   */
-  async findByOwner(owner: string): Promise<Group[]> {
-    return await this.repository.find({ where: { owner }, order: { createdAt: 'ASC' } });
+  async addServerToGroup(groupId: string, serverName: string, gsInput?: Partial<GsInput>): Promise<void> {
+    const existing = await this.gsRepository.findOne({ where: { groupId, serverName } });
+    if (existing) return;
+    const position = await this.gsRepository.count({ where: { groupId } });
+    await this.gsRepository.save(
+      this.gsRepository.create({
+        groupId,
+        serverName,
+        position,
+        tools: gsInput?.tools ?? null,
+        prompts: gsInput?.prompts ?? null,
+        resources: gsInput?.resources ?? null,
+      }),
+    );
+  }
+
+  async removeServerFromGroup(groupId: string, serverName: string): Promise<void> {
+    await this.gsRepository.delete({ groupId, serverName });
+  }
+
+  async updateServerName(oldName: string, newName: string): Promise<number> {
+    const result = await this.gsRepository
+      .createQueryBuilder()
+      .update()
+      .set({ serverName: newName })
+      .where('server_name = :oldName', { oldName })
+      .execute();
+    return result.affected ?? 0;
   }
 }
 
