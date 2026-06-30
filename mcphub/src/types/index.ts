@@ -401,7 +401,7 @@ export interface BuiltinPrompt {
   arguments?: PromptArgument[]; // Argument definitions matching placeholders
   enabled?: boolean; // Whether this prompt is active (default: true)
   type?: 'skill' | 'template'; // Discriminator: 'skill' for agent skills, 'template' for legacy prompts
-  resources?: string[]; // Resource URIs this skill references (one-way link)
+  resources?: string[]; // Resource IDs (UUIDs) this skill references — stored in junction table builtin_prompt_resources in DB mode
   tags?: string[]; // Categorization tags (lowercased, trimmed, deduplicated)
 }
 

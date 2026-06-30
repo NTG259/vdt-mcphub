@@ -4,7 +4,10 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToMany,
+  JoinTable,
 } from 'typeorm';
+import { BuiltinResource } from './BuiltinResource.js';
 
 /**
  * Built-in prompt entity for database storage
@@ -40,8 +43,13 @@ export class BuiltinPrompt {
   @Column({ type: 'varchar', length: 32, nullable: true })
   type?: string;
 
-  @Column({ type: 'simple-json', nullable: true })
-  resources?: string[];
+  @ManyToMany(() => BuiltinResource, { eager: true })
+  @JoinTable({
+    name: 'builtin_prompt_resources',
+    joinColumn: { name: 'prompt_id', referencedColumnName: 'id' },
+    inverseJoinColumn: { name: 'resource_id', referencedColumnName: 'id' },
+  })
+  resources?: BuiltinResource[];
 
   @Column({ type: 'simple-json', nullable: true })
   tags?: string[];

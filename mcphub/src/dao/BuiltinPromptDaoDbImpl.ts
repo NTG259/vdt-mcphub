@@ -1,6 +1,9 @@
+import { In } from 'typeorm';
 import { BuiltinPromptDao } from './BuiltinPromptDao.js';
 import { BuiltinPrompt as BuiltinPromptModel } from '../types/index.js';
 import { BuiltinPromptRepository } from '../db/repositories/BuiltinPromptRepository.js';
+import { getAppDataSource } from '../db/connection.js';
+import { BuiltinResource } from '../db/entities/BuiltinResource.js';
 
 /**
  * Database-backed BuiltinPrompt DAO implementation.
@@ -24,9 +27,16 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       arguments: entity.arguments,
       enabled: entity.enabled,
       type: entity.type as BuiltinPromptModel['type'],
-      resources: entity.resources,
+      resources: entity.resources?.map((r) => r.id),
       tags: entity.tags,
     };
+  }
+
+  private async resolveResourceEntities(ids?: string[]): Promise<BuiltinResource[]> {
+    if (!ids || ids.length === 0) return [];
+    return await getAppDataSource()
+      .getRepository(BuiltinResource)
+      .findBy({ id: In(ids) });
   }
 
   async findAll(): Promise<BuiltinPromptModel[]> {
@@ -55,6 +65,8 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       throw new Error(`Builtin prompt with name '${data.name}' already exists`);
     }
 
+    const resourceEntities = await this.resolveResourceEntities(data.resources);
+
     const entity = await this.repository.create({
       name: data.name,
       title: data.title,
@@ -63,7 +75,7 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       arguments: data.arguments,
       enabled: data.enabled !== undefined ? data.enabled : true,
       type: data.type,
-      resources: data.resources,
+      resources: resourceEntities,
       tags: data.tags,
     } as any);
 
@@ -84,9 +96,13 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
     }
 
     const updatePayload: Record<string, unknown> = {};
-    for (const key of ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'resources', 'tags'] as const) {
+    for (const key of ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'tags'] as const) {
       if ((data as any)[key] === undefined) continue;
       updatePayload[key] = (data as any)[key] === null ? null : (data as any)[key];
+    }
+
+    if (data.resources !== undefined) {
+      updatePayload['resources'] = await this.resolveResourceEntities(data.resources ?? []);
     }
 
     const updated = await this.repository.update(id, updatePayload as any);
