@@ -89,9 +89,8 @@ export const createNewGroup = async (req: Request, res: Response): Promise<void>
 
     const serverList = Array.isArray(servers) ? servers : [];
 
-    // Set owner property - use current user's username, default to 'admin'
     const currentUser = (req as any).user;
-    const owner = currentUser?.username || 'admin';
+    const owner = currentUser?.id;
 
     const newGroup = await createGroup(name, description, serverList, owner);
     if (!newGroup) {

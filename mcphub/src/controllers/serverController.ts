@@ -42,6 +42,7 @@ type DescribableConfig = Record<string, { enabled: boolean; description?: string
 type ServerRecord = ServerConfig & { name: string };
 
 type RequestUser = {
+  id?: string;
   username: string;
   isAdmin?: boolean;
 };
@@ -59,7 +60,7 @@ const canAccessServer = (user: RequestUser | null, server: ServerRecord): boolea
     return true;
   }
 
-  return server.owner === user.username;
+  return server.owner === user.id;
 };
 
 const isPrivilegedServerConfig = (config: ServerConfig): boolean => {
@@ -130,11 +131,11 @@ const assignServerOwner = (
   }
 
   if (currentUser.isAdmin) {
-    config.owner = config.owner || existingOwner || currentUser.username;
+    config.owner = config.owner || existingOwner || currentUser.id;
     return;
   }
 
-  config.owner = currentUser.username;
+  config.owner = currentUser.id;
 };
 
 const clearDescriptionOverride = (
@@ -240,7 +241,7 @@ export const getAllServers = async (req: Request, res: Response): Promise<void> 
       const serverDao = getServerDao();
       const paginatedResult = isAdmin
         ? await serverDao.findAllPaginated(page, limit)
-        : await serverDao.findVisibleToUserPaginated(currentUser!.username, page, limit);
+        : await serverDao.findVisibleToUserPaginated(currentUser!.id!, page, limit);
 
       // Get runtime info for paginated servers
       serversInfo = await getServersInfo(page, limit, currentUser);
@@ -340,7 +341,7 @@ export const getAllSettings = async (req: Request, res: Response): Promise<void>
                 },
               },
               bearerKeys: settings.bearerKeys?.filter(
-                (key) => key.kind === 'user' && key.owner === getRequestUser(req)?.username,
+                (key) => key.kind === 'user' && key.owner === getRequestUser(req)?.id,
               ),
             },
       ),
@@ -587,7 +588,7 @@ export const batchCreateServers = async (req: Request, res: Response): Promise<v
 
     // Get current user for owner field
     const currentUser = getRequestUser(req);
-    const defaultOwner = currentUser?.username || 'admin';
+    const defaultOwner = currentUser?.id;
 
     for (const server of servers) {
       const { name, config } = server;

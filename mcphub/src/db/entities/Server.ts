@@ -41,7 +41,7 @@ export class Server {
   @Column({ type: 'boolean', default: true })
   enabled: boolean;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
+  @Column({ type: 'uuid', nullable: true })
   owner?: string;
 
   // Per-server visibility for non-admin users.

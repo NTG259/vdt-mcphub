@@ -61,6 +61,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     // Generate JWT token
     const payload = {
       user: {
+        id: user.id,
         username: user.username,
         isAdmin: user.isAdmin || false,
       },
@@ -124,6 +125,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     // Generate JWT token
     const payload = {
       user: {
+        id: newUser.id,
         username: newUser.username,
         isAdmin: newUser.isAdmin || false,
       },

@@ -107,7 +107,8 @@ export const auth = async (req: Request, res: Response, next: NextFunction): Pro
 
   if (matchingBearerKey) {
     (req as any).user = {
-      username: matchingBearerKey.owner || 'system',
+      id: matchingBearerKey.owner || null,
+      username: 'system',
       isAdmin: true,
     };
     (req as any).bearerKey = matchingBearerKey;

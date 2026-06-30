@@ -108,14 +108,14 @@ export class ServerRepository {
    * Find servers visible to a non-admin user with pagination.
    */
   async findVisibleToUserPaginated(
-    username: string,
+    userId: string,
     page: number,
     limit: number,
   ): Promise<{ data: Server[]; total: number }> {
     const skip = (page - 1) * limit;
     const [data, total] = await this.repository
       .createQueryBuilder('server')
-      .where('server.owner = :username', { username })
+      .where('server.owner = :userId', { userId })
       .orWhere('server.visibility = :visibility', { visibility: 'public' })
       .orderBy('server.enabled', 'DESC')
       .addOrderBy('server.createdAt', 'ASC')

@@ -253,7 +253,7 @@ Khi một user bị xóa, cột `owner` trên server/group/bearer_key được s
 - Admin có thể tiếp quản hoặc reassign các tài nguyên mồ côi (`owner IS NULL`) mà không bị gián đoạn dịch vụ.
 - Các MCP client đang kết nối qua group tiếp tục hoạt động bình thường.
 
-Lý do dùng `username` thay vì `user.id`: đảm bảo tương thích với chế độ JSON file (không có UUID), đồng thời username dễ đọc trong log/config.
+Cột `owner` lưu `users.id` (UUID) — FK thật sự. JWT payload chứa cả `id` lẫn `username`; controllers dùng `user.id` khi set/so sánh owner. API vẫn nhận username ở body (ví dụ khi admin tạo bearer key cho người khác), controller tự convert sang UUID trước khi lưu.
 
 Trong DB mode, user được tạo qua seed SQL hoặc API (`POST /api/users`), không đọc từ `mcp_settings.json`.
 
@@ -284,9 +284,9 @@ Activity log không có FK để bảo toàn lịch sử ngay cả khi server, u
 
 | Constraint | Bảng | Cột | Tham chiếu | On Delete |
 |---|---|---|---|---|
-| FK_servers_owner | servers | owner | users.username | SET NULL |
-| FK_groups_owner | groups | owner | users.username | SET NULL |
-| FK_bearer_keys_owner | bearer_keys | owner | users.username | SET NULL |
+| FK_servers_owner | servers | owner | users.id | SET NULL |
+| FK_groups_owner | groups | owner | users.id | SET NULL |
+| FK_bearer_keys_owner | bearer_keys | owner | users.id | SET NULL |
 | FK_bpr_prompt | builtin_prompt_resources | prompt_id | builtin_prompts.id | CASCADE |
 | FK_bpr_resource | builtin_prompt_resources | resource_id | builtin_resources.id | CASCADE |
 | FK_test_sessions_group_id | test_sessions | group_id | groups.id | CASCADE |
@@ -296,7 +296,7 @@ Activity log không có FK để bảo toàn lịch sử ngay cả khi server, u
 ## Lưu ý thiết kế
 
 - **Xóa user không xóa server/group**: FK owner dùng `SET NULL` — dữ liệu cấu hình được bảo toàn, chỉ mất thông tin "ai sở hữu". Admin có thể reassign tài nguyên mồ côi (`owner IS NULL`) sau đó.
-- **Owner dùng username, không dùng user ID**: để đảm bảo tương thích với chế độ JSON file (không có UUID).
+- **Owner dùng `users.id` (UUID)**: quan hệ thật sự với FK; dữ liệu được seed qua SQL hoặc API, không phụ thuộc mcp_settings.json.
 - **Group ↔ Server là soft ref**: group lưu tên server dạng string, không phải FK. Cho phép tắt/xóa server mà không ảnh hưởng cấu hình group.
 - **`simple-json` = `text` trong PostgreSQL**: TypeORM serialize/deserialize tự động, nhưng không thể query bên trong.
 - **activities không có FK**: log lịch sử cần bảo toàn ngay cả khi server/user bị xóa.

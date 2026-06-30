@@ -4,6 +4,7 @@ import entities from './entities/index.js';
 import { InitialSchema1751241600000 } from './migrations/1751241600000-InitialSchema.js';
 import { AddForeignKeys1751241700000 } from './migrations/1751241700000-AddForeignKeys.js';
 import { BuiltinPromptResourcesJunction1751241800000 } from './migrations/1751241800000-BuiltinPromptResourcesJunction.js';
+import { OwnerUuid1751241900000 } from './migrations/1751241900000-OwnerUuid.js';
 import { registerPostgresVectorType } from './types/postgresVectorType.js';
 import { isRetryableDbError } from '../utils/dbRetry.js';
 
@@ -47,7 +48,7 @@ const getDefaultConfig = async (): Promise<DataSourceOptions> => {
     url: process.env.DB_URL || '',
     synchronize: false,
     migrationsRun: true,
-    migrations: [InitialSchema1751241600000, AddForeignKeys1751241700000, BuiltinPromptResourcesJunction1751241800000],
+    migrations: [InitialSchema1751241600000, AddForeignKeys1751241700000, BuiltinPromptResourcesJunction1751241800000, OwnerUuid1751241900000],
     migrationsTableName: 'migrations',
     entities: entities,
     // Connection pool configuration for better resilience

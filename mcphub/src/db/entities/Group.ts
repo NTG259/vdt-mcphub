@@ -23,7 +23,7 @@ export class Group {
   @Column({ type: 'simple-json' })
   servers: Array<string | { name: string; tools?: string[] | 'all' }>;
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
+  @Column({ type: 'uuid', nullable: true })
   owner?: string;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })

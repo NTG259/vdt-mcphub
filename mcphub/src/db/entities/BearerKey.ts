@@ -27,7 +27,7 @@ export class BearerKey {
   @Column({ type: 'varchar', length: 20, default: 'system' })
   kind: 'system' | 'user';
 
-  @Column({ type: 'varchar', length: 255, nullable: true })
+  @Column({ type: 'uuid', nullable: true })
   owner?: string;
 
   @Column({ type: 'varchar', length: 20, default: 'all' })

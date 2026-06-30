@@ -6,6 +6,7 @@ import { getBearerKeyDao, getUserDao } from '../dao/index.js';
 const VALID_ACCESS_TYPES: BearerKeyAccessType[] = ['all', 'groups'];
 
 type AuthenticatedUser = {
+  id?: string;
   username?: string;
   isAdmin?: boolean;
 };
@@ -23,7 +24,7 @@ const sanitizeKey = (key: BearerKey): BearerKey => ({
 });
 
 const canManageKey = (user: AuthenticatedUser | undefined, key: BearerKey): boolean =>
-  Boolean(user?.isAdmin || (user?.username && key.kind === 'user' && key.owner === user.username));
+  Boolean(user?.isAdmin || (user?.id && key.kind === 'user' && key.owner === user.id));
 
 const validateSystemScope = (
   accessType: BearerKeyAccessType | undefined,
@@ -45,7 +46,7 @@ export const getBearerKeys = async (req: Request, res: Response): Promise<void> 
     }
 
     const dao = getBearerKeyDao();
-    const keys = user.isAdmin ? await dao.findAll() : await dao.findByOwner(user.username);
+    const keys = user.isAdmin ? await dao.findAll() : await dao.findByOwner(user.id!);
     const response: ApiResponse = {
       success: true,
       data: keys.map(sanitizeKey),
@@ -79,16 +80,22 @@ export const createBearerKey = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    const resolvedOwner = kind === 'user' ? (user.isAdmin ? owner : user.username) : undefined;
+    // owner body param is a username; convert to UUID for storage
+    const ownerUsername = kind === 'user' ? (user.isAdmin ? owner : user.username) : undefined;
+    let resolvedOwner: string | undefined;
     if (kind === 'user') {
-      if (!resolvedOwner || typeof resolvedOwner !== 'string') {
+      if (!ownerUsername || typeof ownerUsername !== 'string') {
         res.status(400).json({ success: false, message: 'User-level keys require an owner' });
         return;
       }
-      if (!(await getUserDao().findByUsername(resolvedOwner))) {
+      const ownerUser = user.isAdmin
+        ? await getUserDao().findByUsername(ownerUsername)
+        : await getUserDao().findByUsername(user.username!);
+      if (!ownerUser?.id) {
         res.status(400).json({ success: false, message: 'Bearer key owner not found' });
         return;
       }
+      resolvedOwner = ownerUser.id;
     }
 
     const resolvedAccessType = kind === 'user' ? 'all' : accessType;

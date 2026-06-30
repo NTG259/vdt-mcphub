@@ -88,7 +88,7 @@ export const importConfigTemplate = async (req: Request, res: Response): Promise
     }
 
     const currentUser = (req as any).user;
-    const owner = currentUser?.username || 'admin';
+    const owner = currentUser?.id;
 
     const result = await importTemplate(template, owner);
 

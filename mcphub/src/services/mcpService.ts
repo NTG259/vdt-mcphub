@@ -1483,7 +1483,7 @@ export const getServersInfo = async (
   const allServers: ServerConfigWithName[] = isPaginated
     ? (
         isNonAdminUser
-          ? await getServerDao().findVisibleToUserPaginated(user.username, page, limit)
+          ? await getServerDao().findVisibleToUserPaginated(user.id!, page, limit)
           : await getServerDao().findAllPaginated(page, limit)
       ).data
     : await getServerDao().findAll();
