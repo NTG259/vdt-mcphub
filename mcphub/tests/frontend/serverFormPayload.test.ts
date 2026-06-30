@@ -22,16 +22,6 @@ describe('buildServerPayload', () => {
           enabled: false,
           interval: 60000,
         },
-        oauth: {
-          clientId: '',
-          clientSecret: '',
-          scopes: '',
-          accessToken: '',
-          refreshToken: '',
-          authorizationEndpoint: '',
-          tokenEndpoint: '',
-          resource: '',
-        },
         openapi: {
           inputMode: 'url',
           url: '',
@@ -53,7 +43,6 @@ describe('buildServerPayload', () => {
       env: {},
       headers: {},
       passthroughHeaders: [],
-      oauth: {},
       options: {
         resetTimeoutOnProgress: false,
       },
@@ -61,6 +50,8 @@ describe('buildServerPayload', () => {
       description: '',
     });
     expect(payload.config).toHaveProperty('keepAliveInterval', undefined);
+    // OAuth for upstream MCP servers was removed; SSE payloads no longer emit it
+    expect(payload.config).not.toHaveProperty('oauth');
   });
 
   it('clears remote-only fields when switching to stdio', () => {
@@ -83,16 +74,6 @@ describe('buildServerPayload', () => {
         keepAlive: {
           enabled: true,
           interval: 15000,
-        },
-        oauth: {
-          clientId: 'client-id',
-          clientSecret: 'secret',
-          scopes: 'openid profile',
-          accessToken: 'token',
-          refreshToken: 'refresh',
-          authorizationEndpoint: 'https://example.com/auth',
-          tokenEndpoint: 'https://example.com/token',
-          resource: 'https://example.com/mcp',
         },
         openapi: {
           inputMode: 'url',

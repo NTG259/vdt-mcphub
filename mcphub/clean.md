@@ -89,11 +89,17 @@ tests/utils/smartRouting.test.ts
 Không đụng các file/subject này; chúng không tham chiếu module đã gỡ — vỡ sẵn từ refactor đang dở hoặc cần môi trường:
 ```
 tests/controllers/mcpbController.test.ts           (giải nén MCPB)
-tests/frontend/serverFormPayload.test.ts           (frontend logic)
 tests/frontend/serverVisibility.test.ts            (frontend logic)
 tests/integration/sse-service-real-client.test.ts  (transport thật)
 tests/services/sandbox/toolRunner.test.ts          (cần LXD sandbox thật)
 ```
+
+### Đã xử lý thêm (sau phân tích form add server)
+- ✅ `tests/frontend/serverFormPayload.test.ts` — **trước đây xếp nhầm vào Nhóm B.** Thực ra là
+  residue oauth-upstream (Nhóm A): test kỳ vọng payload SSE có `oauth: {}`, nhưng `buildServerPayload`
+  đã đúng khi không còn emit `oauth`. Đã gỡ block input `oauth` + kỳ vọng cũ ở cả 2 case,
+  thêm `not.toHaveProperty('oauth')` → **2/2 pass**. Form add server cho SSE/streamable-http
+  hoạt động đúng (URL + headers auth tĩnh + passthrough + env + keep-alive + timeout).
 
 ---
 
