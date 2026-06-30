@@ -5,13 +5,17 @@ MCPHub hỗ trợ hai chế độ lưu trữ: JSON file (mặc định) và Post
 ## Tổng quan
 
 ```
-users ◄──────────────────── servers (owner → username, SET NULL)
-  │                         groups  (owner → username, SET NULL)
-  │                         bearer_keys (owner → username, SET NULL)
+users ◄──────────────────── servers     (owner → users.id, SET NULL)
+  │                         groups      (owner → users.id, SET NULL)
+  │                         bearer_keys (owner → users.id, SET NULL)
   │
   └── user_configs (1-1 qua username, soft ref)
 
-groups ◄─────────────────── test_sessions (group_id → id, CASCADE)
+groups ◄─────────────────── group_servers (group_id → id, CASCADE)
+  │                            soft ref → servers.name (không FK)
+  │                            lưu tools/prompts/resources được chọn
+  │
+  └──────────────────────── test_sessions (group_id → id, CASCADE)
 
 test_sessions ◄──────────── sandbox_leases (test_session_id → id, SET NULL)
       │
@@ -58,7 +62,7 @@ Cấu hình kết nối đến từng MCP server.
 | `env` | text (JSON) NULL | biến môi trường |
 | `headers` | text (JSON) NULL | HTTP headers tuỳ chỉnh |
 | `enabled` | boolean DEFAULT true | bật/tắt kết nối |
-| `owner` | varchar(255) NULL | FK → users.username, SET NULL |
+| `owner` | uuid NULL | FK → users.id, SET NULL |
 | `visibility` | varchar(16) DEFAULT 'private' | `private` / `public` |
 | `enableKeepAlive` | boolean DEFAULT false | giữ kết nối SSE liên tục |
 | `keepAliveInterval` | int NULL | ms giữa các ping |
@@ -83,12 +87,28 @@ Nhóm server để cấp quyền truy cập. Một group là một "endpoint" MC
 | `id` | uuid PK | |
 | `name` | varchar(255) NOT NULL | tên group, dùng trong URL `/sse/:group` |
 | `description` | text NULL | |
-| `servers` | text (JSON) NOT NULL | mảng server name hoặc `{name, tools?, prompts?, resources?}` |
-| `owner` | varchar(255) NULL | FK → users.username, SET NULL |
+| `owner` | uuid NULL | FK → users.id, SET NULL |
 | `created_at` | timestamp | |
 | `updated_at` | timestamp | |
 
-> Quan hệ group ↔ server là **soft ref** (lưu tên string). Đây là thiết kế cố ý: xóa/đổi tên server không xóa group, group chỉ đơn giản bỏ qua server không tồn tại.
+> Danh sách server của một group được lưu trong bảng `group_servers` (xem bên dưới), không còn là cột JSON nội tuyến.
+
+### `group_servers` (junction)
+Quan hệ group ↔ server với cấu hình tool/prompt/resource được chọn.
+
+| Cột | Kiểu | Ghi chú |
+|---|---|---|
+| `group_id` | uuid NOT NULL | FK → groups.id, CASCADE |
+| `server_name` | varchar(255) NOT NULL | soft ref → servers.name (không FK) |
+| `position` | int NOT NULL DEFAULT 0 | thứ tự server trong group |
+| `tools` | text NULL | JSON array tool được chọn; **NULL = 'all'** |
+| `prompts` | text NULL | JSON array prompt được chọn; **NULL = 'all'** |
+| `resources` | text NULL | JSON array resource được chọn; **NULL = 'all'** |
+| PK | `(group_id, server_name)` | |
+
+Convention: `NULL` = cho phép tất cả; `[]` (mảng rỗng) = không cho phép gì.
+
+`server_name` là **soft ref** (không có FK đến `servers.name`). Thiết kế cố ý: xóa server không làm mất cấu hình group, group chỉ bỏ qua server không còn tồn tại.
 
 ### `system_config`
 Cấu hình toàn hệ thống. Singleton — luôn có đúng 1 bản ghi với `id = 'default'`.
@@ -127,7 +147,7 @@ Token xác thực khi gọi MCP endpoint. Hỗ trợ scoped access theo group.
 | `token` | varchar(512) NOT NULL | bearer token thực tế |
 | `enabled` | boolean DEFAULT true | |
 | `kind` | varchar(20) DEFAULT 'system' | `system` / `user` |
-| `owner` | varchar(255) NULL | FK → users.username, SET NULL |
+| `owner` | uuid NULL | FK → users.id, SET NULL |
 | `accessType` | varchar(20) DEFAULT 'all' | `all` / `groups` |
 | `allowedGroups` | text (JSON) NULL | mảng tên group được phép (khi accessType = 'groups') |
 | `created_at` | timestamp | |
@@ -245,7 +265,7 @@ Index: `status`, `group_id`.
 ## Mô tả quan hệ
 
 ### users → servers / groups / bearer_keys (1-N, owner)
-Mỗi server, group, bearer_key có thể thuộc về một user (cột `owner` lưu `username`). Quan hệ này mang ý nghĩa "ai tạo ra / chịu trách nhiệm".
+Mỗi server, group, bearer_key có thể thuộc về một user (cột `owner` lưu `users.id` UUID). Quan hệ này mang ý nghĩa "ai tạo ra / chịu trách nhiệm".
 
 **Quyết định thiết kế quan trọng — SET NULL thay vì CASCADE:**
 Khi một user bị xóa, cột `owner` trên server/group/bearer_key được set NULL thay vì xóa theo. Điều này đảm bảo:
@@ -270,6 +290,14 @@ Một test session có thể được cấp một sandbox (container LXD) để 
 
 Cả hai cột đều nullable và dùng SET NULL khi bên kia bị xóa, tránh mất thông tin khi lease hết hạn hoặc session bị huỷ trước khi bên kia kịp cập nhật. Việc dùng hai FK thay vì một là để tiện query theo cả hai chiều mà không cần JOIN.
 
+### groups ↔ servers (N-N qua `group_servers`)
+Một group chứa nhiều server; một server có thể xuất hiện trong nhiều group. Junction table `group_servers` lưu cặp `(group_id, server_name)` cùng cấu hình tool/prompt/resource được phép dùng trong ngữ cảnh group đó.
+
+- `group_id` có FK thật → `groups.id` CASCADE: xóa group → tất cả hàng group_servers của group đó tự xóa
+- `server_name` là **soft ref** (không FK): xóa server không xóa cấu hình group, group chỉ bỏ qua server không tồn tại
+- `NULL` trong cột `tools`/`prompts`/`resources` = cho phép tất cả; mảng cụ thể = chỉ cho phép những item trong mảng
+- Cột `position` giữ thứ tự server trong group (0-indexed)
+
 ### builtin_prompts ↔ builtin_resources (N-N qua junction table)
 Một prompt (type = `skill`) có thể tham chiếu nhiều resource (ví dụ: file hướng dẫn, safety policy). Một resource có thể được dùng bởi nhiều prompt. Junction table `builtin_prompt_resources` lưu cặp `(prompt_id, resource_id)`.
 
@@ -287,6 +315,7 @@ Activity log không có FK để bảo toàn lịch sử ngay cả khi server, u
 | FK_servers_owner | servers | owner | users.id | SET NULL |
 | FK_groups_owner | groups | owner | users.id | SET NULL |
 | FK_bearer_keys_owner | bearer_keys | owner | users.id | SET NULL |
+| FK_group_servers_group | group_servers | group_id | groups.id | CASCADE |
 | FK_bpr_prompt | builtin_prompt_resources | prompt_id | builtin_prompts.id | CASCADE |
 | FK_bpr_resource | builtin_prompt_resources | resource_id | builtin_resources.id | CASCADE |
 | FK_test_sessions_group_id | test_sessions | group_id | groups.id | CASCADE |
@@ -297,7 +326,7 @@ Activity log không có FK để bảo toàn lịch sử ngay cả khi server, u
 
 - **Xóa user không xóa server/group**: FK owner dùng `SET NULL` — dữ liệu cấu hình được bảo toàn, chỉ mất thông tin "ai sở hữu". Admin có thể reassign tài nguyên mồ côi (`owner IS NULL`) sau đó.
 - **Owner dùng `users.id` (UUID)**: quan hệ thật sự với FK; dữ liệu được seed qua SQL hoặc API, không phụ thuộc mcp_settings.json.
-- **Group ↔ Server là soft ref**: group lưu tên server dạng string, không phải FK. Cho phép tắt/xóa server mà không ảnh hưởng cấu hình group.
+- **Group ↔ Server qua junction table `group_servers`**: FK từ group_id → groups.id (CASCADE), nhưng server_name là soft ref (không FK). Xóa group xóa hết config server của group đó; xóa server không xóa group. Query "server X thuộc group nào" là SQL thuần không cần load toàn bộ bảng.
 - **`simple-json` = `text` trong PostgreSQL**: TypeORM serialize/deserialize tự động, nhưng không thể query bên trong.
 - **activities không có FK**: log lịch sử cần bảo toàn ngay cả khi server/user bị xóa.
 - **system_config singleton**: chỉ có 1 bản ghi, dùng `UPSERT` để cập nhật.
