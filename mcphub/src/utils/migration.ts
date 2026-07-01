@@ -37,7 +37,8 @@ export async function migrateToDatabase(): Promise<boolean> {
     const builtinPromptRepo = new BuiltinPromptRepository();
     const builtinResourceRepo = new BuiltinResourceRepository();
 
-    // Migrate users
+    // Migrate users and build username→UUID map for owner FK resolution
+    const usernameToId: Record<string, string> = {};
     if (settings.users && settings.users.length > 0) {
       console.log(`Migrating ${settings.users.length} users...`);
       for (const user of settings.users) {
@@ -49,18 +50,27 @@ export async function migrateToDatabase(): Promise<boolean> {
           const password = envPassword
             ? await bcrypt.hash(envPassword, 10)
             : user.password;
-          await userRepo.create({
+          const created = await userRepo.create({
             username: user.username,
             password,
             isAdmin: user.isAdmin || false,
             email: user.email ?? null,
           });
+          usernameToId[user.username] = created.id;
           console.log(`  - Created user: ${user.username}`);
         } else {
+          const existing = await userRepo.findByUsername(user.username);
+          if (existing) usernameToId[user.username] = existing.id;
           console.log(`  - User already exists: ${user.username}`);
         }
       }
     }
+
+    // Resolve a username-based owner to the DB UUID; returns undefined if not found.
+    const resolveOwner = (owner: string | undefined): string | undefined => {
+      if (!owner) return undefined;
+      return usernameToId[owner] ?? undefined;
+    };
 
     // Migrate servers
     if (settings.mcpServers) {
@@ -79,7 +89,7 @@ export async function migrateToDatabase(): Promise<boolean> {
             env: config.env,
             headers: config.headers,
             enabled: config.enabled !== undefined ? config.enabled : true,
-            owner: config.owner,
+            owner: resolveOwner(config.owner),
             visibility: config.visibility ?? 'private',
             enableKeepAlive: config.enableKeepAlive,
             keepAliveInterval: config.keepAliveInterval,
@@ -106,7 +116,7 @@ export async function migrateToDatabase(): Promise<boolean> {
         if (!exists) {
           const rawServers = Array.isArray(group.servers) ? group.servers : [];
           await groupRepo.create(
-            { name: group.name, description: group.description, owner: group.owner },
+            { name: group.name, description: group.description, owner: resolveOwner(group.owner) },
             rawServers.map((s: any, idx: number) => ({
               serverName: typeof s === 'string' ? s : s.name,
               position: idx,
@@ -148,7 +158,7 @@ nameSeparator: settings.systemConfig.nameSeparator,
           token: key.token,
           enabled: key.enabled,
           kind: key.kind ?? 'system',
-          owner: key.owner,
+          owner: resolveOwner(key.owner),
           accessType: key.accessType,
           allowedGroups: key.allowedGroups ?? [],
         } as any);

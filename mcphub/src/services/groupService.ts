@@ -33,7 +33,7 @@ const canMutateGroup = (group: IGroup): boolean => {
     return true;
   }
 
-  return group.owner === currentUser.username;
+  return group.owner === (currentUser.id ?? currentUser.username);
 };
 
 // Get all groups

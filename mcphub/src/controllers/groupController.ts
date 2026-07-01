@@ -187,7 +187,7 @@ export const batchCreateGroups = async (req: Request, res: Response): Promise<vo
 
     // Get current user for owner field
     const currentUser = (req as any).user;
-    const defaultOwner = currentUser?.username || 'admin';
+    const defaultOwner = currentUser?.id ?? currentUser?.username;
 
     for (const groupData of groups) {
       const { name, description, servers } = groupData;

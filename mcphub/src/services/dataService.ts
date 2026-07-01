@@ -10,7 +10,7 @@ export class DataService {
       return data;
     } else {
       return data.filter((item) => {
-        if (item.owner === currentUser?.username) return true;
+        if (item.owner === (currentUser?.id ?? currentUser?.username)) return true;
         if (item.visibility === 'public') return true;
         return false;
       });
