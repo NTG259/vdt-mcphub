@@ -95,53 +95,6 @@ export interface UserConfig {
   [key: string]: any; // Allow additional dynamic properties
 }
 
-// OAuth Client for MCPHub's own authorization server
-export interface IOAuthClient {
-  clientId: string; // OAuth client ID
-  clientSecret?: string; // OAuth client secret (optional for public clients with PKCE)
-  name: string; // Human-readable client name
-  redirectUris: string[]; // Allowed redirect URIs
-  grants: string[]; // Allowed grant types (e.g., ['authorization_code', 'refresh_token'])
-  scopes?: string[]; // Allowed scopes for this client
-  owner?: string; // Owner of the OAuth client, defaults to 'admin' user
-  metadata?: {
-    // RFC 7591 Client Metadata
-    application_type?: 'web' | 'native'; // Application type
-    response_types?: string[]; // OAuth response types
-    token_endpoint_auth_method?: string; // Token endpoint authentication method
-    contacts?: string[]; // Array of contact emails
-    logo_uri?: string; // URL of the client logo
-    client_uri?: string; // URL of the client's homepage
-    policy_uri?: string; // URL of the client's policy document
-    tos_uri?: string; // URL of the client's terms of service
-    jwks_uri?: string; // URL of the client's JSON Web Key Set
-    jwks?: object; // Client's JSON Web Key Set
-  };
-}
-
-// OAuth Authorization Code (for MCPHub's authorization server)
-export interface IOAuthAuthorizationCode {
-  code: string; // Authorization code
-  expiresAt: Date; // Expiration time
-  redirectUri: string; // Redirect URI used in the authorization request
-  scope?: string; // Granted scopes
-  clientId: string; // Client ID
-  username: string; // User who authorized
-  codeChallenge?: string; // PKCE code challenge
-  codeChallengeMethod?: string; // PKCE code challenge method
-}
-
-// OAuth Token (for MCPHub's authorization server)
-export interface IOAuthToken {
-  accessToken: string; // Access token
-  accessTokenExpiresAt: Date; // Access token expiration
-  refreshToken?: string; // Refresh token (optional)
-  refreshTokenExpiresAt?: Date; // Refresh token expiration
-  scope?: string; // Granted scopes
-  clientId: string; // Client ID
-  username: string; // Username
-}
-
 // OAuth Server Configuration
 export interface OAuthServerConfig {
   enabled?: boolean; // Enable/disable OAuth authorization server
@@ -182,8 +135,6 @@ export interface McpSettings {
   groups?: IGroup[]; // Array of server groups
   systemConfig?: SystemConfig; // System-wide configuration settings
   userConfigs?: Record<string, UserConfig>; // User-specific configurations
-  oauthClients?: IOAuthClient[]; // OAuth clients for MCPHub's authorization server
-  oauthTokens?: IOAuthToken[]; // Persisted OAuth tokens (access + refresh) for authorization server
   bearerKeys?: BearerKey[]; // Bearer authentication keys (multi-key configuration)
   prompts?: BuiltinPrompt[]; // Built-in configuration-driven prompt templates
   resources?: BuiltinResource[]; // Built-in configuration-driven static resources

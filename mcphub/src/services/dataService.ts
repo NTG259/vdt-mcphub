@@ -42,8 +42,6 @@ export class DataService {
       result.users = newSettings.users;
       result.systemConfig = newSettings.systemConfig;
       result.groups = newSettings.groups;
-      result.oauthClients = newSettings.oauthClients;
-      result.oauthTokens = newSettings.oauthTokens;
       return result;
     } else {
       const result = JSON.parse(JSON.stringify(all));
