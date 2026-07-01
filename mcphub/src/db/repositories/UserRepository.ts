@@ -48,6 +48,13 @@ export class UserRepository {
     return this.withRetry(() => this.repository.findOne({ where: { username } }), 'findByUsername');
   }
 
+  /**
+   * Find user by UUID primary key
+   */
+  async findById(id: string): Promise<User | null> {
+    return this.withRetry(() => this.repository.findOne({ where: { id } }), 'findById');
+  }
+
   async findByEmail(email: string): Promise<User | null> {
     return this.withRetry(() => this.repository.findOne({ where: { email } }), 'findByEmail');
   }

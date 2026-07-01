@@ -2,6 +2,7 @@
 const mockRepo = {
   findAll: jest.fn(),
   findByUsername: jest.fn(),
+  findById: jest.fn(),
   findByEmail: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
@@ -112,6 +113,21 @@ describe('UserDaoDbImpl', () => {
       const result = await dao.findById('testuser');
       expect(mockRepo.findByUsername).toHaveBeenCalledWith('testuser');
       expect(result).not.toBeNull();
+    });
+  });
+
+  describe('findByUuid', () => {
+    it('delegates to repository.findById and maps the result', async () => {
+      mockRepo.findById.mockResolvedValue(dbUser({ id: 'uuid-1' }));
+      const result = await dao.findByUuid('uuid-1');
+      expect(mockRepo.findById).toHaveBeenCalledWith('uuid-1');
+      expect(result!.id).toBe('uuid-1');
+    });
+
+    it('returns null when no user matches the uuid', async () => {
+      mockRepo.findById.mockResolvedValue(null);
+      const result = await dao.findByUuid('missing-uuid');
+      expect(result).toBeNull();
     });
   });
 

@@ -132,19 +132,30 @@ export async function migrateToDatabase(): Promise<boolean> {
       }
     }
 
-    // Migrate system config
+    // Migrate system config — only seed from JSON while the DB config is still
+    // untouched (empty routing/install), so a re-run after live dashboard edits
+    // can't clobber them. This lets this function be called on every boot.
     if (settings.systemConfig) {
-      console.log('Migrating system configuration...');
-      const systemConfig = {
-        routing: settings.systemConfig.routing || {},
-        install: settings.systemConfig.install || {},
-        toolResultCompression: settings.systemConfig.toolResultCompression || {},
-nameSeparator: settings.systemConfig.nameSeparator,
-        oauthServer: settings.systemConfig.oauthServer || {},
-        enableSessionRebuild: settings.systemConfig.enableSessionRebuild,
-      };
-      await systemConfigRepo.update(systemConfig);
-      console.log('  - System configuration updated');
+      const currentSystemConfig = await systemConfigRepo.get();
+      const isUnmigrated =
+        Object.keys(currentSystemConfig.routing || {}).length === 0 &&
+        Object.keys(currentSystemConfig.install || {}).length === 0;
+
+      if (isUnmigrated) {
+        console.log('Migrating system configuration...');
+        const systemConfig = {
+          routing: settings.systemConfig.routing || {},
+          install: settings.systemConfig.install || {},
+          toolResultCompression: settings.systemConfig.toolResultCompression || {},
+          nameSeparator: settings.systemConfig.nameSeparator,
+          oauthServer: settings.systemConfig.oauthServer || {},
+          enableSessionRebuild: settings.systemConfig.enableSessionRebuild,
+        };
+        await systemConfigRepo.update(systemConfig);
+        console.log('  - System configuration updated');
+      } else {
+        console.log('System configuration already migrated/configured, skipping');
+      }
     }
 
     // Migrate bearer auth keys
@@ -152,7 +163,12 @@ nameSeparator: settings.systemConfig.nameSeparator,
 
     // Prefer explicit bearerKeys if present in settings
     if (Array.isArray(settings.bearerKeys) && settings.bearerKeys.length > 0) {
+      const existingKeyNames = new Set((await bearerKeyRepo.findAll()).map((k) => k.name));
       for (const key of settings.bearerKeys) {
+        if (existingKeyNames.has(key.name)) {
+          console.log(`  - Bearer key already exists: ${key.name}`);
+          continue;
+        }
         await bearerKeyRepo.create({
           name: key.name,
           token: key.token,
@@ -175,7 +191,8 @@ nameSeparator: settings.systemConfig.nameSeparator,
       // 2) enable=false, key present -> one disabled key (name=default)
       // 3) enable=true, key present  -> one enabled key (name=default)
       // 4) enable=true, key empty    -> no keys
-      if (rawKey) {
+      const defaultKeyExists = (await bearerKeyRepo.findAll()).some((k) => k.name === 'default');
+      if (rawKey && !defaultKeyExists) {
         await bearerKeyRepo.create({
           name: 'default',
           token: rawKey,
@@ -187,6 +204,8 @@ nameSeparator: settings.systemConfig.nameSeparator,
         console.log(
           `  - Migrated legacy bearer auth config to key: default (enabled=${enableBearerAuth})`,
         );
+      } else if (defaultKeyExists) {
+        console.log('  - Bearer key "default" already exists, skipping legacy bearer key migration');
       } else {
         console.log('  - No legacy bearer auth key found, skipping bearer key migration');
       }
@@ -279,50 +298,47 @@ export async function initializeDatabaseMode(): Promise<boolean> {
     setDaoFactory(DatabaseDaoFactory.getInstance());
     console.log('Switched to database-backed DAO implementations');
 
-    // Check if migration is needed
-    const userRepo = new UserRepository();
+    // Run the JSON→DB migration on every boot, not just when the DB has no users yet.
+    // Each domain inside migrateToDatabase() checks its own "already migrated" condition
+    // (per-row exists checks, or an empty-config check for system config), so calling it
+    // repeatedly is safe and backfills any domain that was missed — e.g. a DB seeded with
+    // users out-of-band before servers/groups/prompts were ever migrated.
+    const migrated = await migrateToDatabase();
+    if (!migrated) {
+      throw new Error('Migration failed');
+    }
+
+    // One-time migration for legacy bearer auth config stored inside DB routing settings
+    // (from an older DB-mode release that predates the bearerKeys table). If bearerKeys
+    // table already has data — including from the JSON migration above — do nothing.
     const bearerKeyRepo = new BearerKeyRepository();
     const systemConfigRepo = new SystemConfigRepository();
 
-    const userCount = await userRepo.count();
-
-    if (userCount === 0) {
-      console.log('No users found in database, running migration...');
-      const migrated = await migrateToDatabase();
-      if (!migrated) {
-        throw new Error('Migration failed');
-      }
+    const bearerKeyCount = await bearerKeyRepo.count();
+    if (bearerKeyCount > 0) {
+      console.log(
+        `Bearer keys table already contains ${bearerKeyCount} keys, skipping legacy bearer auth migration`,
+      );
     } else {
-      console.log(`Database already contains ${userCount} users, skipping migration`);
+      const systemConfig = await systemConfigRepo.get();
+      const routing = (systemConfig as any)?.routing || {};
+      const enableBearerAuth: boolean = !!routing.enableBearerAuth;
+      const rawKey: string = (routing.bearerAuthKey || '').trim();
 
-      // One-time migration for legacy bearer auth config stored inside DB routing settings.
-      // If bearerKeys table already has data, do nothing.
-      const bearerKeyCount = await bearerKeyRepo.count();
-      if (bearerKeyCount > 0) {
+      if (rawKey) {
+        await bearerKeyRepo.create({
+          name: 'default',
+          token: rawKey,
+          enabled: enableBearerAuth,
+          kind: 'system',
+          accessType: 'all',
+          allowedGroups: [],
+        } as any);
         console.log(
-          `Bearer keys table already contains ${bearerKeyCount} keys, skipping legacy bearer auth migration`,
+          `  - Migrated legacy DB routing bearer auth config to key: default (enabled=${enableBearerAuth})`,
         );
       } else {
-        const systemConfig = await systemConfigRepo.get();
-        const routing = (systemConfig as any)?.routing || {};
-        const enableBearerAuth: boolean = !!routing.enableBearerAuth;
-        const rawKey: string = (routing.bearerAuthKey || '').trim();
-
-        if (rawKey) {
-          await bearerKeyRepo.create({
-            name: 'default',
-            token: rawKey,
-            enabled: enableBearerAuth,
-            kind: 'system',
-            accessType: 'all',
-            allowedGroups: [],
-          } as any);
-          console.log(
-            `  - Migrated legacy DB routing bearer auth config to key: default (enabled=${enableBearerAuth})`,
-          );
-        } else {
-          console.log('No legacy DB routing bearer auth key found, skipping bearer key migration');
-        }
+        console.log('No legacy DB routing bearer auth key found, skipping bearer key migration');
       }
     }
 

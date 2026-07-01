@@ -13,6 +13,12 @@ export interface UserDao extends BaseDao<IUser, string> {
   findByUsername(username: string): Promise<IUser | null>;
 
   /**
+   * Find user by UUID (the `id` field, distinct from username).
+   * Used to resolve owner references that are stored as UUIDs (e.g. bearer key owner in DB mode).
+   */
+  findByUuid(id: string): Promise<IUser | null>;
+
+  /**
    * Find user by email
    */
   findByEmail(email: string): Promise<IUser | null>;
@@ -81,6 +87,11 @@ export class UserDaoImpl extends JsonFileBaseDao implements UserDao {
   async findByUsername(username: string): Promise<IUser | null> {
     const users = await this.getAll();
     return users.find((user) => user.username === username) || null;
+  }
+
+  async findByUuid(id: string): Promise<IUser | null> {
+    const users = await this.getAll();
+    return users.find((user) => user.id === id) || null;
   }
 
   async findByEmail(email: string): Promise<IUser | null> {

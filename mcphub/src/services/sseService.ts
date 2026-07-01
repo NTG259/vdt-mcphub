@@ -201,7 +201,11 @@ const resolveUserLevelKeyUser = async (
     return { valid: false, reason: 'invalid' };
   }
 
-  const user = await getUserDao().findByUsername(key.owner);
+  const userDao = getUserDao();
+  let user = await userDao.findByUsername(key.owner);
+  if (!user && isValidUUID(key.owner)) {
+    user = await userDao.findByUuid(key.owner);
+  }
   if (!user) {
     return { valid: false, reason: 'invalid' };
   }

@@ -29,6 +29,9 @@ const userRepoCountMock = jest.fn<() => Promise<number>>();
 jest.mock('../db/repositories/UserRepository.js', () => ({
   UserRepository: jest.fn().mockImplementation(() => ({
     count: userRepoCountMock,
+    exists: jest.fn<() => Promise<boolean>>().mockResolvedValue(true),
+    create: jest.fn(),
+    findByUsername: jest.fn(),
   })),
 }));
 
@@ -44,10 +47,12 @@ const bearerKeyCreateMock =
       allowedServers: string[];
     }) => Promise<unknown>
   >();
+const bearerKeyFindAllMock = jest.fn<() => Promise<unknown[]>>().mockResolvedValue([]);
 jest.mock('../db/repositories/BearerKeyRepository.js', () => ({
   BearerKeyRepository: jest.fn().mockImplementation(() => ({
     count: bearerKeyCountMock,
     create: bearerKeyCreateMock,
+    findAll: bearerKeyFindAllMock,
   })),
 }));
 
@@ -55,6 +60,41 @@ const systemConfigGetMock = jest.fn<() => Promise<any>>();
 jest.mock('../db/repositories/SystemConfigRepository.js', () => ({
   SystemConfigRepository: jest.fn().mockImplementation(() => ({
     get: systemConfigGetMock,
+    update: jest.fn(),
+  })),
+}));
+
+jest.mock('../db/repositories/ServerRepository.js', () => ({
+  ServerRepository: jest.fn().mockImplementation(() => ({
+    exists: jest.fn<() => Promise<boolean>>().mockResolvedValue(true),
+    create: jest.fn(),
+  })),
+}));
+
+jest.mock('../db/repositories/GroupRepository.js', () => ({
+  GroupRepository: jest.fn().mockImplementation(() => ({
+    existsByName: jest.fn<() => Promise<boolean>>().mockResolvedValue(true),
+    create: jest.fn(),
+  })),
+}));
+
+jest.mock('../db/repositories/UserConfigRepository.js', () => ({
+  UserConfigRepository: jest.fn().mockImplementation(() => ({
+    update: jest.fn(),
+  })),
+}));
+
+jest.mock('../db/repositories/BuiltinPromptRepository.js', () => ({
+  BuiltinPromptRepository: jest.fn().mockImplementation(() => ({
+    findByName: jest.fn().mockResolvedValue({ id: 'existing' }),
+    create: jest.fn(),
+  })),
+}));
+
+jest.mock('../db/repositories/BuiltinResourceRepository.js', () => ({
+  BuiltinResourceRepository: jest.fn().mockImplementation(() => ({
+    findByUri: jest.fn().mockResolvedValue({ id: 'existing' }),
+    create: jest.fn(),
   })),
 }));
 
@@ -64,7 +104,6 @@ describe('initializeDatabaseMode legacy bearer auth migration', () => {
   });
 
   it('skips legacy migration when bearerKeys table already has data', async () => {
-    userRepoCountMock.mockResolvedValue(1);
     bearerKeyCountMock.mockResolvedValue(2);
     systemConfigGetMock.mockResolvedValue({
       routing: { enableBearerAuth: true, bearerAuthKey: 'db-key' },
@@ -75,13 +114,14 @@ describe('initializeDatabaseMode legacy bearer auth migration', () => {
 
     expect(ok).toBe(true);
     expect(initializeDatabaseMock).toHaveBeenCalled();
-    expect(loadOriginalSettingsMock).not.toHaveBeenCalled();
+    // migrateToDatabase() now always runs (each domain guards its own idempotency),
+    // so the JSON settings file is read regardless of existing user count.
+    expect(loadOriginalSettingsMock).toHaveBeenCalled();
     expect(systemConfigGetMock).not.toHaveBeenCalled();
     expect(bearerKeyCreateMock).not.toHaveBeenCalled();
   });
 
   it('migrates legacy routing bearerAuthKey into bearerKeys when users exist and keys table is empty', async () => {
-    userRepoCountMock.mockResolvedValue(3);
     bearerKeyCountMock.mockResolvedValue(0);
     systemConfigGetMock.mockResolvedValue({
       routing: { enableBearerAuth: true, bearerAuthKey: 'db-key' },
@@ -91,7 +131,7 @@ describe('initializeDatabaseMode legacy bearer auth migration', () => {
     const ok = await initializeDatabaseMode();
 
     expect(ok).toBe(true);
-    expect(loadOriginalSettingsMock).not.toHaveBeenCalled();
+    expect(loadOriginalSettingsMock).toHaveBeenCalled();
     expect(systemConfigGetMock).toHaveBeenCalledTimes(1);
     expect(bearerKeyCreateMock).toHaveBeenCalledTimes(1);
     expect(bearerKeyCreateMock).toHaveBeenCalledWith({
@@ -101,12 +141,10 @@ describe('initializeDatabaseMode legacy bearer auth migration', () => {
       kind: 'system',
       accessType: 'all',
       allowedGroups: [],
-      allowedServers: [],
     });
   });
 
   it('does not migrate when routing has no bearerAuthKey', async () => {
-    userRepoCountMock.mockResolvedValue(1);
     bearerKeyCountMock.mockResolvedValue(0);
     systemConfigGetMock.mockResolvedValue({
       routing: { enableBearerAuth: true, bearerAuthKey: '   ' },
@@ -116,7 +154,7 @@ describe('initializeDatabaseMode legacy bearer auth migration', () => {
     const ok = await initializeDatabaseMode();
 
     expect(ok).toBe(true);
-    expect(loadOriginalSettingsMock).not.toHaveBeenCalled();
+    expect(loadOriginalSettingsMock).toHaveBeenCalled();
     expect(systemConfigGetMock).toHaveBeenCalledTimes(1);
     expect(bearerKeyCreateMock).not.toHaveBeenCalled();
   });

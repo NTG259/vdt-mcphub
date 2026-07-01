@@ -8,6 +8,7 @@ import {
   ServerConfig,
 } from '../types/index.js';
 import { getServerDao, getGroupDao } from '../dao/index.js';
+import { resolveDefaultOwner } from '../utils/ownerResolution.js';
 import { createGroup } from './groupService.js';
 import { addServer } from './mcpService.js';
 
@@ -502,6 +503,7 @@ export async function importTemplate(
 
   const serverDao = getServerDao();
   const groupDao = getGroupDao();
+  const resolvedOwner = await resolveDefaultOwner(owner);
 
   const existingServers = await serverDao.findAll();
   const existingServerNames = new Set(existingServers.map((s) => s.name));
@@ -522,7 +524,7 @@ export async function importTemplate(
       const serverConfig: ServerConfig = {
         ...config,
         enabled: config.enabled ?? true,
-        owner: owner || 'admin',
+        owner: resolvedOwner,
       };
       await addServer(name, serverConfig);
       details.push({ type: 'server', name, action: 'created' });
@@ -554,7 +556,7 @@ export async function importTemplate(
         groupDef.name,
         groupDef.description,
         groupDef.servers,
-        owner || 'admin',
+        resolvedOwner,
       );
       if (result) {
         details.push({ type: 'group', name: groupDef.name, action: 'created' });

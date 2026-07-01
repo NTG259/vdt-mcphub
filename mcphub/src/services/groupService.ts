@@ -4,6 +4,7 @@ import { notifyToolChanged } from './mcpService.js';
 import { getDataService } from './services.js';
 import { UserContextService } from './userContextService.js';
 import { getGroupDao, getServerDao, getSystemConfigDao } from '../dao/index.js';
+import { resolveDefaultOwner } from '../utils/ownerResolution.js';
 
 // Helper function to normalize group servers configuration
 export const normalizeGroupServers = (servers: string[] | IGroupServerConfig[]): IGroupServerConfig[] => {
@@ -92,7 +93,7 @@ export const createGroup = async (
       name,
       description,
       servers: validServers,
-      owner: owner || 'admin',
+      owner: await resolveDefaultOwner(owner),
     };
 
     const createdGroup = await groupDao.create(newGroup);

@@ -39,6 +39,12 @@ export class UserDaoDbImpl implements UserDao {
     return await this.findById(username);
   }
 
+  async findByUuid(id: string): Promise<IUser | null> {
+    const user = await this.repository.findById(id);
+    if (!user) return null;
+    return this.toIUser(user);
+  }
+
   async findByEmail(email: string): Promise<IUser | null> {
     const user = await this.repository.findByEmail(email);
     if (!user) return null;
