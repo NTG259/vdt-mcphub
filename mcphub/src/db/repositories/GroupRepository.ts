@@ -51,14 +51,18 @@ export class GroupRepository {
     group: Omit<Group, 'id' | 'createdAt' | 'updatedAt' | 'groupServers'>,
     servers: GsInput[] = [],
   ): Promise<Group> {
-    const newGroup = this.repository.create(group as DeepPartial<Group>);
-    const saved = await this.repository.save(newGroup);
-    if (servers.length > 0) {
-      await this.gsRepository.save(
-        servers.map((s) => this.gsRepository.create({ groupId: saved.id, ...s })),
-      );
-    }
-    return (await this.findById(saved.id))!;
+    const savedId = await this.repository.manager.transaction(async (manager) => {
+      const newGroup = manager.create(Group, group as DeepPartial<Group>);
+      const saved = await manager.save(Group, newGroup);
+      if (servers.length > 0) {
+        await manager.save(
+          GroupServer,
+          servers.map((s) => manager.create(GroupServer, { groupId: saved.id, ...s })),
+        );
+      }
+      return saved.id;
+    });
+    return (await this.findById(savedId))!;
   }
 
   async update(
@@ -66,18 +70,23 @@ export class GroupRepository {
     groupData: Partial<Omit<Group, 'groupServers'>>,
     servers?: GsInput[],
   ): Promise<Group | null> {
-    const group = await this.findById(id);
-    if (!group) return null;
-    this.repository.merge(group, groupData as any);
-    await this.repository.save(group);
-    if (servers !== undefined) {
-      await this.gsRepository.delete({ groupId: id });
-      if (servers.length > 0) {
-        await this.gsRepository.save(
-          servers.map((s) => this.gsRepository.create({ groupId: id, ...s })),
-        );
+    const found = await this.repository.manager.transaction(async (manager) => {
+      const group = await manager.findOne(Group, { where: { id } });
+      if (!group) return false;
+      manager.merge(Group, group, groupData as any);
+      await manager.save(Group, group);
+      if (servers !== undefined) {
+        await manager.delete(GroupServer, { groupId: id });
+        if (servers.length > 0) {
+          await manager.save(
+            GroupServer,
+            servers.map((s) => manager.create(GroupServer, { groupId: id, ...s })),
+          );
+        }
       }
-    }
+      return true;
+    });
+    if (!found) return null;
     return this.findById(id);
   }
 
