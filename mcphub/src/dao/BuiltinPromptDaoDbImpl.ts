@@ -1,18 +1,18 @@
-import { In } from 'typeorm';
 import { BuiltinPromptDao } from './BuiltinPromptDao.js';
 import { BuiltinPrompt as BuiltinPromptModel } from '../types/index.js';
 import { BuiltinPromptRepository } from '../db/repositories/BuiltinPromptRepository.js';
-import { getAppDataSource } from '../db/connection.js';
-import { BuiltinResource } from '../db/entities/BuiltinResource.js';
+import { BuiltinResourceRepository } from '../db/repositories/BuiltinResourceRepository.js';
 
 /**
  * Database-backed BuiltinPrompt DAO implementation.
  */
 export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
   private repository: BuiltinPromptRepository;
+  private resourceRepository: BuiltinResourceRepository;
 
   constructor() {
     this.repository = new BuiltinPromptRepository();
+    this.resourceRepository = new BuiltinResourceRepository();
   }
 
   private toModel(
@@ -29,14 +29,16 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       type: entity.type as BuiltinPromptModel['type'],
       resources: entity.resourceLinks?.map((link) => link.resource?.uri).filter((uri): uri is string => !!uri),
       tags: entity.tags,
+      owner: entity.owner,
+      // Legacy rows synced before this column existed default to 'public' at the DB
+      // level; this fallback also covers any in-memory entity missing the field.
+      visibility: (entity.visibility as BuiltinPromptModel['visibility']) ?? 'public',
     };
   }
 
   private async resolveResourceIds(uris?: string[]): Promise<string[]> {
     if (!uris || uris.length === 0) return [];
-    const resources = await getAppDataSource()
-      .getRepository(BuiltinResource)
-      .findBy({ uri: In(uris) });
+    const resources = await this.resourceRepository.findByUris(uris);
     return resources.map((r) => r.id);
   }
 
@@ -78,6 +80,8 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       type: data.type,
       resourceIds,
       tags: data.tags,
+      owner: data.owner,
+      visibility: data.visibility ?? 'private',
     } as any);
 
     return this.toModel(entity);
@@ -97,7 +101,7 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
     }
 
     const updatePayload: Record<string, unknown> = {};
-    for (const key of ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'tags'] as const) {
+    for (const key of ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'tags', 'owner', 'visibility'] as const) {
       if ((data as any)[key] === undefined) continue;
       updatePayload[key] = (data as any)[key] === null ? null : (data as any)[key];
     }

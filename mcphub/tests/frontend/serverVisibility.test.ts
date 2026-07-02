@@ -18,15 +18,9 @@ describe('serverVisibility', () => {
     });
   });
 
-  it('only exposes the reserved group option when the current visibility is group', () => {
-    expect(getServerVisibilityOptions(t, 'public')).toEqual([
+  it('exposes only private and public options (group visibility was removed)', () => {
+    expect(getServerVisibilityOptions(t)).toEqual([
       { value: 'private', label: 'Private', disabled: false },
-      { value: 'public', label: 'Public', disabled: false },
-    ]);
-
-    expect(getServerVisibilityOptions(t, 'group')).toEqual([
-      { value: 'private', label: 'Private', disabled: false },
-      { value: 'group', label: 'Group', disabled: true },
       { value: 'public', label: 'Public', disabled: false },
     ]);
   });

@@ -311,7 +311,8 @@ describe('auth middleware', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.user).toEqual({
-        username: 'system-owner',
+        id: 'system-owner',
+        username: 'system',
         isAdmin: true,
       });
       expect(response.body.bearerKey).toEqual(
@@ -361,6 +362,7 @@ describe('auth middleware', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.user).toEqual({
+        id: null,
         username: 'system',
         isAdmin: true,
       });

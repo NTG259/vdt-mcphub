@@ -42,6 +42,7 @@ function mockReq(overrides: Partial<Request> = {}): Request {
   return {
     params: {},
     body: {},
+    query: {},
     user: { username: 'admin', isAdmin: true },
     ...overrides,
   } as any;
@@ -160,8 +161,33 @@ describe('getBuiltinResource', () => {
 // ─── createBuiltinResource ───────────────────────────────────────────────────
 
 describe('createBuiltinResource', () => {
-  it('requires admin', async () => {
+  it('allows a non-admin to create their own static, non-sensitive resource', async () => {
+    mockResourceDao.create.mockImplementation(async (data: any) => ({ id: 'uuid', ...data }));
     const req = mockReq({ body: { uri: 'resource://x', content: 'x' }, user: { username: 'u', isAdmin: false } } as any);
+    const res = mockRes();
+    await createBuiltinResource(req, res);
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(mockResourceDao.create).toHaveBeenCalledWith(
+      expect.objectContaining({ owner: 'u', visibility: 'private' }),
+    );
+  });
+
+  it('rejects a non-admin creating a sensitive resource', async () => {
+    const req = mockReq({
+      body: { uri: 'resource://x', content: 'x', sensitive: true },
+      user: { username: 'u', isAdmin: false },
+    } as any);
+    const res = mockRes();
+    await createBuiltinResource(req, res);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'FORBIDDEN' }));
+  });
+
+  it('rejects a non-admin creating a safety-type resource', async () => {
+    const req = mockReq({
+      body: { uri: 'resource://x', content: 'x', type: 'safety' },
+      user: { username: 'u', isAdmin: false },
+    } as any);
     const res = mockRes();
     await createBuiltinResource(req, res);
     expect(res.status).toHaveBeenCalledWith(403);
@@ -281,21 +307,18 @@ describe('updateBuiltinResource', () => {
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 
-  it('blocks disabling resource referenced by enabled skill', async () => {
+  it('allows disabling a resource even when an enabled skill references it', async () => {
+    // Disabling is safe at runtime: TestSessionService.loadResources() and
+    // handleListResourcesRequest already skip disabled resources when a skill runs.
     mockResourceDao.findById.mockResolvedValue({ id: '1', uri: 'resource://env', content: 'x', enabled: true });
     mockPromptDao.findAll.mockResolvedValue([
       { name: 'my-skill', enabled: true, resources: ['resource://env'] },
     ]);
+    mockResourceDao.update.mockResolvedValue({ id: '1', uri: 'resource://env', content: 'x', enabled: false });
     const req = mockReq({ params: { id: '1' }, body: { enabled: false } });
     const res = mockRes();
     await updateBuiltinResource(req, res);
-    expect(res.status).toHaveBeenCalledWith(409);
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({
-        code: 'RESOURCE_IN_USE',
-        details: expect.objectContaining({ skills: ['my-skill'] }),
-      }),
-    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 
   it('allows disabling resource referenced only by disabled skills', async () => {

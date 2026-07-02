@@ -7,6 +7,8 @@ const mockCreate = jest.fn();
 const mockUpdate = jest.fn();
 const mockDelete = jest.fn();
 const mockFindUserByUsername = jest.fn();
+const mockGroupFindById = jest.fn();
+const mockGroupFindByName = jest.fn();
 
 jest.mock('../../src/dao/index.js', () => ({
   getBearerKeyDao: jest.fn(() => ({
@@ -19,6 +21,10 @@ jest.mock('../../src/dao/index.js', () => ({
   })),
   getUserDao: jest.fn(() => ({
     findByUsername: mockFindUserByUsername,
+  })),
+  getGroupDao: jest.fn(() => ({
+    findById: mockGroupFindById,
+    findByName: mockGroupFindByName,
   })),
 }));
 
@@ -33,7 +39,7 @@ const makeReq = (overrides: Record<string, unknown> = {}) =>
   ({
     body: {},
     params: {},
-    user: { username: 'alice', isAdmin: false },
+    user: { id: 'alice', username: 'alice', isAdmin: false },
     ...overrides,
   }) as unknown as Request;
 
@@ -71,6 +77,12 @@ const userKey = (overrides: Record<string, any> = {}) => ({
 describe('bearerKeyController', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // Resolve any group ref (id or name) to a group whose id equals the ref,
+    // so tests can assert on the same string they passed in as allowedGroups.
+    mockGroupFindById.mockImplementation(async (ref: string) => ({ id: ref, name: ref }));
+    // createBearerKey/updateBearerKey call hasDuplicateKeyName -> dao.findAll() unconditionally;
+    // default to no existing keys unless a test overrides it.
+    mockFindAll.mockResolvedValue([]);
   });
 
   // ── getBearerKeys ────────────────────────────────────────────
@@ -139,7 +151,7 @@ describe('bearerKeyController', () => {
 
   describe('createBearerKey', () => {
     it('non-admin is forced to user kind owned by caller', async () => {
-      mockFindUserByUsername.mockResolvedValue({ username: 'alice', isAdmin: false });
+      mockFindUserByUsername.mockResolvedValue({ id: 'alice', username: 'alice', isAdmin: false });
       mockCreate.mockImplementation(async (data: any) => ({ id: 'key-1', ...data }));
       const res = makeRes();
 
@@ -246,7 +258,7 @@ describe('bearerKeyController', () => {
     });
 
     it('returns full token (unmasked) in creation response', async () => {
-      mockFindUserByUsername.mockResolvedValue({ username: 'alice' });
+      mockFindUserByUsername.mockResolvedValue({ id: 'alice', username: 'alice' });
       mockCreate.mockImplementation(async (data: any) => ({ id: 'k1', ...data }));
       const res = makeRes();
 

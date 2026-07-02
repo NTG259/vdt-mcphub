@@ -6,9 +6,16 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Edit, Trash, Plus, FileText, X, ChevronDown, Search, Lock, ShieldAlert } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { StatusDot } from '@/components/ui/StatusDot';
+import { canManageBuiltinContent } from '@/utils/builtinContentPermissions';
+import {
+  getBuiltinContentVisibilityDisplay,
+  getBuiltinContentVisibilityOptions,
+  normalizeBuiltinContentVisibility,
+} from '@/utils/builtinVisibility';
 
 interface ResourceFormDialogProps {
   resource?: BuiltinResource | null;
+  isAdmin: boolean;
   onSave: (data: Omit<BuiltinResource, 'id'>) => Promise<{ success: boolean; message?: string }>;
   onCancel: () => void;
 }
@@ -26,6 +33,7 @@ const generateUriFromName = (nameValue: string): string => {
 
 const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
   resource,
+  isAdmin,
   onSave,
   onCancel,
 }) => {
@@ -42,7 +50,8 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
   const [mimeType, setMimeType] = useState(resource?.mimeType || 'text/plain');
   const [content, setContent] = useState(resource?.content || '');
   const [enabled, setEnabled] = useState(resource?.enabled !== false);
-  const [sensitive, setSensitive] = useState(resource?.sensitive === true);
+  const [sensitive, setSensitive] = useState(isAdmin && resource?.sensitive === true);
+  const [visibility, setVisibility] = useState(normalizeBuiltinContentVisibility(resource?.visibility));
 
   const handleNameChange = (value: string) => {
     setName(value);
@@ -85,7 +94,8 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
         content,
         enabled,
         type: 'static',
-        sensitive,
+        sensitive: isAdmin ? sensitive : false,
+        visibility,
       };
       const result = await onSave(data as Omit<BuiltinResource, 'id'>);
       if (!result.success) {
@@ -158,25 +168,49 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
               />
             </div>
 
-            {/* Sensitive */}
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                id="sensitive"
-                checked={sensitive}
-                onChange={(e) => setSensitive(e.target.checked)}
-                className="h-4 w-4 text-orange-600 border-gray-300 rounded focus:ring-orange-500"
-                disabled={isSubmitting}
-              />
-              <label
-                htmlFor="sensitive"
-                className="ml-2 block text-sm text-gray-700 dark:text-gray-300"
-              >
-                {t('builtinResources.sensitive')}
-                <span className="ml-1.5 text-xs text-gray-400">
-                  {t('builtinResources.sensitiveLabel')}
-                </span>
+            {/* Sensitive — admin only */}
+            {isAdmin && (
+              <div className="flex items-center">
+                <input
+                  type="checkbox"
+                  id="sensitive"
+                  checked={sensitive}
+                  onChange={(e) => setSensitive(e.target.checked)}
+                  className="h-4 w-4 text-orange-600 border-gray-300 rounded focus:ring-orange-500"
+                  disabled={isSubmitting}
+                />
+                <label
+                  htmlFor="sensitive"
+                  className="ml-2 block text-sm text-gray-700 dark:text-gray-300"
+                >
+                  {t('builtinResources.sensitive')}
+                  <span className="ml-1.5 text-xs text-gray-400">
+                    {t('builtinResources.sensitiveLabel')}
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {/* Visibility */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('builtinResources.visibility', { defaultValue: 'Visibility' })}
               </label>
+              <select
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as 'private' | 'public')}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200"
+                disabled={isSubmitting}
+              >
+                {getBuiltinContentVisibilityOptions(t, 'builtinResources').map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {getBuiltinContentVisibilityDisplay(t, visibility, 'builtinResources').longLabel}
+              </p>
             </div>
 
             {sensitive && (
@@ -372,11 +406,9 @@ const ResourcesPage: React.FC = () => {
             {t('nav.resources').toLowerCase()}
           </p>
         </div>
-        {isAdmin && (
-          <button onClick={() => setShowForm(true)} className="hub-btn primary">
-            <Plus size={13} /> {t('builtinResources.add')}
-          </button>
-        )}
+        <button onClick={() => setShowForm(true)} className="hub-btn primary">
+          <Plus size={13} /> {t('builtinResources.add')}
+        </button>
       </div>
 
       {/* Filters */}
@@ -453,15 +485,13 @@ const ResourcesPage: React.FC = () => {
             <div className="font-medium" style={{ color: 'var(--hub-ink-2)', fontSize: 13 }}>
               {t('builtinResources.noResources')}
             </div>
-            {isAdmin && (
-              <button
-                onClick={() => setShowForm(true)}
-                className="hub-btn ghost sm"
-                style={{ color: 'var(--hub-accent)' }}
-              >
-                {t('builtinResources.addFirst')}
-              </button>
-            )}
+            <button
+              onClick={() => setShowForm(true)}
+              className="hub-btn ghost sm"
+              style={{ color: 'var(--hub-accent)' }}
+            >
+              {t('builtinResources.addFirst')}
+            </button>
           </div>
         </div>
       ) : (
@@ -540,6 +570,17 @@ const ResourcesPage: React.FC = () => {
                             {resource.mimeType}
                           </span>
                         )}
+                        {(() => {
+                          const visibility = getBuiltinContentVisibilityDisplay(t, resource.visibility, 'builtinResources');
+                          return (
+                            <span
+                              className={`text-[10px] px-1.5 py-0.5 rounded border ${visibility.className}`}
+                              title={visibility.longLabel}
+                            >
+                              {visibility.shortLabel}
+                            </span>
+                          );
+                        })()}
                       </div>
                       {resource.description && (
                         <div
@@ -550,7 +591,7 @@ const ResourcesPage: React.FC = () => {
                         </div>
                       )}
                   </div>
-                  {isAdmin && (
+                  {(isAdmin || canManageBuiltinContent(resource, auth.user)) && (
                     <div className="flex items-center gap-1 ml-3">
                       <button
                         onClick={(e) => {
@@ -644,43 +685,42 @@ const ResourcesPage: React.FC = () => {
               </div>
             );
           })}
-          {isAdmin && (
-            <button
-              onClick={() => setShowForm(true)}
-              className="flex items-center justify-center text-[var(--hub-ink-3)] hover:text-[var(--hub-ink-2)] transition-colors"
-              style={{
-                border: '1px dashed var(--hub-line)',
-                borderRadius: 10,
-                minHeight: 220,
-                background: 'transparent',
-                cursor: 'pointer',
-              }}
-            >
-              <div className="text-center">
-                <div
-                  className="grid place-items-center mx-auto mb-2"
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    border: '1px solid var(--hub-line)',
-                  }}
-                >
-                  <Plus size={16} />
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--hub-ink-2)' }}>
-                  {t('builtinResources.add')}
-                </div>
-                <div style={{ fontSize: 12, marginTop: 2 }}>{t('builtinResources.addNew')}</div>
+          <button
+            onClick={() => setShowForm(true)}
+            className="flex items-center justify-center text-[var(--hub-ink-3)] hover:text-[var(--hub-ink-2)] transition-colors"
+            style={{
+              border: '1px dashed var(--hub-line)',
+              borderRadius: 10,
+              minHeight: 220,
+              background: 'transparent',
+              cursor: 'pointer',
+            }}
+          >
+            <div className="text-center">
+              <div
+                className="grid place-items-center mx-auto mb-2"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 10,
+                  border: '1px solid var(--hub-line)',
+                }}
+              >
+                <Plus size={16} />
               </div>
-            </button>
-          )}
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--hub-ink-2)' }}>
+                {t('builtinResources.add')}
+              </div>
+              <div style={{ fontSize: 12, marginTop: 2 }}>{t('builtinResources.addNew')}</div>
+            </div>
+          </button>
         </div>
       )}
 
       {/* Add form dialog */}
       {showForm && (
         <ResourceFormDialog
+          isAdmin={!!isAdmin}
           onSave={handleCreate}
           onCancel={() => setShowForm(false)}
         />
@@ -690,6 +730,7 @@ const ResourcesPage: React.FC = () => {
       {editingResource && (
         <ResourceFormDialog
           resource={editingResource}
+          isAdmin={!!isAdmin}
           onSave={handleEdit}
           onCancel={() => setEditingResource(null)}
         />

@@ -39,7 +39,6 @@ export abstract class JsonFileBaseDao {
         users: [],
         groups: [],
         systemConfig: {},
-        userConfigs: {},
       };
 
       // Cache default settings

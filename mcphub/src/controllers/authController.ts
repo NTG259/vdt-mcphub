@@ -79,6 +79,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         message: t('api.success.login_successful'),
         token,
         user: {
+          id: user.id,
           username: user.username,
           isAdmin: user.isAdmin,
           permissions: dataService.getPermissions(user),
@@ -158,6 +159,7 @@ export const getCurrentUser = (req: Request, res: Response): void => {
     res.json({
       success: true,
       user: {
+        id: user.id,
         username: user.username,
         isAdmin: user.isAdmin,
         permissions: dataService.getPermissions(user),

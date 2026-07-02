@@ -19,6 +19,12 @@ import {
 } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { StatusDot } from '@/components/ui/StatusDot';
+import { canManageBuiltinContent } from '@/utils/builtinContentPermissions';
+import {
+  getBuiltinContentVisibilityDisplay,
+  getBuiltinContentVisibilityOptions,
+  normalizeBuiltinContentVisibility,
+} from '@/utils/builtinVisibility';
 
 function slugify(text: string): string {
   return text
@@ -58,6 +64,7 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
   const [args, setArgs] = useState<PromptArgument[]>(prompt?.arguments || []);
   const [selectedResources, setSelectedResources] = useState<string[]>(prompt?.resources || []);
   const [tags, setTags] = useState<string[]>(prompt?.tags || []);
+  const [visibility, setVisibility] = useState(normalizeBuiltinContentVisibility(prompt?.visibility));
   const [newTag, setNewTag] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [instructionsExpanded, setInstructionsExpanded] = useState(false);
@@ -170,6 +177,7 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
         enabled,
         resources: selectedResources.length > 0 ? selectedResources : (isEditing ? [] : undefined),
         tags: tags.length > 0 ? tags : (isEditing ? [] : undefined),
+        visibility,
       };
       const result = await onSave(data);
       if (!result.success) {
@@ -425,6 +433,28 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
               </label>
             </div>
 
+            {/* Visibility */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                {t('skills.visibility', { defaultValue: 'Visibility' })}
+              </label>
+              <select
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as 'private' | 'public')}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200"
+                disabled={isSubmitting}
+              >
+                {getBuiltinContentVisibilityOptions(t, 'skills').map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {getBuiltinContentVisibilityDisplay(t, visibility, 'skills').longLabel}
+              </p>
+            </div>
+
             {/* Advanced — technical name */}
             <div>
               <button
@@ -570,11 +600,9 @@ const SkillsPage: React.FC = () => {
             <span className="hub-num">{skills.length}</span> {t('nav.skills').toLowerCase()}
           </p>
         </div>
-        {isAdmin && (
-          <button onClick={() => setShowForm(true)} className="hub-btn primary">
-            <Plus size={13} /> {t('skills.add')}
-          </button>
-        )}
+        <button onClick={() => setShowForm(true)} className="hub-btn primary">
+          <Plus size={13} /> {t('skills.add')}
+        </button>
       </div>
 
       {/* Filters */}
@@ -656,15 +684,13 @@ const SkillsPage: React.FC = () => {
             <div className="font-medium" style={{ color: 'var(--hub-ink-2)', fontSize: 13 }}>
               {t('skills.noSkills')}
             </div>
-            {isAdmin && (
-              <button
-                onClick={() => setShowForm(true)}
-                className="hub-btn ghost sm"
-                style={{ color: 'var(--hub-accent)' }}
-              >
-                {t('skills.addFirst')}
-              </button>
-            )}
+            <button
+              onClick={() => setShowForm(true)}
+              className="hub-btn ghost sm"
+              style={{ color: 'var(--hub-accent)' }}
+            >
+              {t('skills.addFirst')}
+            </button>
           </div>
         </div>
       ) : (
@@ -701,6 +727,17 @@ const SkillsPage: React.FC = () => {
                           kind={enabled ? 'ok' : 'muted'}
                           label={enabled ? t('skills.active') : t('skills.inactive')}
                         />
+                        {(() => {
+                          const visibility = getBuiltinContentVisibilityDisplay(t, skill.visibility, 'skills');
+                          return (
+                            <span
+                              className={`text-[10px] px-1.5 py-0.5 rounded border ${visibility.className}`}
+                              title={visibility.longLabel}
+                            >
+                              {visibility.shortLabel}
+                            </span>
+                          );
+                        })()}
                       </div>
                       {skill.description && (
                         <div
@@ -740,7 +777,7 @@ const SkillsPage: React.FC = () => {
                       )}
                   </div>
                   <div className="flex items-center gap-1 ml-3">
-                    {isAdmin && (
+                    {(isAdmin || canManageBuiltinContent(skill, auth.user)) && (
                       <>
                         <button
                           onClick={(e) => {
@@ -862,37 +899,35 @@ const SkillsPage: React.FC = () => {
               </div>
             );
           })}
-          {isAdmin && (
-            <button
-              onClick={() => setShowForm(true)}
-              className="flex items-center justify-center text-[var(--hub-ink-3)] hover:text-[var(--hub-ink-2)] transition-colors"
-              style={{
-                border: '1px dashed var(--hub-line)',
-                borderRadius: 10,
-                minHeight: 220,
-                background: 'transparent',
-                cursor: 'pointer',
-              }}
-            >
-              <div className="text-center">
-                <div
-                  className="grid place-items-center mx-auto mb-2"
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 10,
-                    border: '1px solid var(--hub-line)',
-                  }}
-                >
-                  <Plus size={16} />
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--hub-ink-2)' }}>
-                  {t('skills.add')}
-                </div>
-                <div style={{ fontSize: 12, marginTop: 2 }}>{t('skills.addNew')}</div>
+          <button
+            onClick={() => setShowForm(true)}
+            className="flex items-center justify-center text-[var(--hub-ink-3)] hover:text-[var(--hub-ink-2)] transition-colors"
+            style={{
+              border: '1px dashed var(--hub-line)',
+              borderRadius: 10,
+              minHeight: 220,
+              background: 'transparent',
+              cursor: 'pointer',
+            }}
+          >
+            <div className="text-center">
+              <div
+                className="grid place-items-center mx-auto mb-2"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 10,
+                  border: '1px solid var(--hub-line)',
+                }}
+              >
+                <Plus size={16} />
               </div>
-            </button>
-          )}
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--hub-ink-2)' }}>
+                {t('skills.add')}
+              </div>
+              <div style={{ fontSize: 12, marginTop: 2 }}>{t('skills.addNew')}</div>
+            </div>
+          </button>
         </div>
       )}
 

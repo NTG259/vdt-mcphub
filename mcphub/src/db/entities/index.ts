@@ -3,7 +3,6 @@ import Server from './Server.js';
 import Group from './Group.js';
 import GroupServer from './GroupServer.js';
 import SystemConfig from './SystemConfig.js';
-import UserConfig from './UserConfig.js';
 import BearerKey from './BearerKey.js';
 import BearerKeyGroup from './BearerKeyGroup.js';
 import Activity from './Activity.js';
@@ -20,7 +19,6 @@ export default [
   Group,
   GroupServer,
   SystemConfig,
-  UserConfig,
   BearerKey,
   BearerKeyGroup,
   Activity,
@@ -38,7 +36,6 @@ export {
   Group,
   GroupServer,
   SystemConfig,
-  UserConfig,
   BearerKey,
   BearerKeyGroup,
   Activity,

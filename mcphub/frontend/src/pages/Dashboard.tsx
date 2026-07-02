@@ -3,19 +3,16 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { RefreshCw, Plus, ChevronRight, AlertCircle } from 'lucide-react';
 import { useServerData } from '@/hooks/useServerData';
-import { useGroupData } from '@/hooks/useGroupData';
-import { useSettingsData } from '@/hooks/useSettingsData';
 import { useCostData } from '@/hooks/useCostData';
 import { formatTokens } from '@/utils/contextCost';
 import { Server } from '@/types';
-import { EndpointCopy } from '@/components/ui/EndpointCopy';
 import { ServerStatusDot } from '@/components/ui/StatusDot';
 
-const Stat: React.FC<{ label: string; value: React.ReactNode; tone?: 'ok' | 'warn' | 'err' | 'muted' | 'default' }> = ({
-  label,
-  value,
-  tone = 'default',
-}) => {
+const Stat: React.FC<{
+  label: string;
+  value: React.ReactNode;
+  tone?: 'ok' | 'warn' | 'err' | 'muted' | 'default';
+}> = ({ label, value, tone = 'default' }) => {
   const toneColor =
     tone === 'ok'
       ? 'oklch(0.4 0.13 145)'
@@ -26,6 +23,7 @@ const Stat: React.FC<{ label: string; value: React.ReactNode; tone?: 'ok' | 'war
           : tone === 'muted'
             ? 'var(--hub-ink-3)'
             : 'var(--hub-ink)';
+
   return (
     <div className="hub-card" style={{ padding: '14px 16px' }}>
       <div className="text-[12px]" style={{ color: 'var(--hub-ink-3)' }}>
@@ -63,12 +61,11 @@ const DashboardPage: React.FC = () => {
   const { allServers, error, setError, isLoading, triggerRefresh } = useServerData({
     refreshOnMount: true,
   });
-  const { groups } = useGroupData();
-  const { installConfig } = useSettingsData();
   const { serverCosts } = useCostData();
 
   const [hasLoaded, setHasLoaded] = React.useState(false);
   const loadingStartedRef = React.useRef(false);
+
   React.useEffect(() => {
     if (isLoading) {
       loadingStartedRef.current = true;
@@ -90,8 +87,7 @@ const DashboardPage: React.FC = () => {
         (s: Server) => s.status === 'disconnected' && s.enabled !== false,
       ).length,
       connecting: allServers.filter(
-        (s: Server) =>
-          s.status === 'connecting' && s.enabled !== false,
+        (s: Server) => s.status === 'connecting' && s.enabled !== false,
       ).length,
       tools: allServers.reduce((acc, s) => acc + (s.tools?.length || 0), 0),
     }),
@@ -104,7 +100,6 @@ const DashboardPage: React.FC = () => {
   );
 
   const recentServers = useMemo(() => allServers.slice(0, 6), [allServers]);
-  const baseUrl = installConfig?.baseUrl?.replace(/\/+$/, '') || '';
   const recentServerColumns =
     'minmax(220px,1.9fr) minmax(110px,0.95fr) minmax(120px,0.95fr) 80px 80px 90px 72px';
 
@@ -112,14 +107,13 @@ const DashboardPage: React.FC = () => {
 
   return (
     <div>
-      {/* Header */}
       <div className="flex items-end justify-between gap-4 mb-6">
         <div>
           <h1 className="hub-h1">{t('pages.dashboard.title')}</h1>
           <p className="hub-sub">
-            {t('pages.dashboard.totalServers')} · <span className="hub-num">{stats.total}</span>
-            {'  ·  '}
-            {t('pages.dashboard.onlineServers')} · <span className="hub-num">{stats.online}</span>
+            {t('pages.dashboard.totalServers')} - <span className="hub-num">{stats.total}</span>
+            {'  -  '}
+            {t('pages.dashboard.onlineServers')} - <span className="hub-num">{stats.online}</span>
           </p>
         </div>
         <div className="flex gap-2">
@@ -151,12 +145,11 @@ const DashboardPage: React.FC = () => {
             onClick={() => setError(null)}
             aria-label={t('app.closeButton')}
           >
-            ✕
+            x
           </button>
         </div>
       )}
 
-      {/* Stat row */}
       {showSkeleton ? (
         <div className="grid grid-cols-2 md:grid-cols-6 gap-3 mb-6">
           {Array.from({ length: 6 }).map((_, i) => (
@@ -171,14 +164,17 @@ const DashboardPage: React.FC = () => {
         <div className="grid grid-cols-2 md:grid-cols-6 gap-3 mb-6">
           <Stat label={t('pages.dashboard.totalServers')} value={stats.total} />
           <Stat label={t('pages.dashboard.onlineServers')} value={stats.online} tone="ok" />
-          <Stat label={t('pages.dashboard.connectingServers')} value={stats.connecting} tone="warn" />
+          <Stat
+            label={t('pages.dashboard.connectingServers')}
+            value={stats.connecting}
+            tone="warn"
+          />
           <Stat label={t('pages.dashboard.offlineServers')} value={stats.offline} tone="err" />
           <Stat label={t('pages.dashboard.disabledServers')} value={stats.disabled} tone="muted" />
           <Stat label={t('cost.totalFootprint')} value={formatTokens(footprint)} />
         </div>
       )}
 
-      {/* Recent servers */}
       {allServers.length > 0 && !showSkeleton && (
         <div className="hub-card overflow-hidden mb-6">
           <div
@@ -217,11 +213,16 @@ const DashboardPage: React.FC = () => {
               <div className="flex items-center gap-2 min-w-0">
                 <span
                   className="hub-mono truncate"
-                  style={{ fontSize: 13, color: s.enabled === false ? 'var(--hub-ink-3)' : 'var(--hub-ink)' }}
+                  style={{
+                    fontSize: 13,
+                    color: s.enabled === false ? 'var(--hub-ink-3)' : 'var(--hub-ink)',
+                  }}
                 >
                   {s.name}
                 </span>
-                {s.error && <AlertCircle size={13} className="text-[var(--hub-err)] flex-shrink-0" />}
+                {s.error && (
+                  <AlertCircle size={13} className="text-[var(--hub-err)] flex-shrink-0" />
+                )}
               </div>
               <div className="min-w-0">
                 <ServerStatusDot status={s.status} enabled={s.enabled} />
@@ -232,53 +233,34 @@ const DashboardPage: React.FC = () => {
                     {transportLabel(t, s.config.type)}
                   </span>
                 ) : (
-                  <span style={{ color: 'var(--hub-ink-3)', fontSize: 12 }}>—</span>
+                  <span style={{ color: 'var(--hub-ink-3)', fontSize: 12 }}>-</span>
                 )}
               </div>
               <div className="hub-num hub-mono" style={{ fontSize: 12.5 }}>
                 {s.tools?.length || 0}
               </div>
-              <div className="hub-num hub-mono" style={{ fontSize: 12.5, color: 'var(--hub-ink-2)' }}>
+              <div
+                className="hub-num hub-mono"
+                style={{ fontSize: 12.5, color: 'var(--hub-ink-2)' }}
+              >
                 {s.prompts?.length || 0}
               </div>
-              <div className="hub-num hub-mono" style={{ fontSize: 12.5, color: 'var(--hub-ink-2)' }}>
+              <div
+                className="hub-num hub-mono"
+                style={{ fontSize: 12.5, color: 'var(--hub-ink-2)' }}
+              >
                 {s.resources?.length || 0}
               </div>
-              <div className="text-[12px]" style={{ color: s.enabled !== false ? 'var(--hub-ok)' : 'var(--hub-ink-3)' }}>
-                {s.enabled !== false ? '✓' : '—'}
+              <div
+                className="text-[12px]"
+                style={{ color: s.enabled !== false ? 'var(--hub-ok)' : 'var(--hub-ink-3)' }}
+              >
+                {s.enabled !== false ? 'yes' : '-'}
               </div>
             </div>
           ))}
         </div>
       )}
-
-            {/* Endpoint quick-access */}
-      <div className="hub-card mb-5" style={{ padding: 16 }}>
-        <div className="flex justify-between items-start gap-3 mb-3">
-          <div>
-            <h3 className="hub-card-title">{t('pages.dashboard.endpoints') || 'MCP Endpoints'}</h3>
-            <p className="hub-sub" style={{ marginTop: 2 }}>
-              {t('pages.dashboard.endpointsHint') ||
-                'Use these URLs in Claude Desktop, Cursor, or any MCP client'}
-            </p>
-          </div>
-          <a
-            className="hub-btn ghost"
-            href="https://docs.mcphub.app"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: 'var(--hub-ink-3)' }}
-          >
-            {t('common.docs') || 'Docs'} →
-          </a>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          <EndpointCopy label="ALL" url={`${baseUrl}/mcp`} />
-          {groups.slice(0, 2).map((g) => (
-            <EndpointCopy key={g.id} label="GROUP" url={`${baseUrl}/mcp/${g.name}`} />
-          ))}
-        </div>
-      </div>
     </div>
   );
 };

@@ -2,7 +2,6 @@ import { UserDao, UserDaoImpl } from './UserDao.js';
 import { ServerDao, ServerDaoImpl } from './ServerDao.js';
 import { GroupDao, GroupDaoImpl } from './GroupDao.js';
 import { SystemConfigDao, SystemConfigDaoImpl } from './SystemConfigDao.js';
-import { UserConfigDao, UserConfigDaoImpl } from './UserConfigDao.js';
 import { BearerKeyDao, BearerKeyDaoImpl } from './BearerKeyDao.js';
 import { ActivityDao } from './ActivityDao.js';
 import { BuiltinPromptDao, BuiltinPromptDaoImpl } from './BuiltinPromptDao.js';
@@ -18,7 +17,6 @@ export interface DaoFactory {
   getServerDao(): ServerDao;
   getGroupDao(): GroupDao;
   getSystemConfigDao(): SystemConfigDao;
-  getUserConfigDao(): UserConfigDao;
   getBearerKeyDao(): BearerKeyDao;
   getBuiltinPromptDao(): BuiltinPromptDao;
   getBuiltinResourceDao(): BuiltinResourceDao;
@@ -37,7 +35,6 @@ export class JsonFileDaoFactory implements DaoFactory {
   private serverDao: ServerDao | null = null;
   private groupDao: GroupDao | null = null;
   private systemConfigDao: SystemConfigDao | null = null;
-  private userConfigDao: UserConfigDao | null = null;
   private bearerKeyDao: BearerKeyDao | null = null;
   private builtinPromptDao: BuiltinPromptDao | null = null;
   private builtinResourceDao: BuiltinResourceDao | null = null;
@@ -86,13 +83,6 @@ export class JsonFileDaoFactory implements DaoFactory {
     return this.systemConfigDao;
   }
 
-  getUserConfigDao(): UserConfigDao {
-    if (!this.userConfigDao) {
-      this.userConfigDao = new UserConfigDaoImpl();
-    }
-    return this.userConfigDao;
-  }
-
   getBearerKeyDao(): BearerKeyDao {
     if (!this.bearerKeyDao) {
       this.bearerKeyDao = new BearerKeyDaoImpl();
@@ -136,7 +126,6 @@ export class JsonFileDaoFactory implements DaoFactory {
     this.serverDao = null;
     this.groupDao = null;
     this.systemConfigDao = null;
-    this.userConfigDao = null;
     this.bearerKeyDao = null;
     this.builtinPromptDao = null;
     this.builtinResourceDao = null;
@@ -200,10 +189,6 @@ export function getGroupDao(): GroupDao {
 
 export function getSystemConfigDao(): SystemConfigDao {
   return getDaoFactory().getSystemConfigDao();
-}
-
-export function getUserConfigDao(): UserConfigDao {
-  return getDaoFactory().getUserConfigDao();
 }
 
 export function getBearerKeyDao(): BearerKeyDao {

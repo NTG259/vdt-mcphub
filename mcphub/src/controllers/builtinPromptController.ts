@@ -1,12 +1,16 @@
 import { Request, Response } from 'express';
 import { ApiResponse, BuiltinPrompt, PromptArgument } from '../types/index.js';
 import { getBuiltinPromptDao, getBuiltinResourceDao } from '../dao/index.js';
+import { canAccessOwnedItem, canMutateOwnedItem } from '../utils/ownerResolution.js';
+import { getDataService } from '../services/services.js';
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/;
-const ALLOWED_FIELDS = ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'resources', 'tags'] as const;
+const ALLOWED_FIELDS = ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'resources', 'tags', 'visibility'] as const;
 
-function isAdmin(req: Request): boolean {
-  return !!(req as any).user?.isAdmin;
+type RequestUser = { id?: string; username: string; isAdmin?: boolean };
+
+function getRequestUser(req: Request): RequestUser | null {
+  return ((req as any).user as RequestUser | undefined) || null;
 }
 
 function normalizeTags(tags: unknown): string[] | null {
@@ -76,18 +80,6 @@ async function validateResourceUris(uris: string[]): Promise<string[]> {
   return missing;
 }
 
-async function checkDisabledResources(uris: string[]): Promise<string[]> {
-  const resourceDao = getBuiltinResourceDao();
-  const disabled: string[] = [];
-  for (const uri of uris) {
-    const resource = await resourceDao.findByUri(uri);
-    if (resource && resource.enabled === false) {
-      disabled.push(uri);
-    }
-  }
-  return disabled;
-}
-
 function buildCreateDto(body: Record<string, unknown>): Omit<BuiltinPrompt, 'id'> {
   const promptType = (body.type as string) || 'template';
   const dto: Omit<BuiltinPrompt, 'id'> = {
@@ -102,6 +94,8 @@ function buildCreateDto(body: Record<string, unknown>): Omit<BuiltinPrompt, 'id'
   if (body.resources !== undefined) dto.resources = body.resources as string[];
   if (body.tags !== undefined) dto.tags = body.tags as string[];
   if (body.enabled !== undefined) dto.enabled = body.enabled as boolean;
+  if (body.owner !== undefined) dto.owner = body.owner as string;
+  if (body.visibility !== undefined) dto.visibility = body.visibility as BuiltinPrompt['visibility'];
   return dto;
 }
 
@@ -118,9 +112,10 @@ function buildUpdateDto(body: Record<string, unknown>): Partial<Omit<BuiltinProm
 export const listBuiltinPrompts = async (_req: Request, res: Response): Promise<void> => {
   try {
     const prompts = await getBuiltinPromptDao().findAll();
+    const visiblePrompts = getDataService().filterData(prompts);
     const response: ApiResponse<BuiltinPrompt[]> = {
       success: true,
-      data: prompts,
+      data: visiblePrompts,
     };
     res.json(response);
   } catch (error) {
@@ -140,6 +135,10 @@ export const getBuiltinPrompt = async (req: Request, res: Response): Promise<voi
       res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });
       return;
     }
+    if (!canAccessOwnedItem(prompt, getRequestUser(req))) {
+      res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });
+      return;
+    }
     const response: ApiResponse<BuiltinPrompt> = { success: true, data: prompt };
     res.json(response);
   } catch (error) {
@@ -153,8 +152,9 @@ export const getBuiltinPrompt = async (req: Request, res: Response): Promise<voi
 
 export const createBuiltinPrompt = async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!isAdmin(req)) {
-      res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Admin access required' });
+    const currentUser = getRequestUser(req);
+    if (!currentUser) {
+      res.status(401).json({ success: false, code: 'UNAUTHORIZED', message: 'Authentication required' });
       return;
     }
 
@@ -243,21 +243,25 @@ export const createBuiltinPrompt = async (req: Request, res: Response): Promise<
       body.tags = normalizeTags(body.tags);
     }
 
-    const dto = buildCreateDto({ ...body, name, template, title: title || undefined, type: promptType });
-
-    const effectiveEnabled = dto.enabled;
-    if (effectiveEnabled === true && Array.isArray(dto.resources) && dto.resources.length > 0) {
-      const disabledUris = await checkDisabledResources(dto.resources);
-      if (disabledUris.length > 0) {
-        res.status(409).json({
-          success: false,
-          code: 'RESOURCE_DISABLED',
-          message: 'Cannot enable skill with disabled resources',
-          details: { disabledUris },
-        });
-        return;
-      }
+    if (body.visibility !== undefined && body.visibility !== 'private' && body.visibility !== 'public') {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: "visibility must be 'private' or 'public'" });
+      return;
     }
+
+    // Non-admins always own what they create; admins may leave content ownerless
+    // (system-managed, matching pre-existing admin-authored skills/templates).
+    const owner = currentUser.isAdmin ? (body.owner as string | undefined) : (currentUser.id ?? currentUser.username);
+    const visibility = body.visibility === 'public' ? 'public' : 'private';
+
+    const dto = buildCreateDto({
+      ...body,
+      name,
+      template,
+      title: title || undefined,
+      type: promptType,
+      owner,
+      visibility,
+    });
 
     const prompt = await getBuiltinPromptDao().create(dto);
     const response: ApiResponse<BuiltinPrompt> = { success: true, data: prompt };
@@ -277,17 +281,23 @@ export const createBuiltinPrompt = async (req: Request, res: Response): Promise<
 
 export const updateBuiltinPrompt = async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!isAdmin(req)) {
-      res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Admin access required' });
-      return;
-    }
-
     const { id } = req.params;
     const body = { ...req.body };
 
     const existing = await getBuiltinPromptDao().findById(id);
     if (!existing) {
       res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });
+      return;
+    }
+
+    const currentUser = getRequestUser(req);
+    if (!canMutateOwnedItem(existing, currentUser)) {
+      res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'You do not have permission to modify this prompt' });
+      return;
+    }
+
+    if (body.visibility !== undefined && body.visibility !== 'private' && body.visibility !== 'public') {
+      res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: "visibility must be 'private' or 'public'" });
       return;
     }
 
@@ -406,21 +416,6 @@ export const updateBuiltinPrompt = async (req: Request, res: Response): Promise<
 
     const dto = buildUpdateDto(body);
 
-    const willBeEnabled = dto.enabled !== undefined ? dto.enabled : existing.enabled;
-    const effectiveResources = 'resources' in dto ? dto.resources : existing.resources;
-    if (willBeEnabled === true && Array.isArray(effectiveResources) && effectiveResources.length > 0) {
-      const disabledUris = await checkDisabledResources(effectiveResources);
-      if (disabledUris.length > 0) {
-        res.status(409).json({
-          success: false,
-          code: 'RESOURCE_DISABLED',
-          message: 'Cannot enable skill with disabled resources',
-          details: { disabledUris },
-        });
-        return;
-      }
-    }
-
     const prompt = await getBuiltinPromptDao().update(id, dto);
     if (!prompt) {
       res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });
@@ -443,12 +438,18 @@ export const updateBuiltinPrompt = async (req: Request, res: Response): Promise<
 
 export const deleteBuiltinPrompt = async (req: Request, res: Response): Promise<void> => {
   try {
-    if (!isAdmin(req)) {
-      res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Admin access required' });
+    const { id } = req.params;
+
+    const existing = await getBuiltinPromptDao().findById(id);
+    if (!existing) {
+      res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });
+      return;
+    }
+    if (!canMutateOwnedItem(existing, getRequestUser(req))) {
+      res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'You do not have permission to delete this prompt' });
       return;
     }
 
-    const { id } = req.params;
     const deleted = await getBuiltinPromptDao().delete(id);
     if (!deleted) {
       res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Built-in prompt not found' });

@@ -4,7 +4,6 @@ import {
   ServerDao,
   GroupDao,
   SystemConfigDao,
-  UserConfigDao,
   BearerKeyDao,
   BuiltinPromptDao,
   BuiltinResourceDao,
@@ -13,7 +12,6 @@ import { UserDaoDbImpl } from './UserDaoDbImpl.js';
 import { ServerDaoDbImpl } from './ServerDaoDbImpl.js';
 import { GroupDaoDbImpl } from './GroupDaoDbImpl.js';
 import { SystemConfigDaoDbImpl } from './SystemConfigDaoDbImpl.js';
-import { UserConfigDaoDbImpl } from './UserConfigDaoDbImpl.js';
 import { BearerKeyDaoDbImpl } from './BearerKeyDaoDbImpl.js';
 import { BuiltinPromptDaoDbImpl } from './BuiltinPromptDaoDbImpl.js';
 import { BuiltinResourceDaoDbImpl } from './BuiltinResourceDaoDbImpl.js';
@@ -31,7 +29,6 @@ export class DatabaseDaoFactory implements DaoFactory {
   private serverDao: ServerDao | null = null;
   private groupDao: GroupDao | null = null;
   private systemConfigDao: SystemConfigDao | null = null;
-  private userConfigDao: UserConfigDao | null = null;
   private bearerKeyDao: BearerKeyDao | null = null;
   private builtinPromptDao: BuiltinPromptDao | null = null;
   private builtinResourceDao: BuiltinResourceDao | null = null;
@@ -79,13 +76,6 @@ export class DatabaseDaoFactory implements DaoFactory {
       this.systemConfigDao = new SystemConfigDaoDbImpl();
     }
     return this.systemConfigDao!;
-  }
-
-  getUserConfigDao(): UserConfigDao {
-    if (!this.userConfigDao) {
-      this.userConfigDao = new UserConfigDaoDbImpl();
-    }
-    return this.userConfigDao!;
   }
 
   getBearerKeyDao(): BearerKeyDao {
@@ -138,7 +128,6 @@ export class DatabaseDaoFactory implements DaoFactory {
     this.serverDao = null;
     this.groupDao = null;
     this.systemConfigDao = null;
-    this.userConfigDao = null;
     this.bearerKeyDao = null;
     this.builtinPromptDao = null;
     this.builtinResourceDao = null;

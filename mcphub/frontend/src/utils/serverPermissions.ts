@@ -3,6 +3,7 @@ type ServerLike = {
 };
 
 type UserLike = {
+  id?: string;
   username: string;
   isAdmin?: boolean;
 } | null | undefined;
@@ -16,5 +17,5 @@ export const canManageServer = (server: ServerLike, user: UserLike): boolean => 
     return true;
   }
 
-  return Boolean(server.owner && server.owner === user.username);
+  return Boolean(server.owner && server.owner === (user.id ?? user.username));
 };

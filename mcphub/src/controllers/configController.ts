@@ -7,7 +7,6 @@ import {
   getGroupDao,
   getServerDao,
   getSystemConfigDao,
-  getUserConfigDao,
   getUserDao,
   getBearerKeyDao,
 } from '../dao/DaoFactory.js';
@@ -161,19 +160,11 @@ export const getMcpSettingsJson = async (req: Request, res: Response): Promise<v
       });
     } else {
       // Return full settings via DAO layer (supports both file and database modes)
-      const [
-        servers,
-        users,
-        groups,
-        systemConfig,
-        userConfigs,
-        bearerKeys,
-      ] = await Promise.all([
+      const [servers, users, groups, systemConfig, bearerKeys] = await Promise.all([
         getServerDao().findAll(),
         getUserDao().findAll(),
         getGroupDao().findAll(),
         getSystemConfigDao().get(),
-        getUserConfigDao().getAll(),
         getBearerKeyDao().findAll(),
       ]);
 
@@ -187,7 +178,6 @@ export const getMcpSettingsJson = async (req: Request, res: Response): Promise<v
         users: omitSensitiveFields(users, ['password']),
         groups,
         systemConfig,
-        userConfigs,
         bearerKeys: omitSensitiveFields(bearerKeys, ['token']),
       };
 

@@ -13,9 +13,6 @@ describe('ConfigController - getMcpSettingsJson', () => {
   let mockUserDao: { findAll: jest.Mock };
   let mockGroupDao: { findAll: jest.Mock };
   let mockSystemConfigDao: { get: jest.Mock };
-  let mockUserConfigDao: { getAll: jest.Mock };
-  let mockOAuthClientDao: { findAll: jest.Mock };
-  let mockOAuthTokenDao: { findAll: jest.Mock };
   let mockBearerKeyDao: { findAll: jest.Mock };
 
   beforeEach(() => {
@@ -39,9 +36,6 @@ describe('ConfigController - getMcpSettingsJson', () => {
     mockUserDao = { findAll: jest.fn() };
     mockGroupDao = { findAll: jest.fn() };
     mockSystemConfigDao = { get: jest.fn() };
-    mockUserConfigDao = { getAll: jest.fn() };
-    mockOAuthClientDao = { findAll: jest.fn() };
-    mockOAuthTokenDao = { findAll: jest.fn() };
     mockBearerKeyDao = { findAll: jest.fn() };
 
     // Wire DaoFactory convenience functions to our mocks
@@ -49,9 +43,6 @@ describe('ConfigController - getMcpSettingsJson', () => {
     (DaoFactory.getUserDao as unknown as jest.Mock).mockReturnValue(mockUserDao);
     (DaoFactory.getGroupDao as unknown as jest.Mock).mockReturnValue(mockGroupDao);
     (DaoFactory.getSystemConfigDao as unknown as jest.Mock).mockReturnValue(mockSystemConfigDao);
-    (DaoFactory.getUserConfigDao as unknown as jest.Mock).mockReturnValue(mockUserConfigDao);
-    (DaoFactory.getOAuthClientDao as unknown as jest.Mock).mockReturnValue(mockOAuthClientDao);
-    (DaoFactory.getOAuthTokenDao as unknown as jest.Mock).mockReturnValue(mockOAuthTokenDao);
     (DaoFactory.getBearerKeyDao as unknown as jest.Mock).mockReturnValue(mockBearerKeyDao);
   });
 
@@ -69,8 +60,6 @@ describe('ConfigController - getMcpSettingsJson', () => {
       message: 'Admin privileges required',
     });
     expect(mockUserDao.findAll).not.toHaveBeenCalled();
-    expect(mockOAuthClientDao.findAll).not.toHaveBeenCalled();
-    expect(mockOAuthTokenDao.findAll).not.toHaveBeenCalled();
     expect(mockBearerKeyDao.findAll).not.toHaveBeenCalled();
   });
 
@@ -81,18 +70,6 @@ describe('ConfigController - getMcpSettingsJson', () => {
     ]);
     mockGroupDao.findAll.mockResolvedValue([]);
     mockSystemConfigDao.get.mockResolvedValue({});
-    mockUserConfigDao.getAll.mockResolvedValue({});
-    mockOAuthClientDao.findAll.mockResolvedValue([
-      { clientId: 'client-1', clientSecret: 'secret', name: 'client', redirectUris: [], grants: [] },
-    ]);
-    mockOAuthTokenDao.findAll.mockResolvedValue([
-      {
-        accessToken: 'access-token',
-        refreshToken: 'refresh-token',
-        clientId: 'client-1',
-        username: 'admin',
-      },
-    ]);
     mockBearerKeyDao.findAll.mockResolvedValue([
       { id: 'key-1', name: 'key', token: 'bearer-token', enabled: true, accessType: 'all' },
     ]);
@@ -106,11 +83,6 @@ describe('ConfigController - getMcpSettingsJson', () => {
         users: [{ username: 'admin', isAdmin: true }],
         groups: [],
         systemConfig: {},
-        userConfigs: {},
-        oauthClients: [
-          { clientId: 'client-1', name: 'client', redirectUris: [], grants: [] },
-        ],
-        oauthTokens: [{ clientId: 'client-1', username: 'admin' }],
         bearerKeys: [{ id: 'key-1', name: 'key', enabled: true, accessType: 'all' }],
       },
     });
@@ -205,9 +177,6 @@ describe('ConfigController - getMcpSettingsJson', () => {
       mockUserDao.findAll.mockResolvedValue([]);
       mockGroupDao.findAll.mockResolvedValue([]);
       mockSystemConfigDao.get.mockResolvedValue({});
-      mockUserConfigDao.getAll.mockResolvedValue({});
-      mockOAuthClientDao.findAll.mockResolvedValue([]);
-      mockOAuthTokenDao.findAll.mockResolvedValue([]);
       mockBearerKeyDao.findAll.mockResolvedValue([]);
 
       await getMcpSettingsJson(mockRequest as Request, mockResponse as Response);

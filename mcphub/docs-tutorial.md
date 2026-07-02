@@ -1,109 +1,109 @@
-# Tieu chi viet docs nghiep vu va phan tich thiet ke
+# Tiêu chí viết docs nghiệp vụ và phân tích thiết kế
 
-Tai lieu nghiep vu/phan tich thiet ke nen giup nguoi doc hieu he thong lam gi, vi sao can lam, ai su dung, du lieu di qua dau, va cac quy tac/rang buoc quan trong la gi.
+Tài liệu nghiệp vụ/phân tích thiết kế nên giúp người đọc hiểu hệ thống làm gì, vì sao cần làm, ai sử dụng, dữ liệu đi qua đâu, và các quy tắc/ràng buộc quan trọng là gì.
 
-Khong di sau vao code, class, function, API handler hay chi tiet implement. Phan do nen de trong tai lieu ky thuat rieng.
+Không đi sâu vào code, class, function, API handler hay chi tiết implement. Phần đó nên để trong tài liệu kỹ thuật riêng.
 
-## 1. Muc tieu nghiep vu
+## 1. Mục tiêu nghiệp vụ
 
-- Tinh nang/he thong giai quyet van de gi.
-- Nguoi dung hoac vai tro nao can tinh nang nay.
-- Ket qua mong muon sau khi su dung.
-- Gia tri nghiep vu mang lai.
-- Pham vi co lam va khong lam.
+- Tính năng/hệ thống giải quyết vấn đề gì.
+- Người dùng hoặc vai trò nào cần tính năng này.
+- Kết quả mong muốn sau khi sử dụng.
+- Giá trị nghiệp vụ mang lại.
+- Phạm vi có làm và không làm.
 
-## 2. Boi canh va van de hien tai
+## 2. Bối cảnh và vấn đề hiện tại
 
-- Hien trang truoc khi co tinh nang.
-- Pain point, han che hoac rui ro hien tai.
-- Ly do can thay doi.
-- Cac gia dinh quan trong.
-- Cac rang buoc ve van hanh, du lieu, bao mat hoac quy trinh.
+- Hiện trạng trước khi có tính năng.
+- Pain point, hạn chế hoặc rủi ro hiện tại.
+- Lý do cần thay đổi.
+- Các giả định quan trọng.
+- Các ràng buộc về vận hành, dữ liệu, bảo mật hoặc quy trình.
 
-## 3. Actor va use case
+## 3. Actor và use case
 
-- Cac actor tham gia: admin, user, operator, agent, he thong ngoai.
-- Moi actor duoc phep lam gi.
-- Use case chinh.
-- Use case phu.
-- Luong thanh cong va luong loi.
+- Các actor tham gia: admin, user, operator, agent, hệ thống ngoài.
+- Mỗi actor được phép làm gì.
+- Use case chính.
+- Use case phụ.
+- Luồng thành công và luồng lỗi.
 
-## 4. Luong nghiep vu
+## 4. Luồng nghiệp vụ
 
-- Mo ta tung buoc tu luc bat dau den khi hoan tat.
-- Dieu kien truoc khi thuc hien.
-- Dieu kien sau khi hoan tat.
-- Cac nhanh quyet dinh quan trong.
-- Cach xu ly khi thieu quyen, thieu du lieu, du lieu khong hop le, timeout hoac dependency loi.
+- Mô tả từng bước từ lúc bắt đầu đến khi hoàn tất.
+- Điều kiện trước khi thực hiện.
+- Điều kiện sau khi hoàn tất.
+- Các nhánh quyết định quan trọng.
+- Cách xử lý khi thiếu quyền, thiếu dữ liệu, dữ liệu không hợp lệ, timeout hoặc dependency lỗi.
 
-## 5. Mo hinh du lieu muc khai niem
+## 5. Mô hình dữ liệu mức khái niệm
 
-- Cac thuc the chinh.
-- Y nghia cua tung thuc the.
-- Quan he giua cac thuc the.
-- Trang thai va vong doi cua thuc the.
-- Cac truong du lieu quan trong o muc nghiep vu.
+- Các thực thể chính.
+- Ý nghĩa của từng thực thể.
+- Quan hệ giữa các thực thể.
+- Trạng thái và vòng đời của thực thể.
+- Các trường dữ liệu quan trọng ở mức nghiệp vụ.
 
-Khong can mo ta schema SQL chi tiet trong tai lieu nghiep vu, nhung nen co bang entity hoac ERD muc khach quan de nguoi doc nam duoc cau truc.
+Không cần mô tả schema SQL chi tiết trong tài liệu nghiệp vụ, nhưng nên có bảng entity hoặc ERD mức khái quát để người đọc nắm được cấu trúc.
 
-## 6. Quy tac nghiep vu
+## 6. Quy tắc nghiệp vụ
 
-- Dieu kien hop le va khong hop le.
-- Quy tac phan quyen.
-- Quy tac tinh toan, phan loai, danh gia.
-- Quy tac xu ly ngoai le.
-- Cac invariant khong duoc vi pham.
-- Cac hanh dong can xac nhan truoc khi thuc hien.
+- Điều kiện hợp lệ và không hợp lệ.
+- Quy tắc phân quyền.
+- Quy tắc tính toán, phân loại, đánh giá.
+- Quy tắc xử lý ngoại lệ.
+- Các invariant không được vi phạm.
+- Các hành động cần xác nhận trước khi thực hiện.
 
-## 7. Thiet ke trai nghiem nguoi dung
+## 7. Thiết kế trải nghiệm người dùng
 
-- Nguoi dung thay gi.
-- Nguoi dung nhap gi.
-- He thong phan hoi nhu the nao.
-- Cac trang thai UI chinh: loading, empty, error, success.
-- Noi dung thong bao quan trong.
-- Cac hanh vi can ro rang de tranh hieu nham.
+- Người dùng thấy gì.
+- Người dùng nhập gì.
+- Hệ thống phản hồi như thế nào.
+- Các trạng thái UI chính: loading, empty, error, success.
+- Nội dung thông báo quan trọng.
+- Các hành vi cần rõ ràng để tránh hiểu nhầm.
 
-## 8. Tich hop va phu thuoc
+## 8. Tích hợp và phụ thuộc
 
-- He thong phu thuoc vao resource, tool, service hoac he thong nao.
-- Du lieu duoc lay tu dau.
-- He thong nao goi vao hoac duoc goi ra.
-- Dieu gi xay ra khi dependency loi.
-- Cac gioi han cua tich hop.
+- Hệ thống phụ thuộc vào resource, tool, service hoặc hệ thống nào.
+- Dữ liệu được lấy từ đâu.
+- Hệ thống nào gọi vào hoặc được gọi ra.
+- Điều gì xảy ra khi dependency lỗi.
+- Các giới hạn của tích hợp.
 
-## 9. Bao mat va quyen han
+## 9. Bảo mật và quyền hạn
 
-- Ai duoc xem, tao, sua, xoa hoac chay thao tac.
-- Du lieu nao la du lieu nhay cam.
-- Co can audit log khong.
-- Co can masking/redaction khong.
-- Cac thao tac nguy hiem nao bat buoc phai co xac nhan.
+- Ai được xem, tạo, sửa, xóa hoặc chạy thao tác.
+- Dữ liệu nào là dữ liệu nhạy cảm.
+- Có cần audit log không.
+- Có cần masking/redaction không.
+- Các thao tác nguy hiểm nào bắt buộc phải có xác nhận.
 
-## 10. Tieu chi chap nhan
+## 10. Tiêu chí chấp nhận
 
-- Dieu kien de xem tinh nang la hoan thanh.
-- Cac case bat buoc phai pass.
-- Output mong doi.
-- Cac loi bat buoc phai duoc xu ly ro rang.
-- Gioi han/pham vi nao duoc chap nhan.
+- Điều kiện để xem tính năng là hoàn thành.
+- Các case bắt buộc phải pass.
+- Output mong đợi.
+- Các lỗi bắt buộc phải được xử lý rõ ràng.
+- Giới hạn/phạm vi nào được chấp nhận.
 
-## Mau tai lieu de su dung
+## Mẫu tài liệu để sử dụng
 
 ```md
-# Ten tinh nang
+# Tên tính năng
 
-## 1. Muc tieu
+## 1. Mục tiêu
 
-Tinh nang nay giup ai, giai quyet van de gi, ket qua mong muon la gi.
+Tính năng này giúp ai, giải quyết vấn đề gì, kết quả mong muốn là gì.
 
-## 2. Pham vi
+## 2. Phạm vi
 
-### Co lam
+### Có làm
 
 - ...
 
-### Khong lam
+### Không làm
 
 - ...
 
@@ -115,54 +115,54 @@ Tinh nang nay giup ai, giai quyet van de gi, ket qua mong muon la gi.
 - Agent:
 - External system:
 
-## 4. Luong nghiep vu
+## 4. Luồng nghiệp vụ
 
-### Luong chinh
+### Luồng chính
 
 1. ...
 2. ...
 3. ...
 
-### Luong loi/ngoai le
+### Luồng lỗi/ngoại lệ
 
 - Khi ...
-- He thong ...
+- Hệ thống ...
 
-## 5. Thuc the va du lieu
+## 5. Thực thể và dữ liệu
 
-| Thuc the | Y nghia | Trang thai chinh | Quan he |
+| Thực thể | Ý nghĩa | Trạng thái chính | Quan hệ |
 | --- | --- | --- | --- |
 | ... | ... | ... | ... |
 
-## 6. Quy tac nghiep vu
+## 6. Quy tắc nghiệp vụ
 
 - ...
 - ...
 
-## 7. Quyen han va bao mat
+## 7. Quyền hạn và bảo mật
 
 - ...
 - ...
 
-## 8. Tich hop/phu thuoc
+## 8. Tích hợp/phụ thuộc
 
 - ...
 - ...
 
-## 9. Tieu chi chap nhan
+## 9. Tiêu chí chấp nhận
 
 - ...
 - ...
 ```
 
-## Nguyen tac chung
+## Nguyên tắc chung
 
-Tai lieu phan tich thiet ke nen tra loi duoc:
+Tài liệu phân tích thiết kế nên trả lời được:
 
-- Nguoi dung can gi?
-- He thong xu ly ra sao?
-- Du lieu va trang thai thay doi nhu the nao?
-- Quy tac nao bat buoc phai dung?
-- Dieu gi xay ra khi loi?
+- Người dùng cần gì?
+- Hệ thống xử lý ra sao?
+- Dữ liệu và trạng thái thay đổi như thế nào?
+- Quy tắc nào bắt buộc phải đúng?
+- Điều gì xảy ra khi lỗi?
 
-Neu noi dung bat dau di vao ten ham, class, file code hoac implementation chi tiet, nen tach sang tai lieu ky thuat rieng.
+Nếu nội dung bắt đầu đi vào tên hàm, class, file code hoặc implementation chi tiết, nên tách sang tài liệu kỹ thuật riêng.

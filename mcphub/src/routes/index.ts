@@ -248,17 +248,18 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   authenticatedRouter.put('/prompts/:id', updateBuiltinPrompt);
   authenticatedRouter.delete('/prompts/:id', deleteBuiltinPrompt);
 
-  // Testing routes (admin-only for MVP)
-  authenticatedRouter.get('/testing/models', requireAdmin, getTestModels);
+  // Testing routes — any authenticated user can test skills against groups/servers
+  // they own; sandbox pool/lease infra management stays admin-only.
+  authenticatedRouter.get('/testing/models', getTestModels);
   authenticatedRouter.get('/testing/sandbox/pool', requireAdmin, getSandboxPoolStatus);
   authenticatedRouter.post('/testing/sandbox/pool', requireAdmin, provisionSandbox);
   authenticatedRouter.get('/testing/sandbox/leases', requireAdmin, listSandboxLeases);
   authenticatedRouter.post('/testing/sandbox/leases/:id/repair', requireAdmin, repairSandboxLease);
   authenticatedRouter.post('/testing/sandbox/leases/:id/mark-available', requireAdmin, markSandboxLeaseAvailable);
-  authenticatedRouter.get('/testing/sessions', requireAdmin, listTestSessions);
-  authenticatedRouter.post('/testing/sessions', requireAdmin, createTestSession);
-  authenticatedRouter.get('/testing/sessions/:id', requireAdmin, getTestSession);
-  authenticatedRouter.post('/testing/sessions/:id/cancel', requireAdmin, cancelTestSession);
+  authenticatedRouter.get('/testing/sessions', listTestSessions);
+  authenticatedRouter.post('/testing/sessions', createTestSession);
+  authenticatedRouter.get('/testing/sessions/:id', getTestSession);
+  authenticatedRouter.post('/testing/sessions/:id/cancel', cancelTestSession);
 
   // Built-in resource management routes
   authenticatedRouter.get('/resources', listBuiltinResources);
@@ -271,10 +272,10 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   // MCPB upload routes
   authenticatedRouter.post('/mcpb/upload', uploadMiddleware, uploadMcpbFile);
 
-  // Log routes
-  authenticatedRouter.get('/logs', getAllLogs);
-  authenticatedRouter.delete('/logs', clearLogs);
-  authenticatedRouter.get('/logs/stream', streamLogs);
+  // Log routes (admin only)
+  authenticatedRouter.get('/logs', requireAdmin, getAllLogs);
+  authenticatedRouter.delete('/logs', requireAdmin, clearLogs);
+  authenticatedRouter.get('/logs/stream', requireAdmin, streamLogs);
 
   // MCP settings export route
   authenticatedRouter.get('/mcp-settings/export', getMcpSettingsJson);

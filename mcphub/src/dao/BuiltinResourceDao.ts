@@ -22,7 +22,9 @@ export interface BuiltinResourceDao {
 export class BuiltinResourceDaoImpl extends JsonFileBaseDao implements BuiltinResourceDao {
   private async loadResources(): Promise<BuiltinResource[]> {
     const settings = await this.loadSettings();
-    return settings.resources || [];
+    // Legacy rows created before ownership/visibility existed have no `visibility`
+    // field at all; treat them as 'public' to preserve their existing MCP exposure.
+    return (settings.resources || []).map((r) => ({ ...r, visibility: r.visibility ?? 'public' }));
   }
 
   private async saveResources(resources: BuiltinResource[]): Promise<void> {
@@ -61,6 +63,7 @@ export class BuiltinResourceDaoImpl extends JsonFileBaseDao implements BuiltinRe
     const newResource: BuiltinResource = {
       id: randomUUID(),
       enabled: true,
+      visibility: 'private',
       ...data,
     };
     resources.push(newResource);

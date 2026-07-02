@@ -54,13 +54,24 @@ beforeEach(() => {
 });
 
 describe('createBuiltinPrompt', () => {
-  it('should require admin access', async () => {
+  it('should allow a non-admin to create their own private prompt', async () => {
+    mockPromptDao.create.mockImplementation(async (data: any) => ({ id: 'uuid', ...data }));
     const req = mockReq({ body: { name: 'test', template: 'x' } });
     (req as any).user = { username: 'user1', isAdmin: false };
     const res = mockRes();
     await createBuiltinPrompt(req, res);
-    expect(res.status).toHaveBeenCalledWith(403);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'FORBIDDEN' }));
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(mockPromptDao.create).toHaveBeenCalledWith(
+      expect.objectContaining({ owner: 'user1', visibility: 'private' }),
+    );
+  });
+
+  it('should require authentication', async () => {
+    const req = mockReq({ body: { name: 'test', template: 'x' } });
+    (req as any).user = undefined;
+    const res = mockRes();
+    await createBuiltinPrompt(req, res);
+    expect(res.status).toHaveBeenCalledWith(401);
   });
 
   it('should require name and template', async () => {
@@ -98,23 +109,6 @@ describe('createBuiltinPrompt', () => {
     const res = mockRes();
     await createBuiltinPrompt(req, res);
     expect(res.status).toHaveBeenCalledWith(400);
-  });
-
-  it('should reject enabling skill with disabled resources', async () => {
-    mockResourceDao.findByUri.mockResolvedValue({ uri: 'resource://test', enabled: false });
-    const req = mockReq({
-      body: {
-        name: 'test',
-        title: 'Test',
-        template: 'x',
-        type: 'skill',
-        resources: ['resource://test'],
-        enabled: true,
-      },
-    });
-    const res = mockRes();
-    await createBuiltinPrompt(req, res);
-    expect(res.status).toHaveBeenCalledWith(409);
   });
 
   it('should normalize tags', async () => {
@@ -380,12 +374,23 @@ describe('createBuiltinPrompt', () => {
 });
 
 describe('updateBuiltinPrompt', () => {
-  it('should require admin access', async () => {
+  it('should reject a non-owner, non-admin from updating', async () => {
+    mockPromptDao.findById.mockResolvedValue({ id: 'uuid', name: 'original', owner: 'someone-else', enabled: true });
     const req = mockReq({ params: { id: 'uuid' }, body: { title: 'New' } });
     (req as any).user = { username: 'user1', isAdmin: false };
     const res = mockRes();
     await updateBuiltinPrompt(req, res);
     expect(res.status).toHaveBeenCalledWith(403);
+  });
+
+  it('should allow the owner to update their own prompt', async () => {
+    mockPromptDao.findById.mockResolvedValue({ id: 'uuid', name: 'original', owner: 'user1', template: 'x', enabled: true });
+    mockPromptDao.update.mockResolvedValue({ id: 'uuid', name: 'original', owner: 'user1', title: 'New', template: 'x', enabled: true });
+    const req = mockReq({ params: { id: 'uuid' }, body: { title: 'New' } });
+    (req as any).user = { username: 'user1', isAdmin: false };
+    const res = mockRes();
+    await updateBuiltinPrompt(req, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
   });
 
   it('should reject immutable name change', async () => {
@@ -413,17 +418,6 @@ describe('updateBuiltinPrompt', () => {
     const res = mockRes();
     await updateBuiltinPrompt(req, res);
     expect(res.status).toHaveBeenCalledWith(400);
-  });
-
-  it('should reject enabling with disabled resources', async () => {
-    mockPromptDao.findById.mockResolvedValue({
-      id: 'uuid', name: 'test', template: 'x', enabled: false, resources: ['resource://test'],
-    });
-    mockResourceDao.findByUri.mockResolvedValue({ uri: 'resource://test', enabled: false });
-    const req = mockReq({ params: { id: 'uuid' }, body: { enabled: true } });
-    const res = mockRes();
-    await updateBuiltinPrompt(req, res);
-    expect(res.status).toHaveBeenCalledWith(409);
   });
 
   // --- Issue #3: Clear optional fields ---
@@ -560,7 +554,8 @@ describe('updateBuiltinPrompt', () => {
 });
 
 describe('deleteBuiltinPrompt', () => {
-  it('should require admin access', async () => {
+  it('should reject a non-owner, non-admin from deleting', async () => {
+    mockPromptDao.findById.mockResolvedValue({ id: 'uuid', name: 'test', owner: 'someone-else' });
     const req = mockReq({ params: { id: 'uuid' } });
     (req as any).user = { username: 'user1', isAdmin: false };
     const res = mockRes();
@@ -569,7 +564,7 @@ describe('deleteBuiltinPrompt', () => {
   });
 
   it('should return 404 if not found', async () => {
-    mockPromptDao.delete.mockResolvedValue(false);
+    mockPromptDao.findById.mockResolvedValue(null);
     const req = mockReq({ params: { id: 'nonexistent' } });
     const res = mockRes();
     await deleteBuiltinPrompt(req, res);
@@ -577,6 +572,7 @@ describe('deleteBuiltinPrompt', () => {
   });
 
   it('should delete successfully', async () => {
+    mockPromptDao.findById.mockResolvedValue({ id: 'uuid', name: 'test', owner: 'admin' });
     mockPromptDao.delete.mockResolvedValue(true);
     const req = mockReq({ params: { id: 'uuid' } });
     const res = mockRes();

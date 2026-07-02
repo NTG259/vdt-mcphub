@@ -121,6 +121,7 @@ describe('Keepalive Functionality', () => {
     mockReq = {
       params: { group: 'test-group' },
       headers: {},
+      query: {},
     };
 
     mockRes = {

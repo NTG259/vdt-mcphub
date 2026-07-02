@@ -1,12 +1,29 @@
 import { Request, Response } from 'express';
-import { ApiResponse, TestModelOption, CreateTestSessionInput, ITestSession } from '../types/index.js';
+import { ApiResponse, IGroup, TestModelOption, CreateTestSessionInput, ITestSession } from '../types/index.js';
 import { MODEL_CATALOG, validateModelId } from '../config/modelCatalog.js';
 import { TestSessionService } from '../services/testing/TestSessionService.js';
 import { SandboxLeasePool } from '../services/sandbox/SandboxLeasePool.js';
 import { getBuiltinPromptDao, getGroupDao } from '../dao/index.js';
+import { canAccessOwnedItem } from '../utils/ownerResolution.js';
+
+type RequestUser = {
+  id?: string;
+  username: string;
+  isAdmin?: boolean;
+};
 
 function isAdmin(req: Request): boolean {
   return !!(req as any).user?.isAdmin;
+}
+
+function getRequestUser(req: Request): RequestUser | null {
+  return ((req as any).user as RequestUser | undefined) || null;
+}
+
+function canAccessGroup(user: RequestUser | null, group: IGroup): boolean {
+  if (!user) return false;
+  if (user.isAdmin) return true;
+  return !!group.owner && group.owner === user.id;
 }
 
 let _sessionService: TestSessionService | null = null;
@@ -113,12 +130,21 @@ export async function createTestSession(req: Request, res: Response): Promise<vo
     res.status(400).json({ success: false, error: `Skill '${skillName}' is disabled` });
     return;
   }
+  if (!canAccessOwnedItem(skill, getRequestUser(req))) {
+    res.status(403).json({ success: false, error: `You do not have permission to test skill '${skillName}'` });
+    return;
+  }
 
   // Validate groupId
   const groupDao = getGroupDao();
   const group = await groupDao.findById(groupId);
   if (!group) {
     res.status(404).json({ success: false, error: `Group '${groupId}' not found` });
+    return;
+  }
+
+  if (!canAccessGroup(getRequestUser(req), group)) {
+    res.status(403).json({ success: false, error: 'Forbidden' });
     return;
   }
 
@@ -143,6 +169,13 @@ export async function getTestSession(req: Request, res: Response): Promise<void>
       res.status(404).json({ success: false, error: 'Test session not found' });
       return;
     }
+
+    const group = await getGroupDao().findById(session.groupId);
+    if (!group || !canAccessGroup(getRequestUser(req), group)) {
+      res.status(403).json({ success: false, error: 'Forbidden' });
+      return;
+    }
+
     const response: ApiResponse<ITestSession> = { success: true, data: session };
     res.json(response);
   } catch (err) {
@@ -153,7 +186,19 @@ export async function getTestSession(req: Request, res: Response): Promise<void>
 export async function listTestSessions(req: Request, res: Response): Promise<void> {
   try {
     const sessions = await getSessionService().getAll();
-    const response: ApiResponse<ITestSession[]> = { success: true, data: sessions };
+
+    const user = getRequestUser(req);
+    if (user?.isAdmin) {
+      const response: ApiResponse<ITestSession[]> = { success: true, data: sessions };
+      res.json(response);
+      return;
+    }
+
+    const ownedGroups = user?.id ? await getGroupDao().findByOwner(user.id) : [];
+    const ownedGroupIds = new Set(ownedGroups.map((g) => g.id));
+    const visibleSessions = sessions.filter((s) => ownedGroupIds.has(s.groupId));
+
+    const response: ApiResponse<ITestSession[]> = { success: true, data: visibleSessions };
     res.json(response);
   } catch (err) {
     res.status(500).json({ success: false, error: String(err) });
@@ -163,12 +208,20 @@ export async function listTestSessions(req: Request, res: Response): Promise<voi
 export async function cancelTestSession(req: Request, res: Response): Promise<void> {
   const { id } = req.params;
   try {
-    const session = await getSessionService().cancel(id);
-    if (!session) {
+    const existing = await getSessionService().getById(id);
+    if (!existing) {
       res.status(404).json({ success: false, error: 'Test session not found' });
       return;
     }
-    const response: ApiResponse<ITestSession> = { success: true, data: session };
+
+    const group = await getGroupDao().findById(existing.groupId);
+    if (!group || !canAccessGroup(getRequestUser(req), group)) {
+      res.status(403).json({ success: false, error: 'Forbidden' });
+      return;
+    }
+
+    const session = await getSessionService().cancel(id);
+    const response: ApiResponse<ITestSession> = { success: true, data: session! };
     res.json(response);
   } catch (err) {
     res.status(500).json({ success: false, error: String(err) });

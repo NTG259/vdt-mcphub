@@ -10,10 +10,8 @@ MCPHub hỗ trợ hai chế độ lưu trữ: JSON file (mặc định) và Post
 
 ```
 users ◄──────────────────── servers     (owner → users.id, SET NULL)
-  │                         groups      (owner → users.id, SET NULL)
-  │                         bearer_keys (owner → users.id, SET NULL)
-  │
-  └── user_configs (1-1 qua username, FK thật CASCADE/CASCADE)
+                            groups      (owner → users.id, SET NULL)
+                            bearer_keys (owner → users.id, SET NULL)
 
 groups ◄─────────────────── group_servers (group_id → groups.id, CASCADE)
   │                            server_id → servers.id (CASCADE)
@@ -130,18 +128,6 @@ Cấu hình toàn hệ thống. Singleton — luôn có đúng 1 bản ghi với
 | `nameSeparator` | varchar(10) NULL | ký tự ngăn cách giữa server name và tool name |
 | `oauthServer` | text (JSON) NULL | cấu hình OAuth authorization server |
 | `enableSessionRebuild` | boolean NULL | tự rebuild session khi server thay đổi |
-| `created_at` | timestamp | |
-| `updated_at` | timestamp | |
-
-### `user_configs`
-Cấu hình routing riêng cho từng user (1-1 với users qua username).
-
-| Cột | Kiểu | Ghi chú |
-|---|---|---|
-| `id` | uuid PK | |
-| `username` | varchar(255) UNIQUE NOT NULL | FK thật → `users.username`, `ON DELETE CASCADE`, `ON UPDATE CASCADE` |
-| `routing` | text (JSON) NULL | routing config của user này |
-| `additionalConfig` | text (JSON) NULL | config mở rộng |
 | `created_at` | timestamp | |
 | `updated_at` | timestamp | |
 
@@ -298,7 +284,6 @@ Toàn bộ FK của các migration cũ đã được khôi phục lại theo cá
 | servers | owner | users.id | SET NULL |
 | groups | owner | users.id | SET NULL |
 | bearer_keys | owner | users.id | SET NULL |
-| user_configs | username | users.username | CASCADE / CASCADE |
 | group_servers | group_id | groups.id | CASCADE |
 | group_servers | server_id | servers.id | CASCADE |
 | builtin_prompt_resources | prompt_id | builtin_prompts.id | CASCADE |
@@ -316,9 +301,6 @@ TypeORM tự đặt tên constraint khi sinh bằng `synchronize`, không cố �
 
 ### users → servers / groups / bearer_keys (1-N, owner, SET NULL)
 Mỗi server, group, bearer_key có thể thuộc về một user (cột `owner` lưu `users.id` UUID). Khi user bị xóa, `owner` được set NULL thay vì xóa theo — dữ liệu cấu hình không bao giờ mất chỉ vì người tạo ra nó rời khỏi hệ thống; admin có thể reassign tài nguyên mồ côi (`owner IS NULL`) sau đó.
-
-### users → user_configs (1-1, FK thật CASCADE)
-`UserConfig.user` là `@ManyToOne` thật trỏ `users.username`, `onDelete: 'CASCADE'`, `onUpdate: 'CASCADE'` — xóa user sẽ tự xóa `user_configs` tương ứng; đổi username sẽ tự cập nhật theo.
 
 ### groups → test_sessions (1-N, CASCADE)
 Một test session chạy trong ngữ cảnh của một group cụ thể — group xác định tập MCP server và tool được dùng trong phiên test. Khi group bị xóa, tất cả test session của group đó cũng bị xóa theo (CASCADE) vì session không còn ý nghĩa nếu không có group.

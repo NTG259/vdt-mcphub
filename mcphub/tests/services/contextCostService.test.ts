@@ -1,8 +1,6 @@
 const mockGetServersInfo = jest.fn();
 const mockGetAllGroups = jest.fn();
 const mockNormalizeGroupServers = jest.fn();
-const mockGetSmartRoutingConfig = jest.fn();
-const mockGetSmartRoutingMetaToolDefinitions = jest.fn();
 
 jest.mock('../../src/services/mcpService.js', () => ({
   getServersInfo: mockGetServersInfo,
@@ -91,7 +89,7 @@ describe('getServerCosts', () => {
 describe('getGroupCosts', () => {
   afterEach(() => jest.clearAllMocks());
 
-  it('(a) direct.exposed < direct.gross when group selects a tool subset; smartRouting null when disabled', async () => {
+  it('(a) direct.exposed < direct.gross when group selects a tool subset', async () => {
     // Two enabled tools on server s1, prefixed with separator
     const toolA = { name: `s1${SEP}a`, description: 'tool a description', inputSchema: { type: 'object', properties: {} }, enabled: true };
     const toolB = { name: `s1${SEP}b`, description: 'tool b description', inputSchema: { type: 'object', properties: {} }, enabled: true };
@@ -114,8 +112,6 @@ describe('getGroupCosts', () => {
       );
     });
 
-    mockGetSmartRoutingConfig.mockResolvedValue({ enabled: false });
-
     const costs = await getGroupCosts();
 
     expect(costs).toHaveLength(1);
@@ -127,8 +123,6 @@ describe('getGroupCosts', () => {
     expect(costs[0].direct.gross).toBeGreaterThan(0);
     expect(costs[0].direct.exposed).toBeGreaterThan(0);
     expect(costs[0].direct.gross).toBeGreaterThan(costs[0].direct.exposed);
-    // smart routing disabled → null
-    expect(costs[0].smartRouting).toBeNull();
   });
 
   it('(c) resource selection by URI: only selected resource contributes to exposed; both contribute to gross', async () => {
@@ -151,8 +145,6 @@ describe('getGroupCosts', () => {
           : { tools: 'all' as const, prompts: 'all' as const, resources: 'all' as const, ...s },
       ),
     );
-
-    mockGetSmartRoutingConfig.mockResolvedValue({ enabled: false });
 
     const costs = await getGroupCosts();
 
@@ -190,8 +182,6 @@ describe('getGroupCosts', () => {
       ),
     );
 
-    mockGetSmartRoutingConfig.mockResolvedValue({ enabled: false });
-
     const costs = await getGroupCosts();
 
     expect(costs).toHaveLength(1);
@@ -200,61 +190,5 @@ describe('getGroupCosts', () => {
     // Only s1 is connected — its tool contributes; s2 contributes nothing
     expect(costs[0].direct.gross).toBeGreaterThan(0);
     expect(costs[0].direct.exposed).toBeGreaterThan(0);
-  });
-
-  it('(b) smartRouting footprint is present and progressiveDisclosure > base when smart routing enabled', async () => {
-    mockGetServersInfo.mockResolvedValue([
-      { name: 's1', status: 'connected', error: null, tools: [], prompts: [], resources: [] },
-    ]);
-
-    mockGetAllGroups.mockResolvedValue([
-      { id: 'g2', name: 'group2', servers: [{ name: 's1', tools: 'all', prompts: 'all', resources: 'all' }] },
-    ]);
-    mockNormalizeGroupServers.mockImplementation((servers: string[] | IGroupServerConfig[]) =>
-      servers.map((s: string | IGroupServerConfig) =>
-        typeof s === 'string'
-          ? { name: s, tools: 'all' as const, prompts: 'all' as const, resources: 'all' as const }
-          : { tools: 'all' as const, prompts: 'all' as const, resources: 'all' as const, ...s },
-      ),
-    );
-
-    mockGetSmartRoutingConfig.mockResolvedValue({ enabled: true });
-
-    // PD mode returns 3 tools (more tokens); base returns 2 tools (fewer tokens)
-    const baseTool = (name: string) => ({
-      name,
-      description: 'short desc',
-      inputSchema: { type: 'object', properties: { q: { type: 'string', description: 'query' } } },
-    });
-    const pdTool = (name: string) => ({
-      name,
-      description: 'A much longer description with lots of detail about this tool that increases token count significantly beyond the base version',
-      inputSchema: {
-        type: 'object',
-        properties: {
-          query: { type: 'string', description: 'The search query for finding relevant tools' },
-          limit: { type: 'integer', description: 'Maximum number of results' },
-          threshold: { type: 'number', description: 'Similarity threshold' },
-        },
-        required: ['query'],
-      },
-    });
-
-    mockGetSmartRoutingMetaToolDefinitions.mockImplementation(
-      (_group: string | undefined, progressiveDisclosure: boolean) => {
-        if (progressiveDisclosure) {
-          return Promise.resolve([pdTool('search_tools'), pdTool('describe_tool'), pdTool('call_tool')]);
-        }
-        return Promise.resolve([baseTool('search_tools'), baseTool('call_tool')]);
-      },
-    );
-
-    const costs = await getGroupCosts();
-
-    expect(costs).toHaveLength(1);
-    expect(costs[0].smartRouting).not.toBeNull();
-    expect(costs[0].smartRouting!.base).toBeGreaterThan(0);
-    expect(costs[0].smartRouting!.progressiveDisclosure).toBeGreaterThan(0);
-    expect(costs[0].smartRouting!.progressiveDisclosure).toBeGreaterThan(costs[0].smartRouting!.base);
   });
 });

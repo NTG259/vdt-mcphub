@@ -785,32 +785,6 @@ const ServerForm = ({
               </div>
             )}
 
-            {/* Passthrough Headers Configuration */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium mb-1.5 text-gray-700 dark:text-gray-300">
-                {t('server.openapi.passthroughHeaders')}
-              </label>
-              <input
-                type="text"
-                value={formData.openapi?.passthroughHeaders || ''}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    openapi: {
-                      ...prev.openapi,
-                      passthroughHeaders: e.target.value,
-                      url: prev.openapi?.url || '',
-                    },
-                  }))
-                }
-                className="w-full py-2 px-3 form-input"
-                placeholder="Incoming header names to forward, e.g. Authorization, X-Request-ID"
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                {t('server.openapi.passthroughHeadersHelp')}
-              </p>
-            </div>
-
             <div className="mb-4">
               <div className="flex justify-between items-center mb-2">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -917,27 +891,6 @@ const ServerForm = ({
                   </button>
                 </div>
               ))}
-            </div>
-
-            <div className="mb-4">
-              <label className="block text-sm font-medium mb-1.5 text-gray-700 dark:text-gray-300">
-                {t('server.openapi.passthroughHeaders')}
-              </label>
-              <input
-                type="text"
-                value={formData.passthroughHeaders || ''}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    passthroughHeaders: e.target.value,
-                  }))
-                }
-                className="w-full py-2 px-3 form-input"
-                placeholder="Incoming header names to forward, e.g. Authorization, X-Custom-User-Id"
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                {t('server.openapi.passthroughHeadersHelp')}
-              </p>
             </div>
 
             <div className="mb-4">

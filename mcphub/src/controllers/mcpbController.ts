@@ -149,11 +149,10 @@ export const uploadMcpbFile = async (req: Request, res: Response): Promise<void>
 
       // Clean up any existing version of this server
       cleanupOldMcpbServer(safeServerName);
-      if (!fs.existsSync(finalExtractDir)) {
-        fs.mkdirSync(finalExtractDir, { recursive: true });
-      }
 
-      // Move the temporary directory to the final location
+      // Move the temporary directory to the final location. renameSync creates
+      // finalExtractDir itself; pre-creating it here would make it an existing
+      // (empty) directory, which fails rename into it with EPERM on Windows.
       fs.renameSync(tempExtractDir, finalExtractDir);
       console.log(`MCPB server extracted to: ${finalExtractDir}`);
 

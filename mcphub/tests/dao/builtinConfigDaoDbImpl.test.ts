@@ -13,6 +13,7 @@ const mockResourceRepository = {
   findEnabled: jest.fn(),
   findById: jest.fn(),
   findByUri: jest.fn(),
+  findByUris: jest.fn(),
   create: jest.fn(),
   update: jest.fn(),
   delete: jest.fn(),
@@ -82,13 +83,16 @@ describe('BuiltinPromptDaoDbImpl', () => {
   it('should create skill with type, resources, and tags', async () => {
     const dao = new BuiltinPromptDaoDbImpl();
     mockPromptRepository.findByName.mockResolvedValue(null);
+    mockResourceRepository.findByUris.mockResolvedValue([
+      { id: 'resource-id-1', uri: 'resource://testing/env' },
+    ]);
     mockPromptRepository.create.mockResolvedValue({
       id: 'skill-1',
       name: 'test-backend',
       title: 'Test Backend',
       template: 'Run tests',
       type: 'skill',
-      resources: ['resource://testing/env'],
+      resourceLinks: [{ resource: { uri: 'resource://testing/env' } }],
       tags: ['testing', 'backend'],
       enabled: false,
     });
@@ -103,10 +107,11 @@ describe('BuiltinPromptDaoDbImpl', () => {
       enabled: false,
     });
 
+    expect(mockResourceRepository.findByUris).toHaveBeenCalledWith(['resource://testing/env']);
     expect(mockPromptRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'skill',
-        resources: ['resource://testing/env'],
+        resourceIds: ['resource-id-1'],
         tags: ['testing', 'backend'],
       }),
     );
@@ -124,7 +129,7 @@ describe('BuiltinPromptDaoDbImpl', () => {
         title: 'Test Backend',
         template: 'Run tests',
         type: 'skill',
-        resources: ['resource://testing/env'],
+        resourceLinks: [{ resource: { uri: 'resource://testing/env' } }],
         tags: ['testing'],
         enabled: true,
       },

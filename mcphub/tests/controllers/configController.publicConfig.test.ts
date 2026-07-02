@@ -2,7 +2,6 @@ import { Request, Response } from 'express';
 
 const getSystemConfigMock = jest.fn();
 const getPermissionsMock = jest.fn();
-const getBetterAuthRuntimeConfigMock = jest.fn();
 
 jest.mock('../../src/dao/DaoFactory.js', () => ({
   getSystemConfigDao: jest.fn(() => ({
@@ -35,15 +34,10 @@ describe('ConfigController - getPublicConfig', () => {
     };
   });
 
-  it('uses DAO-backed routing and Better Auth configuration for public config', async () => {
+  it('uses DAO-backed routing configuration for public config', async () => {
     const systemConfig = {
       routing: {
         skipAuth: true,
-      },
-      auth: {
-        betterAuth: {
-          enabled: true,
-        },
       },
     };
 
@@ -51,28 +45,10 @@ describe('ConfigController - getPublicConfig', () => {
     getPermissionsMock.mockReturnValue({
       settings: ['manage'],
     });
-    getBetterAuthRuntimeConfigMock.mockResolvedValue({
-      enabled: true,
-      basePath: '/api/auth/better',
-      trustedOrigins: ['https://mcp.example.com'],
-      providers: {
-        google: { enabled: false },
-        github: { enabled: false },
-        oidc: {
-          enabled: true,
-          providerId: 'oidc',
-          discoveryUrl: 'https://auth.example.com/.well-known/openid-configuration',
-          scopes: ['openid', 'profile', 'email'],
-          pkce: true,
-          prompt: undefined,
-        },
-      },
-    });
 
     await getPublicConfig(mockRequest as Request, mockResponse as Response);
 
     expect(getSystemConfigMock).toHaveBeenCalledTimes(1);
-    expect(getBetterAuthRuntimeConfigMock).toHaveBeenCalledWith(systemConfig);
     expect(getPermissionsMock).toHaveBeenCalledWith({
       username: 'guest',
       password: '',
@@ -84,23 +60,6 @@ describe('ConfigController - getPublicConfig', () => {
         skipAuth: true,
         permissions: {
           settings: ['manage'],
-        },
-        betterAuth: {
-          enabled: true,
-          basePath: '/api/auth/better',
-          trustedOrigins: ['https://mcp.example.com'],
-          providers: {
-            google: { enabled: false },
-            github: { enabled: false },
-            oidc: {
-              enabled: true,
-              providerId: 'oidc',
-              discoveryUrl: 'https://auth.example.com/.well-known/openid-configuration',
-              scopes: ['openid', 'profile', 'email'],
-              pkce: true,
-              prompt: undefined,
-            },
-          },
         },
       },
     });
@@ -114,23 +73,6 @@ describe('ConfigController - getPublicConfig', () => {
     };
 
     getSystemConfigMock.mockResolvedValue(systemConfig);
-    getBetterAuthRuntimeConfigMock.mockResolvedValue({
-      enabled: false,
-      basePath: '/api/auth/better',
-      trustedOrigins: [],
-      providers: {
-        google: { enabled: false },
-        github: { enabled: false },
-        oidc: {
-          enabled: false,
-          providerId: 'oidc',
-          discoveryUrl: undefined,
-          scopes: ['openid', 'profile', 'email'],
-          pkce: true,
-          prompt: undefined,
-        },
-      },
-    });
 
     await getPublicConfig(mockRequest as Request, mockResponse as Response);
 

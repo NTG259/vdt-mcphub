@@ -5,8 +5,11 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   OneToMany,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
 import { BuiltinPromptResource } from './BuiltinPromptResource.js';
+import { User } from './User.js';
 
 /**
  * Built-in prompt entity for database storage
@@ -47,6 +50,23 @@ export class BuiltinPrompt {
 
   @Column({ type: 'simple-json', nullable: true })
   tags?: string[];
+
+  @Column({ type: 'uuid', nullable: true })
+  owner?: string;
+
+  // Deleting the owning user must not delete their skills/templates — SET NULL keeps the
+  // content (now ownerless) so admins can reassign/reclaim it instead of losing it.
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'owner' })
+  ownerUser?: User;
+
+  // Per-item visibility for non-admin users.
+  //   'private' — only the owner (or admins) can see/use this skill or template.
+  //   'public'  — every authenticated user can see it, and it is exposed via MCP.
+  // Default is 'public' (not 'private' like Server) so pre-existing admin-authored
+  // content keeps being exposed via MCP after this column is added.
+  @Column({ type: 'varchar', length: 16, default: 'public' })
+  visibility: 'private' | 'public';
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
   createdAt: Date;

@@ -22,7 +22,9 @@ export interface BuiltinPromptDao {
 export class BuiltinPromptDaoImpl extends JsonFileBaseDao implements BuiltinPromptDao {
   private async loadPrompts(): Promise<BuiltinPrompt[]> {
     const settings = await this.loadSettings();
-    return settings.prompts || [];
+    // Legacy rows created before ownership/visibility existed have no `visibility`
+    // field at all; treat them as 'public' to preserve their existing MCP exposure.
+    return (settings.prompts || []).map((p) => ({ ...p, visibility: p.visibility ?? 'public' }));
   }
 
   private async savePrompts(prompts: BuiltinPrompt[]): Promise<void> {
@@ -61,6 +63,7 @@ export class BuiltinPromptDaoImpl extends JsonFileBaseDao implements BuiltinProm
     const newPrompt: BuiltinPrompt = {
       id: randomUUID(),
       enabled: true,
+      visibility: 'private',
       ...data,
     };
     prompts.push(newPrompt);

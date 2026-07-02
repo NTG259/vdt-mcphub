@@ -1,6 +1,5 @@
 import { IUser, McpSettings } from '../types/index.js';
 import { UserContextService } from './userContextService.js';
-import { UserConfig } from '../types/index.js';
 
 export class DataService {
   filterData(data: any[], user?: IUser): any[] {
@@ -21,15 +20,9 @@ export class DataService {
     // Use passed user parameter if available, otherwise fall back to context
     const currentUser = user || UserContextService.getInstance().getCurrentUser();
     if (!currentUser || currentUser.isAdmin) {
-      const result = { ...settings };
-      delete result.userConfigs;
-      return result;
+      return { ...settings };
     } else {
-      const result = { ...settings };
-      // TODO: apply userConfig to filter settings as needed
-      // const userConfig = settings.userConfigs?.[currentUser?.username || ''];
-      delete result.userConfigs;
-      return result;
+      return { ...settings };
     }
   }
 
@@ -44,20 +37,7 @@ export class DataService {
       result.groups = newSettings.groups;
       return result;
     } else {
-      const result = JSON.parse(JSON.stringify(all));
-      if (!result.userConfigs) {
-        result.userConfigs = {};
-      }
-      const systemConfig = newSettings.systemConfig || {};
-      const userConfig: UserConfig = {
-        routing: systemConfig.routing
-          ? {
-              // TODO: only allow modifying certain fields based on userConfig permissions
-            }
-          : undefined,
-      };
-      result.userConfigs[currentUser?.username || ''] = userConfig;
-      return result;
+      return JSON.parse(JSON.stringify(all));
     }
   }
 

@@ -197,16 +197,15 @@ Toàn bộ FK giữa các bảng cấu hình giờ **được DB enforce thật*
 1. `users` — **bắt buộc** trước bước 4/5/6 nếu các bảng đó set `owner` (FK `SET NULL`)
 2. `system_config`
 3. `servers` — **bắt buộc** tồn tại trước bước 5 (FK thật `group_servers.server_id`)
-4. `groups` — **bắt buộc** tồn tại trước bước 5, 7, 13 (FK thật)
+4. `groups` — **bắt buộc** tồn tại trước bước 5, 7, 12 (FK thật)
 5. `group_servers` — **bắt buộc** `groups.id` và `servers.id` đều tồn tại trước (FK thật cả hai chiều)
 6. `bearer_keys`
 7. `bearer_key_groups` — **bắt buộc** `bearer_keys.id` và `groups.id` tồn tại trước (FK thật cả hai chiều)
-8. `user_configs` — **bắt buộc** `users.username` tồn tại trước (FK thật)
-9. `builtin_prompts` — **bắt buộc** tồn tại trước bước 11 và 13 nếu set `builtin_prompt_id` (FK `SET NULL`)
-10. `builtin_resources`
-11. `builtin_prompt_resources` — **bắt buộc** `builtin_prompts.id` và `builtin_resources.id` tồn tại trước (FK thật cả hai chiều)
-12. `sandbox_leases` (chưa có `test_session_id`, để NULL)
-13. `test_sessions` — **bắt buộc** `groups.id` tồn tại trước (FK thật `group_id`); `sandbox_lease_id` có thể trỏ tới lease vừa tạo ở bước 12, `builtin_prompt_id` trỏ tới skill tương ứng ở bước 9 (đồng thời set `skill_name` là snapshot tên)
-14. Cập nhật `sandbox_leases.test_session_id` nếu cần liên kết ngược (FK thật, `SET NULL`)
+8. `builtin_prompts` — **bắt buộc** tồn tại trước bước 10 và 12 nếu set `builtin_prompt_id` (FK `SET NULL`)
+9. `builtin_resources`
+10. `builtin_prompt_resources` — **bắt buộc** `builtin_prompts.id` và `builtin_resources.id` tồn tại trước (FK thật cả hai chiều)
+11. `sandbox_leases` (chưa có `test_session_id`, để NULL)
+12. `test_sessions` — **bắt buộc** `groups.id` tồn tại trước (FK thật `group_id`); `sandbox_lease_id` có thể trỏ tới lease vừa tạo ở bước 11, `builtin_prompt_id` trỏ tới skill tương ứng ở bước 8 (đồng thời set `skill_name` là snapshot tên)
+13. Cập nhật `sandbox_leases.test_session_id` nếu cần liên kết ngược (FK thật, `SET NULL`)
 
 `activities` không có FK, có thể insert bất kỳ lúc nào.

@@ -4,7 +4,7 @@ import { ToolCallRecord } from '../../types/index.js';
 const GOOSE_BIN = process.env.GOOSE_BIN ?? 'C:\\Users\\ADMIN\\goose\\goose.exe';
 const MCPHUB_BASE_URL = process.env.MCPHUB_BASE_URL ?? 'http://localhost:3000';
 const MCPHUB_BEARER_KEY = process.env.MCPHUB_BEARER_KEY ?? '';
-const GOOSE_MAX_TURNS = parseInt(process.env.GOOSE_MAX_TURNS ?? '15', 10);
+const GOOSE_MAX_TURNS = parseInt(process.env.GOOSE_MAX_TURNS ?? '100', 10);
 
 // Strip the auto-generated extension prefix from tool names.
 // Goose names tools as "<extension-slug>__<tool-name>", e.g.

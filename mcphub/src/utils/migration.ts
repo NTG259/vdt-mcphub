@@ -7,7 +7,6 @@ import { UserRepository } from '../db/repositories/UserRepository.js';
 import { ServerRepository } from '../db/repositories/ServerRepository.js';
 import { GroupRepository } from '../db/repositories/GroupRepository.js';
 import { SystemConfigRepository } from '../db/repositories/SystemConfigRepository.js';
-import { UserConfigRepository } from '../db/repositories/UserConfigRepository.js';
 import { BearerKeyRepository } from '../db/repositories/BearerKeyRepository.js';
 import { BuiltinPromptRepository } from '../db/repositories/BuiltinPromptRepository.js';
 import { BuiltinResourceRepository } from '../db/repositories/BuiltinResourceRepository.js';
@@ -32,7 +31,6 @@ export async function migrateToDatabase(): Promise<boolean> {
     const serverRepo = new ServerRepository();
     const groupRepo = new GroupRepository();
     const systemConfigRepo = new SystemConfigRepository();
-    const userConfigRepo = new UserConfigRepository();
     const bearerKeyRepo = new BearerKeyRepository();
     const builtinPromptRepo = new BuiltinPromptRepository();
     const builtinResourceRepo = new BuiltinResourceRepository();
@@ -211,20 +209,6 @@ export async function migrateToDatabase(): Promise<boolean> {
       }
     } else {
       console.log('  - No bearer auth configuration found, skipping bearer key migration');
-    }
-
-    // Migrate user configs
-    if (settings.userConfigs) {
-      const usernames = Object.keys(settings.userConfigs);
-      console.log(`Migrating ${usernames.length} user configurations...`);
-      for (const [username, config] of Object.entries(settings.userConfigs)) {
-        const userConfig = {
-          routing: config.routing || {},
-          additionalConfig: config,
-        };
-        await userConfigRepo.update(username, userConfig);
-        console.log(`  - Updated configuration for user: ${username}`);
-      }
     }
 
     // Migrate built-in prompts

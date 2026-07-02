@@ -90,11 +90,6 @@ export interface SystemConfig {
   enableSessionRebuild?: boolean; // Controls whether server session rebuild is enabled
 }
 
-export interface UserConfig {
-  routing?: Record<string, any>; // User-specific routing configuration
-  [key: string]: any; // Allow additional dynamic properties
-}
-
 // OAuth Server Configuration
 export interface OAuthServerConfig {
   enabled?: boolean; // Enable/disable OAuth authorization server
@@ -134,7 +129,6 @@ export interface McpSettings {
   };
   groups?: IGroup[]; // Array of server groups
   systemConfig?: SystemConfig; // System-wide configuration settings
-  userConfigs?: Record<string, UserConfig>; // User-specific configurations
   bearerKeys?: BearerKey[]; // Bearer authentication keys (multi-key configuration)
   prompts?: BuiltinPrompt[]; // Built-in configuration-driven prompt templates
   resources?: BuiltinResource[]; // Built-in configuration-driven static resources
@@ -354,6 +348,8 @@ export interface BuiltinPrompt {
   type?: 'skill' | 'template'; // Discriminator: 'skill' for agent skills, 'template' for legacy prompts
   resources?: string[]; // Resource IDs (UUIDs) this skill references — stored in junction table builtin_prompt_resources in DB mode
   tags?: string[]; // Categorization tags (lowercased, trimmed, deduplicated)
+  owner?: string; // Owner user id (uuid) or username; undefined means system/admin-managed
+  visibility?: ServerVisibility; // 'private' (owner+admin only) or 'public' (visible to all, exposed via MCP). Defaults to 'public' for legacy rows.
 }
 
 // Built-in resource defined via configuration
@@ -367,6 +363,8 @@ export interface BuiltinResource {
   enabled?: boolean; // Whether this resource is active (default: true)
   type?: 'static' | 'safety'; // Resource category
   sensitive?: boolean; // Whether content contains credentials or secrets (default: false)
+  owner?: string; // Owner user id (uuid) or username; undefined means system/admin-managed
+  visibility?: ServerVisibility; // 'private' (owner+admin only) or 'public' (visible to all, exposed via MCP). Defaults to 'public' for legacy rows.
 }
 
 // Standardized API response structure

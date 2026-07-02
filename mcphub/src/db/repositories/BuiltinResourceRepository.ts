@@ -1,4 +1,4 @@
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { BuiltinResource } from '../entities/BuiltinResource.js';
 import { getAppDataSource } from '../connection.js';
 
@@ -26,6 +26,11 @@ export class BuiltinResourceRepository {
 
   async findByUri(uri: string): Promise<BuiltinResource | null> {
     return await this.repository.findOne({ where: { uri } });
+  }
+
+  async findByUris(uris: string[]): Promise<BuiltinResource[]> {
+    if (uris.length === 0) return [];
+    return await this.repository.findBy({ uri: In(uris) });
   }
 
   async create(

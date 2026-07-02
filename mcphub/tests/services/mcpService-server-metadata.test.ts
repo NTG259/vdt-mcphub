@@ -194,6 +194,7 @@ describe('mcpService initialize metadata', () => {
     });
 
     const result = await getServersInfo(1, 5, {
+      id: 'alice',
       username: 'alice',
       isAdmin: false,
     });

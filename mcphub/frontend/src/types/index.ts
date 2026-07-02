@@ -100,6 +100,8 @@ export interface BuiltinPrompt {
   type?: SkillType;
   resources?: string[];
   tags?: string[];
+  owner?: string;
+  visibility?: 'private' | 'public';
 }
 
 // Resource type: 'safety' for safety rules, 'static' for plain resources
@@ -117,6 +119,8 @@ export interface BuiltinResource {
   type?: ResourceType;
   sensitive?: boolean;
   contentRedacted?: boolean;
+  owner?: string;
+  visibility?: 'private' | 'public';
 }
 
 // Model catalog for testing
@@ -377,6 +381,7 @@ export interface BearerKey {
 
 // Auth types
 export interface IUser {
+  id?: string;
   username: string;
   isAdmin?: boolean;
   permissions?: string[];

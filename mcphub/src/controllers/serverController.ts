@@ -31,7 +31,6 @@ import {
   getGroupDao,
   getServerDao,
   getSystemConfigDao,
-  getUserConfigDao,
   getUserDao,
 } from '../dao/DaoFactory.js';
 import { UserContextService } from '../services/userContextService.js';
@@ -281,19 +280,11 @@ export const getAllServers = async (req: Request, res: Response): Promise<void> 
 
 export const getAllSettings = async (req: Request, res: Response): Promise<void> => {
   try {
-    const [
-      servers,
-      users,
-      groups,
-      systemConfigResult,
-      userConfigs,
-      bearerKeys,
-    ] = await Promise.all([
+    const [servers, users, groups, systemConfigResult, bearerKeys] = await Promise.all([
       getServerDao().findAll(),
       getUserDao().findAll(),
       getGroupDao().findAll(),
       getSystemConfigDao().get(),
-      getUserConfigDao().getAll(),
       getBearerKeyDao().findAll(),
     ]);
 
@@ -320,7 +311,6 @@ export const getAllSettings = async (req: Request, res: Response): Promise<void>
       mcpServers,
       groups,
       systemConfig,
-      userConfigs,
       bearerKeys: bearerKeys.map((key) => ({
         ...key,
         kind: key.kind ?? 'system',
@@ -1305,6 +1295,15 @@ export const resetToolDescription = async (req: Request, res: Response): Promise
 
 export const updateSystemConfig = async (req: Request, res: Response): Promise<void> => {
   try {
+    const user = (req as any).user;
+    if (!user?.isAdmin) {
+      res.status(403).json({
+        success: false,
+        message: 'Only admins can update system configuration',
+      });
+      return;
+    }
+
     const {
       routing,
       install,

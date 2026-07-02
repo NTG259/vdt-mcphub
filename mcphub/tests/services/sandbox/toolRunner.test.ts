@@ -4,11 +4,20 @@ jest.mock('../../../src/services/sandbox/SandboxLeasePool.js', () => ({
   },
 }));
 
+jest.mock('../../../src/services/mcpService.js', () => ({
+  callMcpToolInGroup: jest.fn(),
+}));
+
 import { SandboxLeasePool } from '../../../src/services/sandbox/SandboxLeasePool.js';
+import { callMcpToolInGroup } from '../../../src/services/mcpService.js';
 import { ToolRunner } from '../../../src/services/testing/ToolRunner.js';
 
 const getPool = SandboxLeasePool.getInstance as jest.Mock;
+const mockCallMcpToolInGroup = callMcpToolInGroup as jest.Mock;
 
+// ToolRunner('groupId', 'leaseId'?) — sandbox built-ins (bash/read_file/write_file) run
+// in the leased container; any other tool name is forwarded to the group's MCP servers
+// via callMcpToolInGroup, which itself enforces which tools the group exposes.
 describe('ToolRunner sandbox acceptance', () => {
   const pool = {
     exec: jest.fn(),
@@ -17,19 +26,30 @@ describe('ToolRunner sandbox acceptance', () => {
   };
 
   beforeEach(() => {
+    jest.clearAllMocks();
     getPool.mockReturnValue(pool);
   });
 
-  it('rejects tools outside the group allow-list', async () => {
-    const runner = new ToolRunner('lease-1', ['bash']);
+  it('forwards non-sandbox tools to the group via callMcpToolInGroup', async () => {
+    mockCallMcpToolInGroup.mockResolvedValue({ output: 'search results', isError: false });
+    const runner = new ToolRunner('group-1', 'lease-1');
 
-    const result = await runner.run({ tool: 'read_file', input: { path: '/workspace/a.txt' } });
+    const result = await runner.run({ tool: 'search_docs', input: { query: 'foo' } });
+
+    expect(mockCallMcpToolInGroup).toHaveBeenCalledWith('search_docs', { query: 'foo' }, 'group-1');
+    expect(result).toEqual({ output: 'search results', isError: false });
+  });
+
+  it('reports an error when the forwarded MCP tool call throws', async () => {
+    mockCallMcpToolInGroup.mockRejectedValue(new Error("Tool 'search_docs' not found in group 'group-1'"));
+    const runner = new ToolRunner('group-1', 'lease-1');
+
+    const result = await runner.run({ tool: 'search_docs', input: {} });
 
     expect(result).toEqual({
-      output: 'Tool "read_file" is not allowed in this group.',
+      output: "Error: Tool 'search_docs' not found in group 'group-1'",
       isError: true,
     });
-    expect(pool.readFile).not.toHaveBeenCalled();
   });
 
   it('executes allowed bash commands inside the sandbox lease', async () => {
@@ -39,7 +59,7 @@ describe('ToolRunner sandbox acceptance', () => {
       exitCode: 0,
       timedOut: false,
     });
-    const runner = new ToolRunner('lease-1', ['bash']);
+    const runner = new ToolRunner('group-1', 'lease-1');
 
     const result = await runner.run({ tool: 'bash', input: { command: 'echo', args: ['ok'] } });
 
@@ -51,8 +71,17 @@ describe('ToolRunner sandbox acceptance', () => {
     });
   });
 
+  it('reports sandbox tools as disabled when no lease is held', async () => {
+    const runner = new ToolRunner('group-1');
+
+    const result = await runner.run({ tool: 'bash', input: { command: 'echo', args: ['ok'] } });
+
+    expect(result).toEqual({ output: 'Sandbox is disabled — tool not executed.', isError: true });
+    expect(pool.exec).not.toHaveBeenCalled();
+  });
+
   it('blocks file reads that escape /workspace after normalization', async () => {
-    const runner = new ToolRunner('lease-1', ['read_file']);
+    const runner = new ToolRunner('group-1', 'lease-1');
 
     const result = await runner.run({
       tool: 'read_file',
@@ -67,7 +96,7 @@ describe('ToolRunner sandbox acceptance', () => {
   });
 
   it('blocks file writes that escape /workspace after normalization', async () => {
-    const runner = new ToolRunner('lease-1', ['write_file']);
+    const runner = new ToolRunner('group-1', 'lease-1');
 
     const result = await runner.run({
       tool: 'write_file',

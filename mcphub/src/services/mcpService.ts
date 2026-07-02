@@ -2499,9 +2499,10 @@ export const handleGetPromptRequest = async (request: any, extra: any) => {
   try {
     const { name, arguments: promptArgs } = request.params;
 
-    // Check built-in prompts first
+    // Check built-in prompts first. Private (personal) prompts are a Dashboard/Testing-only
+    // feature and are never exposed over MCP, regardless of caller.
     const builtinPrompt = await getBuiltinPromptDao().findByName(name);
-    if (builtinPrompt && builtinPrompt.enabled !== false) {
+    if (builtinPrompt && builtinPrompt.enabled !== false && (builtinPrompt.visibility ?? 'public') === 'public') {
       // Perform {{param}} template substitution
       let content = builtinPrompt.template;
       if (promptArgs) {
@@ -2576,8 +2577,11 @@ export const handleListPromptsRequest = async (_: any, extra: any) => {
   const group = getGroup(sessionId);
   console.log(`Handling ListPromptsRequest for group: ${group}`);
 
-  // Start with built-in prompts (only enabled ones)
-  const builtinPrompts = await getBuiltinPromptDao().findEnabled();
+  // Start with built-in prompts (only enabled, public ones — private/personal prompts
+  // are Dashboard/Testing-only and never exposed over MCP)
+  const builtinPrompts = (await getBuiltinPromptDao().findEnabled()).filter(
+    (bp) => (bp.visibility ?? 'public') === 'public',
+  );
   const allPrompts: any[] = builtinPrompts.map((bp) =>
     normalizePromptForList({
       name: bp.name,
@@ -2634,8 +2638,11 @@ export const handleListResourcesRequest = async (_: any, extra: any) => {
   console.log(`Handling ListResourcesRequest for group: ${group}`);
   const appsRouteContext = await getMcpAppsRouteContext(sessionId, group);
 
-  // Start with built-in resources (only enabled ones)
-  const builtinResources = await getBuiltinResourceDao().findEnabled();
+  // Start with built-in resources (only enabled, public ones — private/personal resources
+  // are Dashboard/Testing-only and never exposed over MCP)
+  const builtinResources = (await getBuiltinResourceDao().findEnabled()).filter(
+    (br) => (br.visibility ?? 'public') === 'public',
+  );
   const allResources: any[] = builtinResources.map((br) =>
     normalizeResourceForList({
       uri: br.uri,
@@ -2731,9 +2738,18 @@ export const handleReadResourceRequest = async (request: any, extra: any) => {
     const group = getGroup(sessionId);
     const appsRouteContext = await getMcpAppsRouteContext(sessionId, group);
 
-    // Check built-in resources first
+    // Check built-in resources first. Real MCP protocol calls always carry a
+    // sessionId; the Dashboard's own resource-preview endpoint calls this function
+    // directly with no sessionId after already performing its own ownership check
+    // (see builtinResourceController.readResource) — only gate on visibility for
+    // genuine MCP sessions, so private (personal) resources stay Dashboard/Testing-only.
+    const isMcpProtocolCall = Boolean(extra?.sessionId);
     const builtinResource = await getBuiltinResourceDao().findByUri(uri);
-    if (builtinResource && builtinResource.enabled !== false) {
+    if (
+      builtinResource &&
+      builtinResource.enabled !== false &&
+      (!isMcpProtocolCall || (builtinResource.visibility ?? 'public') === 'public')
+    ) {
       return {
         contents: [
           {

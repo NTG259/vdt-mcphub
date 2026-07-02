@@ -78,12 +78,6 @@ jest.mock('../db/repositories/GroupRepository.js', () => ({
   })),
 }));
 
-jest.mock('../db/repositories/UserConfigRepository.js', () => ({
-  UserConfigRepository: jest.fn().mockImplementation(() => ({
-    update: jest.fn(),
-  })),
-}));
-
 jest.mock('../db/repositories/BuiltinPromptRepository.js', () => ({
   BuiltinPromptRepository: jest.fn().mockImplementation(() => ({
     findByName: jest.fn().mockResolvedValue({ id: 'existing' }),

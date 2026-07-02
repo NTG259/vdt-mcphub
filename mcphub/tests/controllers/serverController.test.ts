@@ -24,10 +24,6 @@ const mockGroupDao = {
   findAll: jest.fn(),
 };
 
-const mockUserConfigDao = {
-  getAll: jest.fn(),
-};
-
 const mockOAuthClientDao = {
   findAll: jest.fn(),
 };
@@ -58,7 +54,6 @@ jest.mock('../../src/dao/DaoFactory.js', () => ({
   getUserDao: jest.fn(() => mockUserDao),
   getGroupDao: jest.fn(() => mockGroupDao),
   getSystemConfigDao: jest.fn(() => mockSystemConfigDao),
-  getUserConfigDao: jest.fn(() => mockUserConfigDao),
   getOAuthClientDao: jest.fn(() => mockOAuthClientDao),
   getOAuthTokenDao: jest.fn(() => mockOAuthTokenDao),
   getBearerKeyDao: jest.fn(() => mockBearerKeyDao),
@@ -109,7 +104,6 @@ describe('serverController - getAllSettings', () => {
         baseUrl: 'https://hub.example.com',
       },
     });
-    mockUserConfigDao.getAll.mockResolvedValue([]);
     mockOAuthClientDao.findAll.mockResolvedValue([]);
     mockOAuthTokenDao.findAll.mockResolvedValue([]);
     mockBearerKeyDao.findAll.mockResolvedValue([
@@ -145,6 +139,7 @@ describe('serverController - getAllSettings', () => {
   it('returns only the current user keys to non-admin users', async () => {
     const req = {
       user: {
+        id: 'alice',
         username: 'alice',
         isAdmin: false,
       },
@@ -191,6 +186,7 @@ describe('serverController - updateSystemConfig', () => {
     mockStatus = jest.fn().mockReturnThis();
 
     mockRequest = {
+      user: { isAdmin: true } as any,
       body: {
         routing: {
           bearerAuthHeaderName: 'X-MCP-Authorization',
@@ -218,6 +214,15 @@ describe('serverController - updateSystemConfig', () => {
     mockSystemConfigDao.update.mockResolvedValue(true);
   });
 
+  it('rejects the update with 403 when the requester is not an admin', async () => {
+    mockRequest.user = { isAdmin: false } as any;
+
+    await updateSystemConfig(mockRequest as Request, mockResponse as Response);
+
+    expect(mockStatus).toHaveBeenCalledWith(403);
+    expect(mockSystemConfigDao.update).not.toHaveBeenCalled();
+  });
+
   it('persists bearer auth header name and JSON body limit routing settings', async () => {
     await updateSystemConfig(mockRequest as Request, mockResponse as Response);
 
@@ -243,90 +248,6 @@ describe('serverController - updateSystemConfig', () => {
     );
   });
 
-  it('persists Better Auth settings via auth.betterAuth', async () => {
-    mockRequest.body = {
-      auth: {
-        betterAuth: {
-          enabled: true,
-          basePath: '/custom-auth',
-          trustedOrigins: ['https://mcp.example.com', '  '],
-          providers: {
-            google: {
-              enabled: true,
-            },
-            github: {
-              enabled: false,
-            },
-            oidc: {
-              enabled: true,
-              providerId: ' local-oidc ',
-              discoveryUrl: ' https://auth.example.com/.well-known/openid-configuration ',
-              scopes: ['openid', 'profile', 'email'],
-              pkce: false,
-              prompt: 'login consent',
-            },
-          },
-        },
-      },
-    };
-
-    mockSystemConfigDao.get.mockResolvedValue({
-      routing: {
-        enableGlobalRoute: true,
-        enableGroupNameRoute: true,
-        enableBearerAuth: true,
-        bearerAuthKey: '',
-        bearerAuthHeaderName: 'Authorization',
-        jsonBodyLimit: '1mb',
-        skipAuth: false,
-      },
-      auth: {},
-    });
-
-    await updateSystemConfig(mockRequest as Request, mockResponse as Response);
-
-    expect(mockSystemConfigDao.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        auth: {
-          betterAuth: {
-            enabled: true,
-            basePath: '/custom-auth',
-            trustedOrigins: ['https://mcp.example.com'],
-            providers: {
-              google: {
-                enabled: true,
-              },
-              github: {
-                enabled: false,
-              },
-              oidc: {
-                enabled: true,
-                providerId: 'local-oidc',
-                discoveryUrl: 'https://auth.example.com/.well-known/openid-configuration',
-                scopes: ['openid', 'profile', 'email'],
-                pkce: false,
-                prompt: 'login consent',
-              },
-            },
-          },
-        },
-      }),
-    );
-
-    expect(mockJson).toHaveBeenCalledWith(
-      expect.objectContaining({
-        success: true,
-        data: expect.objectContaining({
-          auth: expect.objectContaining({
-            betterAuth: expect.objectContaining({
-              enabled: true,
-              basePath: '/custom-auth',
-            }),
-          }),
-        }),
-      }),
-    );
-  });
 });
 
 describe('serverController - resetToolDescription', () => {
@@ -714,6 +635,7 @@ describe('serverController - system bearer auth context', () => {
         },
       },
       user: {
+        id: 'system-owner',
         username: 'system-owner',
         isAdmin: true,
       },
@@ -916,6 +838,7 @@ describe('serverController - getAllServers', () => {
 
   it('uses visibility-aware pagination for non-admin users', async () => {
     mockGetCurrentUser.mockReturnValue({
+      id: 'alice',
       username: 'alice',
       isAdmin: false,
     });

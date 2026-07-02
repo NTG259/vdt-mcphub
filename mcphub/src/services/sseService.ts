@@ -227,7 +227,7 @@ const validateBearerAuth = async (req: Request): Promise<BearerAuthResult> => {
   const enabledKeys = await bearerKeyDao.findEnabled();
 
   // Allow token via query param ?token= (used by clients that can't set headers, e.g. Goose CLI)
-  const queryToken = typeof req.query.token === 'string' ? req.query.token.trim() : null;
+  const queryToken = typeof req.query?.token === 'string' ? req.query.token.trim() : null;
   if (queryToken && !req.headers['authorization']) {
     req.headers['authorization'] = `Bearer ${queryToken}`;
   }

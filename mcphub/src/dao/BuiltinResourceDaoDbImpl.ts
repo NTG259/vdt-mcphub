@@ -25,6 +25,10 @@ export class BuiltinResourceDaoDbImpl implements BuiltinResourceDao {
       enabled: entity.enabled,
       type: (entity.type as BuiltinResourceModel['type']) ?? 'static',
       sensitive: entity.sensitive ?? false,
+      owner: entity.owner,
+      // Legacy rows synced before this column existed default to 'public' at the DB
+      // level; this fallback also covers any in-memory entity missing the field.
+      visibility: (entity.visibility as BuiltinResourceModel['visibility']) ?? 'public',
     };
   }
 
@@ -63,6 +67,8 @@ export class BuiltinResourceDaoDbImpl implements BuiltinResourceDao {
       enabled: data.enabled ?? true,
       type: data.type ?? 'static',
       sensitive: data.sensitive ?? false,
+      owner: data.owner,
+      visibility: data.visibility ?? 'private',
     } as any);
 
     return this.toModel(entity);
@@ -93,6 +99,8 @@ export class BuiltinResourceDaoDbImpl implements BuiltinResourceDao {
       enabled: data.enabled,
       type: data.type,
       sensitive: data.sensitive,
+      owner: data.owner,
+      visibility: data.visibility,
     } as any);
 
     return updated ? this.toModel(updated) : null;

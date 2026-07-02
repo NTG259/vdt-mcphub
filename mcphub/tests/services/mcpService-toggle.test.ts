@@ -1,6 +1,4 @@
 // Mock dependencies before importing mcpService
-const mockRemoveServerToolEmbeddings = jest.fn().mockResolvedValue(undefined);
-const mockSaveToolsAsVectorEmbeddings = jest.fn().mockResolvedValue(undefined);
 const mockClientConnect = jest.fn().mockResolvedValue(undefined);
 const mockClientClose = jest.fn();
 const mockListTools = jest.fn().mockResolvedValue({ tools: [] });
@@ -81,22 +79,12 @@ describe('mcpService toggleServerStatus', () => {
   });
 
   describe('when disabling a server', () => {
-    it('should remove tool embeddings when server is disabled', async () => {
+    it('should disable the server via the DAO', async () => {
       const result = await toggleServerStatus('test-server', false);
 
       expect(result.success).toBe(true);
       expect(result.message).toContain('disabled');
       expect(mockServerDao.setEnabled).toHaveBeenCalledWith('test-server', false);
-      expect(mockRemoveServerToolEmbeddings).toHaveBeenCalledWith('test-server');
-    });
-
-    it('should succeed even if embedding removal fails', async () => {
-      mockRemoveServerToolEmbeddings.mockRejectedValueOnce(new Error('Embedding removal failed'));
-
-      const result = await toggleServerStatus('test-server', false);
-
-      expect(result.success).toBe(true);
-      expect(mockRemoveServerToolEmbeddings).toHaveBeenCalledWith('test-server');
     });
   });
 
@@ -117,7 +105,6 @@ describe('mcpService toggleServerStatus', () => {
       expect(result.success).toBe(true);
       expect(result.message).toContain('enabled');
       expect(mockServerDao.setEnabled).toHaveBeenCalledWith('test-server', true);
-      // initializeClientsFromSettings will be called internally, which triggers saveToolsAsVectorEmbeddings
     });
 
     it('should succeed even if re-initialization fails', async () => {
