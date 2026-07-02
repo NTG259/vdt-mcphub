@@ -20,10 +20,12 @@ import {
   type BearerKeyScopeFilterValue,
 } from '@/utils/bearerKeyScopeFilter';
 
+type GroupOption = { value: string; label: string; name: string };
+
 interface BearerKeyRowProps {
   keyData: BearerKey;
   loading: boolean;
-  availableGroups: { value: string; label: string }[];
+  availableGroups: GroupOption[];
   isAdmin: boolean;
   onSave: (
     id: string,
@@ -31,7 +33,7 @@ interface BearerKeyRowProps {
       name: string;
       enabled: boolean;
       accessType: 'all' | 'groups';
-      allowedGroups: string;
+      allowedGroups: string[];
     },
   ) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -80,7 +82,7 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
         name,
         enabled,
         accessType,
-        allowedGroups: selectedGroups.join(', '),
+        allowedGroups: selectedGroups,
       });
       setIsEditing(false);
     } finally {
@@ -102,6 +104,14 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
 
   const isGroupsMode = accessType === 'groups';
 
+  const formatAllowedGroupNames = (groupIds: string[] | undefined): string => {
+    const names = (groupIds || []).map((groupId) => {
+      const matchedGroup = availableGroups.find((group) => group.value === groupId);
+      return matchedGroup?.name || groupId;
+    });
+    return names.length > 0 ? names.join(', ') : '-';
+  };
+
   // Helper function to format access type display text
   const formatAccessTypeDisplay = (key: BearerKey): string => {
     if ((key.kind ?? 'system') === 'user') {
@@ -111,7 +121,7 @@ const BearerKeyRow: React.FC<BearerKeyRowProps> = ({
       return t('settings.bearerKeyAccessAll') || 'All Resources';
     }
     if (key.accessType === 'groups') {
-      return `${t('settings.bearerKeyAccessGroups') || 'Groups'}: ${key.allowedGroups}`;
+      return `${t('settings.bearerKeyAccessGroups') || 'Groups'}: ${formatAllowedGroupNames(key.allowedGroups)}`;
     }
     return '';
   };
@@ -540,20 +550,19 @@ const SettingsPage: React.FC = () => {
     kind: 'system' | 'user';
     owner: string;
     accessType: 'all' | 'groups';
-    allowedGroups: string;
   }>({
     name: '',
     enabled: true,
     kind: 'system',
     owner: '',
     accessType: 'all',
-    allowedGroups: '',
   });
 
   const [newSelectedGroups, setNewSelectedGroups] = useState<string[]>([]);
 
-  const availableGroups = groups.map((group) => ({
-    value: group.name,
+  const availableGroups: GroupOption[] = groups.map((group) => ({
+    value: group.id,
+    name: group.name,
     label: group.name,
   }));
 
@@ -631,14 +640,6 @@ const SettingsPage: React.FC = () => {
     showToast(t('settings.exportSuccess') || 'Settings exported successfully', 'success');
   };
 
-  const parseCommaSeparated = (value: string): string[] | undefined => {
-    const parts = value
-      .split(',')
-      .map((item) => item.trim())
-      .filter((item) => item.length > 0);
-    return parts.length > 0 ? parts : undefined;
-  };
-
   const handleCreateBearerKey = async () => {
     if (!newBearerKey.name) {
       showToast(t('settings.bearerKeyNameRequired') || 'Name is required', 'error');
@@ -675,7 +676,6 @@ const SettingsPage: React.FC = () => {
       kind: 'system',
       owner: '',
       accessType: 'all',
-      allowedGroups: '',
     });
     setNewSelectedGroups([]);
     await refreshBearerKeys();
@@ -687,14 +687,14 @@ const SettingsPage: React.FC = () => {
       name: string;
       enabled: boolean;
       accessType: 'all' | 'groups';
-      allowedGroups: string;
+      allowedGroups: string[];
     },
   ) => {
     await updateBearerKey(id, {
       name: payload.name,
       enabled: payload.enabled,
       accessType: payload.accessType,
-      allowedGroups: parseCommaSeparated(payload.allowedGroups),
+      allowedGroups: payload.allowedGroups,
     } as any);
     await refreshBearerKeys();
   };
@@ -932,7 +932,7 @@ const SettingsPage: React.FC = () => {
                         <input
                           type="text"
                           className="block w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm form-input transition-shadow duration-200"
-                          placeholder="e.g. My API Key"
+                          placeholder="Label for this credential, e.g. CI deploy key"
                           value={newBearerKey.name}
                           onChange={(e) =>
                             setNewBearerKey((prev) => ({ ...prev, name: e.target.value }))
@@ -1248,7 +1248,7 @@ const SettingsPage: React.FC = () => {
                     type="text"
                     value={tempNameSeparator}
                     onChange={(e) => setTempNameSeparator(e.target.value)}
-                    placeholder="-"
+                    placeholder="Separator between server and tool names, e.g. -"
                     className="flex-1 mt-1 block w-full py-2 px-3 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm form-input"
                     disabled={loading}
                     maxLength={5}

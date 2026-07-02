@@ -14,6 +14,8 @@ import {
   ChevronRight,
   FlaskConical,
   Search,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { StatusDot } from '@/components/ui/StatusDot';
@@ -58,6 +60,7 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
   const [tags, setTags] = useState<string[]>(prompt?.tags || []);
   const [newTag, setNewTag] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [instructionsExpanded, setInstructionsExpanded] = useState(false);
 
   const handleTitleChange = (value: string) => {
     setTitle(value);
@@ -183,7 +186,9 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-gray-800 p-8 rounded-xl shadow-2xl max-w-3xl w-full mx-4 border border-gray-100 dark:border-gray-700 max-h-[90vh] overflow-y-auto">
+      <div
+        className={`bg-white dark:bg-gray-800 p-8 rounded-xl shadow-2xl w-full mx-4 border border-gray-100 dark:border-gray-700 max-h-[90vh] overflow-y-auto transition-all duration-200 ${instructionsExpanded ? 'max-w-5xl' : 'max-w-3xl'}`}
+      >
         <form onSubmit={handleSubmit}>
           <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6">
             {isEditing ? t('skills.edit') : t('skills.addNew')}
@@ -229,15 +234,35 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
 
             {/* Instructions (template) */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                {t('skills.instructions')} <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between gap-3 mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {t('skills.instructions')} <span className="text-red-500">*</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setInstructionsExpanded((value) => !value)}
+                  className="hub-btn sm flex items-center gap-1.5"
+                  title={
+                    instructionsExpanded
+                      ? t('skills.collapseInstructions')
+                      : t('skills.expandInstructions')
+                  }
+                  aria-label={
+                    instructionsExpanded
+                      ? t('skills.collapseInstructions')
+                      : t('skills.expandInstructions')
+                  }
+                >
+                  {instructionsExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+                  {instructionsExpanded ? t('skills.collapseInstructions') : t('skills.expandInstructions')}
+                </button>
+              </div>
               <textarea
                 value={template}
                 onChange={(e) => setTemplate(e.target.value)}
                 placeholder={t('skills.instructionsPlaceholder')}
-                rows={6}
-                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm transition-all duration-200"
+                rows={instructionsExpanded ? 18 : 6}
+                className={`w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-sm transition-all duration-200 resize-y ${instructionsExpanded ? 'min-h-[50vh]' : 'min-h-36'}`}
                 required
                 disabled={isSubmitting}
               />
@@ -643,31 +668,19 @@ const SkillsPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="hub-card overflow-hidden">
-          {filteredSkills.map((skill, idx) => {
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          {filteredSkills.map((skill) => {
             const isExpanded = expandedIds.has(skill.id);
             const enabled = skill.enabled !== false;
+            const args = skill.arguments || [];
+            const linkedResources = skill.resources || [];
             return (
-              <div
-                key={skill.id}
-                style={{ borderTop: idx === 0 ? 0 : '1px solid var(--hub-line-2)' }}
-              >
+              <div key={skill.id} className="hub-card overflow-visible">
                 <div
-                  className="flex items-center justify-between cursor-pointer transition-colors hover:bg-[var(--hub-surface-hover)]"
-                  style={{ padding: '12px 16px' }}
-                  onClick={() => toggleExpand(skill.id)}
+                  className="flex items-start gap-3 px-4 py-3"
+                  style={{ borderBottom: '1px solid var(--hub-line-2)' }}
                 >
-                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                    <ChevronDown
-                      size={12}
-                      style={{
-                        color: 'var(--hub-ink-3)',
-                        transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
-                        transition: 'transform 0.15s',
-                        flexShrink: 0,
-                      }}
-                    />
-                    <div className="min-w-0 flex-1">
+                  <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
                           className="font-medium truncate"
@@ -725,7 +738,6 @@ const SkillsPage: React.FC = () => {
                             .join(', ')}
                         </div>
                       )}
-                    </div>
                   </div>
                   <div className="flex items-center gap-1 ml-3">
                     {isAdmin && (
@@ -755,7 +767,35 @@ const SkillsPage: React.FC = () => {
                     )}
                   </div>
                 </div>
-                {isExpanded && (
+                <div className="px-4 py-3">
+                  <div
+                    className="rounded-md"
+                    style={{
+                      border: '1px solid var(--hub-line)',
+                      background: 'var(--hub-bg-2)',
+                      padding: '10px 12px',
+                    }}
+                  >
+                    <div className="hub-sect" style={{ marginBottom: 4 }}>
+                      {t('skills.instructions')}
+                    </div>
+                    <pre
+                      className="hub-mono"
+                      style={{
+                        fontSize: 12,
+                        color: 'var(--hub-ink-2)',
+                        lineHeight: 1.45,
+                        maxHeight: isExpanded ? 180 : 72,
+                        overflow: 'hidden',
+                        whiteSpace: 'pre-wrap',
+                        margin: 0,
+                      }}
+                    >
+                      {skill.template}
+                    </pre>
+                  </div>
+                </div>
+                {isExpanded && args.length > 0 && (
                   <div
                     style={{
                       padding: '12px 16px 14px 38px',
@@ -763,27 +803,6 @@ const SkillsPage: React.FC = () => {
                       borderTop: '1px solid var(--hub-line-2)',
                     }}
                   >
-                    <div>
-                      <div className="hub-sect" style={{ marginBottom: 5 }}>
-                        {t('skills.instructions')}
-                      </div>
-                      <pre
-                        className="hub-mono"
-                        style={{
-                          fontSize: 12,
-                          color: 'var(--hub-ink-2)',
-                          background: 'var(--hub-surface)',
-                          border: '1px solid var(--hub-line)',
-                          borderRadius: 7,
-                          padding: 10,
-                          overflowX: 'auto',
-                          whiteSpace: 'pre-wrap',
-                          margin: 0,
-                        }}
-                      >
-                        {skill.template}
-                      </pre>
-                    </div>
                     {skill.arguments && skill.arguments.length > 0 && (
                       <div className="mt-3">
                         <div className="hub-sect" style={{ marginBottom: 5 }}>
@@ -813,9 +832,67 @@ const SkillsPage: React.FC = () => {
                     )}
                   </div>
                 )}
+                <div
+                  className="flex justify-between items-center px-4 py-2"
+                  style={{
+                    borderTop: '1px solid var(--hub-line-2)',
+                    background: 'var(--hub-bg-2)',
+                    fontSize: 12,
+                    color: 'var(--hub-ink-3)',
+                  }}
+                >
+                  <div className="hub-mono">
+                    <span style={{ color: 'var(--hub-ink-2)' }}>{args.length}</span>{' '}
+                    {t('skills.arguments').toLowerCase()} -{' '}
+                    <span style={{ color: 'var(--hub-ink-2)' }}>{linkedResources.length}</span>{' '}
+                    {t('skills.resources').toLowerCase()}
+                  </div>
+                  <button
+                    className="hub-btn ghost sm"
+                    style={{ color: 'var(--hub-ink-3)' }}
+                    onClick={() => toggleExpand(skill.id)}
+                  >
+                    {t('common.view')}
+                    <ChevronDown
+                      size={11}
+                      style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                    />
+                  </button>
+                </div>
               </div>
             );
           })}
+          {isAdmin && (
+            <button
+              onClick={() => setShowForm(true)}
+              className="flex items-center justify-center text-[var(--hub-ink-3)] hover:text-[var(--hub-ink-2)] transition-colors"
+              style={{
+                border: '1px dashed var(--hub-line)',
+                borderRadius: 10,
+                minHeight: 220,
+                background: 'transparent',
+                cursor: 'pointer',
+              }}
+            >
+              <div className="text-center">
+                <div
+                  className="grid place-items-center mx-auto mb-2"
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    border: '1px solid var(--hub-line)',
+                  }}
+                >
+                  <Plus size={16} />
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--hub-ink-2)' }}>
+                  {t('skills.add')}
+                </div>
+                <div style={{ fontSize: 12, marginTop: 2 }}>{t('skills.addNew')}</div>
+              </div>
+            </button>
+          )}
         </div>
       )}
 

@@ -22,6 +22,7 @@ import {
   Lock,
   RefreshCw,
   Server,
+  Unlink,
 } from 'lucide-react';
 
 // ─── Mock Skills (backend not implemented yet) ──────────────
@@ -883,6 +884,13 @@ const TestingPage: React.FC = () => {
                         <div className="flex items-center gap-2">
                           <span className="hub-mono" style={{ fontSize: 10, color: 'var(--hub-ink-3)' }}>#{s.id.replace('ts-', '').slice(0, 6)}</span>
                           <span className="font-medium truncate" style={{ fontSize: 12.5, color: 'var(--hub-ink)' }}>{s.skillName}</span>
+                          {!s.builtinPromptId && (
+                            <Unlink
+                              size={10}
+                              style={{ color: 'var(--hub-ink-3)', flexShrink: 0 }}
+                              title="This skill was renamed or removed since this session ran"
+                            />
+                          )}
                           <StatusBadge status={s.status} />
                         </div>
                         <div className="flex items-center gap-2 mt-0.5" style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}>

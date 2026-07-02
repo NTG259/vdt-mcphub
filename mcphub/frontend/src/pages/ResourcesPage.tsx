@@ -264,7 +264,7 @@ const ResourceFormDialog: React.FC<ResourceFormDialogProps> = ({
                       type="text"
                       value={mimeType}
                       onChange={(e) => setMimeType(e.target.value)}
-                      placeholder="text/plain"
+                      placeholder="MIME type for the content, e.g. text/markdown"
                       className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 transition-all duration-200"
                       disabled={isSubmitting}
                     />
@@ -399,7 +399,7 @@ const ResourcesPage: React.FC = () => {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search resources..."
+            placeholder="Search resources by name, URI, or description"
             className="flex-1 bg-transparent outline-none text-[13px]"
             style={{ color: 'var(--hub-ink)' }}
           />
@@ -465,34 +465,20 @@ const ResourcesPage: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="hub-card overflow-hidden">
-          {filteredResources.map((resource, idx) => {
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          {filteredResources.map((resource) => {
             const isExpanded = expandedIds.has(resource.id);
             const enabled = resource.enabled !== false;
             const rType = resource.type || 'static';
             const isSafety = rType === 'safety';
             const isSensitive = resource.sensitive === true;
             return (
-              <div
-                key={resource.id}
-                style={{ borderTop: idx === 0 ? 0 : '1px solid var(--hub-line-2)' }}
-              >
+              <div key={resource.id} className="hub-card overflow-visible">
                 <div
-                  className="flex items-center justify-between cursor-pointer transition-colors hover:bg-[var(--hub-surface-hover)]"
-                  style={{ padding: '12px 16px' }}
-                  onClick={() => toggleExpand(resource.id)}
+                  className="flex items-start gap-3 px-4 py-3"
+                  style={{ borderBottom: '1px solid var(--hub-line-2)' }}
                 >
-                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                    <ChevronDown
-                      size={12}
-                      style={{
-                        color: 'var(--hub-ink-3)',
-                        transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
-                        transition: 'transform 0.15s',
-                        flexShrink: 0,
-                      }}
-                    />
-                    <div className="min-w-0 flex-1">
+                  <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
                           className="font-medium truncate"
@@ -563,7 +549,6 @@ const ResourcesPage: React.FC = () => {
                           {resource.description}
                         </div>
                       )}
-                    </div>
                   </div>
                   {isAdmin && (
                     <div className="flex items-center gap-1 ml-3">
@@ -591,27 +576,22 @@ const ResourcesPage: React.FC = () => {
                     </div>
                   )}
                 </div>
-                {isExpanded && (
+                <div className="px-4 py-3">
                   <div
+                    className="rounded-md"
                     style={{
-                      padding: '12px 16px 14px 38px',
+                      border: '1px solid var(--hub-line)',
                       background: 'var(--hub-bg-2)',
-                      borderTop: '1px solid var(--hub-line-2)',
+                      padding: '10px 12px',
                     }}
                   >
-                    <div className="hub-sect" style={{ marginBottom: 5 }}>
+                    <div className="hub-sect" style={{ marginBottom: 4 }}>
                       {t('builtinResources.content')}
                     </div>
                     {resource.contentRedacted ? (
                       <div
-                        className="flex items-center gap-2 rounded-lg border"
-                        style={{
-                          padding: '10px 12px',
-                          background: 'oklch(0.96 0.03 55)',
-                          borderColor: 'oklch(0.87 0.1 55)',
-                          color: 'oklch(0.45 0.15 55)',
-                          fontSize: 12,
-                        }}
+                        className="flex items-center gap-2"
+                        style={{ color: 'oklch(0.45 0.15 55)', fontSize: 12 }}
                       >
                         <Lock size={12} className="flex-shrink-0" />
                         <span>{t('builtinResources.contentRedacted')}</span>
@@ -622,14 +602,10 @@ const ResourcesPage: React.FC = () => {
                         style={{
                           fontSize: 12,
                           color: 'var(--hub-ink-2)',
-                          background: 'var(--hub-surface)',
-                          border: '1px solid var(--hub-line)',
-                          borderRadius: 7,
-                          padding: 10,
-                          overflowX: 'auto',
-                          overflowY: 'auto',
+                          lineHeight: 1.45,
+                          maxHeight: isExpanded ? 260 : 88,
+                          overflow: 'hidden',
                           whiteSpace: 'pre-wrap',
-                          maxHeight: 260,
                           margin: 0,
                         }}
                       >
@@ -637,10 +613,68 @@ const ResourcesPage: React.FC = () => {
                       </pre>
                     )}
                   </div>
-                )}
+                </div>
+                <div
+                  className="flex justify-between items-center px-4 py-2"
+                  style={{
+                    borderTop: '1px solid var(--hub-line-2)',
+                    background: 'var(--hub-bg-2)',
+                    fontSize: 12,
+                    color: 'var(--hub-ink-3)',
+                  }}
+                >
+                  <div className="hub-mono">
+                    <span style={{ color: 'var(--hub-ink-2)' }}>{rType}</span> -{' '}
+                    <span style={{ color: 'var(--hub-ink-2)' }}>
+                      {resource.mimeType || 'text/plain'}
+                    </span>
+                  </div>
+                  <button
+                    className="hub-btn ghost sm"
+                    style={{ color: 'var(--hub-ink-3)' }}
+                    onClick={() => toggleExpand(resource.id)}
+                  >
+                    {t('common.view')}
+                    <ChevronDown
+                      size={11}
+                      style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
+                    />
+                  </button>
+                </div>
               </div>
             );
           })}
+          {isAdmin && (
+            <button
+              onClick={() => setShowForm(true)}
+              className="flex items-center justify-center text-[var(--hub-ink-3)] hover:text-[var(--hub-ink-2)] transition-colors"
+              style={{
+                border: '1px dashed var(--hub-line)',
+                borderRadius: 10,
+                minHeight: 220,
+                background: 'transparent',
+                cursor: 'pointer',
+              }}
+            >
+              <div className="text-center">
+                <div
+                  className="grid place-items-center mx-auto mb-2"
+                  style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 10,
+                    border: '1px solid var(--hub-line)',
+                  }}
+                >
+                  <Plus size={16} />
+                </div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--hub-ink-2)' }}>
+                  {t('builtinResources.add')}
+                </div>
+                <div style={{ fontSize: 12, marginTop: 2 }}>{t('builtinResources.addNew')}</div>
+              </div>
+            </button>
+          )}
         </div>
       )}
 

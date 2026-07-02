@@ -15,6 +15,13 @@ import {
 
 const SANDBOX_ENABLED = process.env.SANDBOX_ENABLED === 'true';
 const MAX_TOOL_ROUNDS = 10;
+const TEST_AGENT_GUARDRAIL = [
+  'You are running a skill test. Follow the skill instructions exactly.',
+  'Use only information from successful tool calls, provided resources, and user arguments.',
+  'Do not invent, simulate, assume, or fabricate metrics, command outputs, server state, credentials, or health findings.',
+  'If a required tool call fails or required evidence is missing, say that the task cannot be completed and report the tool error instead of producing the requested final report.',
+  'Do not continue with hypothetical data after a tool error.',
+].join('\n');
 
 const BUILTIN_TOOLS = [
   {
@@ -67,6 +74,10 @@ function renderTemplate(template: string, args: Record<string, string>): string 
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => args[key] ?? `{{${key}}}`);
 }
 
+function hasToolErrors(toolCalls: ToolCallRecord[]): boolean {
+  return toolCalls.some((call) => call.isError);
+}
+
 async function loadResources(skill: BuiltinPrompt): Promise<BuiltinResource[]> {
   if (!skill.resources?.length) return [];
   const resourceDao = getBuiltinResourceDao();
@@ -92,10 +103,11 @@ export class TestSessionService {
     this.pool = SandboxLeasePool.getInstance();
   }
 
-  async create(input: CreateTestSessionInput): Promise<ITestSession> {
+  async create(input: CreateTestSessionInput, builtinPromptId: string): Promise<ITestSession> {
     return this.dao.create({
       modelId: input.modelId,
       skillName: input.skillName,
+      builtinPromptId,
       groupId: input.groupId,
       arguments: input.arguments,
       status: 'queued',
@@ -132,9 +144,12 @@ export class TestSessionService {
       return session;
     }
 
-    // Resolve skill template
+    // Resolve skill template — prefer the FK (immune to renames); fall back to the
+    // name snapshot for sessions created before builtinPromptId existed.
     const promptDao = getBuiltinPromptDao();
-    const skill = await promptDao.findByName(session.skillName);
+    const skill = session.builtinPromptId
+      ? await promptDao.findById(session.builtinPromptId)
+      : await promptDao.findByName(session.skillName);
     if (!skill || skill.type !== 'skill' || skill.enabled === false) {
       return (await this.dao.update(sessionId, {
         status: 'error',
@@ -160,8 +175,8 @@ export class TestSessionService {
       const abort = new AbortController();
       this.abortControllers.set(sessionId, abort);
 
-      // Prepend resource content into the prompt
-      let fullPrompt = renderedPrompt;
+      // Prepend test guardrails and resource content into the prompt.
+      let fullPrompt = `${TEST_AGENT_GUARDRAIL}\n\nSkill instructions:\n${renderedPrompt}`;
       for (const resource of resources) {
         appendLog(`[resource] loaded: ${resource.uri}`);
         fullPrompt += `\n\nResource ${resource.uri}:\n${resource.content}`;
@@ -170,11 +185,15 @@ export class TestSessionService {
       try {
         appendLog(`[goose] starting agent for group '${session.groupId}'`);
         const { text: finalText, toolCalls } = await runGooseAgent(fullPrompt, session.groupId, appendLog, abort.signal);
-        const finalStatus = finalText ? 'passed' : 'failed';
+        const toolErrors = hasToolErrors(toolCalls);
+        const finalStatus = finalText && !toolErrors ? 'passed' : 'failed';
         if (finalText) {
           appendLog(`[goose] done — ${finalText.length} chars`);
         } else {
           appendLog('[failed] Goose did not produce a response');
+        }
+        if (toolErrors) {
+          appendLog('[failed] one or more tool calls returned errors');
         }
 
         return (await this.dao.update(sessionId, {
@@ -232,8 +251,11 @@ export class TestSessionService {
         })),
       ];
 
-      // Build initial messages: rendered skill prompt + resource contents
-      const messages: ModelMessage[] = [{ role: 'user', content: renderedPrompt }];
+      // Build initial messages: guardrails + rendered skill prompt + resource contents.
+      const messages: ModelMessage[] = [
+        { role: 'system', content: TEST_AGENT_GUARDRAIL },
+        { role: 'user', content: `Skill instructions:\n${renderedPrompt}` },
+      ];
       for (const resource of resources) {
         appendLog(`[resource] loaded: ${resource.uri}`);
         messages.push({
@@ -286,10 +308,14 @@ export class TestSessionService {
         }
       }
 
-      // Set 'failed' if model never produced a final text response
-      const finalStatus = finalText ? 'passed' : 'failed';
+      // Set 'failed' if the model never produced a final text response or any tool failed.
+      const toolErrors = hasToolErrors(toolCallRecords);
+      const finalStatus = finalText && !toolErrors ? 'passed' : 'failed';
       if (!finalText) {
         appendLog(`[failed] model did not produce a final answer within ${MAX_TOOL_ROUNDS} rounds`);
+      }
+      if (toolErrors) {
+        appendLog('[failed] one or more tool calls returned errors');
       }
 
       return (await this.dao.update(sessionId, {

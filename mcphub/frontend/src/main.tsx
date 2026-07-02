@@ -32,7 +32,7 @@ async function initializeApp() {
     window.__MCPHUB_CONFIG__ = {
       basePath: '',
       version: 'dev',
-      name: 'mcphub',
+      name: 'Skill Dashboard',
     };
 
     ReactDOM.createRoot(document.getElementById('root')!).render(

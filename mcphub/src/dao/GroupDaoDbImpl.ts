@@ -16,9 +16,10 @@ export class GroupDaoDbImpl implements GroupDao {
       name: entity.name,
       description: entity.description,
       servers: (entity.groupServers ?? [])
+        .filter((gs) => gs.server)
         .sort((a, b) => a.position - b.position)
         .map((gs) => {
-          const cfg: IGroupServerConfig = { name: gs.serverName };
+          const cfg: IGroupServerConfig = { name: gs.server!.name };
           if (gs.tools) cfg.tools = gs.tools;
           if (gs.prompts) cfg.prompts = gs.prompts;
           if (gs.resources) cfg.resources = gs.resources;

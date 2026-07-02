@@ -4,10 +4,9 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
-  ManyToMany,
-  JoinTable,
+  OneToMany,
 } from 'typeorm';
-import { BuiltinResource } from './BuiltinResource.js';
+import { BuiltinPromptResource } from './BuiltinPromptResource.js';
 
 /**
  * Built-in prompt entity for database storage
@@ -43,13 +42,8 @@ export class BuiltinPrompt {
   @Column({ type: 'varchar', length: 32, nullable: true })
   type?: string;
 
-  @ManyToMany(() => BuiltinResource, { eager: true })
-  @JoinTable({
-    name: 'builtin_prompt_resources',
-    joinColumn: { name: 'prompt_id', referencedColumnName: 'id' },
-    inverseJoinColumn: { name: 'resource_id', referencedColumnName: 'id' },
-  })
-  resources?: BuiltinResource[];
+  @OneToMany(() => BuiltinPromptResource, (bpr) => bpr.prompt, { eager: true })
+  resourceLinks?: BuiltinPromptResource[];
 
   @Column({ type: 'simple-json', nullable: true })
   tags?: string[];

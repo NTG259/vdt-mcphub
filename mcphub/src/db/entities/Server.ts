@@ -4,7 +4,10 @@ import {
   PrimaryGeneratedColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { User } from './User.js';
 
 /**
  * Server configuration entity for database storage
@@ -43,6 +46,12 @@ export class Server {
 
   @Column({ type: 'uuid', nullable: true })
   owner?: string;
+
+  // Deleting the owning user must not delete their servers — SET NULL keeps the server
+  // config (now ownerless) so admins can reassign/reclaim it instead of losing it.
+  @ManyToOne(() => User, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'owner' })
+  ownerUser?: User;
 
   // Per-server visibility for non-admin users.
   //   'private' — only the owner (or admins) can see this server. Default.

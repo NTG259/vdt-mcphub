@@ -8,7 +8,7 @@ export const getRuntimeConfig = (): RuntimeConfig => {
     window.__MCPHUB_CONFIG__ || {
       basePath: '',
       version: 'dev',
-      name: 'mcphub',
+      name: 'Skill Dashboard',
     }
   );
 };
@@ -93,14 +93,14 @@ export const loadRuntimeConfig = async (): Promise<RuntimeConfig> => {
     return {
       basePath: '',
       version: 'dev',
-      name: 'mcphub',
+      name: 'Skill Dashboard',
     };
   } catch (error) {
     console.error('Error loading runtime config:', error);
     return {
       basePath: '',
       version: 'dev',
-      name: 'mcphub',
+      name: 'Skill Dashboard',
     };
   }
 };

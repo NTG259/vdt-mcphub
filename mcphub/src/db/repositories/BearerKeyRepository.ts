@@ -1,5 +1,7 @@
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { BearerKey } from '../entities/BearerKey.js';
+import { BearerKeyGroup } from '../entities/BearerKeyGroup.js';
+import { Group } from '../entities/Group.js';
 import { getAppDataSource } from '../connection.js';
 import { withDbRetry, RetryOptions } from '../../utils/dbRetry.js';
 
@@ -10,6 +12,19 @@ const DEFAULT_RETRY_OPTIONS: RetryOptions = {
   maxDelayMs: 10000,
   backoffMultiplier: 2,
   jitter: true,
+};
+
+type BearerKeyCreateData = Omit<
+  BearerKey,
+  'id' | 'createdAt' | 'updatedAt' | 'groupLinks'
+> & {
+  allowedGroups?: string[];
+};
+
+type BearerKeyUpdateData = Partial<
+  Omit<BearerKey, 'id' | 'createdAt' | 'updatedAt' | 'groupLinks'>
+> & {
+  allowedGroups?: string[];
 };
 
 /**
@@ -32,6 +47,40 @@ export class BearerKeyRepository {
       ...this.retryOptions,
       operationName: `BearerKeyRepository.${operationName}`,
     });
+  }
+
+  private async resolveAllowedGroupIds(groupRefs?: string[]): Promise<string[]> {
+    if (!groupRefs || groupRefs.length === 0) {
+      return [];
+    }
+
+    const normalizedRefs = Array.from(
+      new Set(groupRefs.map((groupRef) => groupRef.trim()).filter(Boolean)),
+    );
+    if (normalizedRefs.length === 0) {
+      return [];
+    }
+
+    const groupRepository = getAppDataSource().getRepository(Group);
+    const groups = await groupRepository.find({
+      where: [{ id: In(normalizedRefs) }, { name: In(normalizedRefs) }],
+    });
+    const groupsByRef = new Map<string, Group>();
+    for (const group of groups) {
+      groupsByRef.set(group.id, group);
+      groupsByRef.set(group.name, group);
+    }
+
+    const resolvedIds: string[] = [];
+    const seenIds = new Set<string>();
+    for (const groupRef of normalizedRefs) {
+      const group = groupsByRef.get(groupRef);
+      if (group && !seenIds.has(group.id)) {
+        resolvedIds.push(group.id);
+        seenIds.add(group.id);
+      }
+    }
+    return resolvedIds;
   }
 
   /**
@@ -72,10 +121,22 @@ export class BearerKeyRepository {
   /**
    * Create a new bearer key
    */
-  async create(data: Omit<BearerKey, 'id' | 'createdAt' | 'updatedAt'>): Promise<BearerKey> {
+  async create(data: BearerKeyCreateData): Promise<BearerKey> {
     return this.withRetry(async () => {
-      const entity = this.repository.create(data);
-      return await this.repository.save(entity);
+      const { allowedGroups, ...keyData } = data;
+      const groupIds = await this.resolveAllowedGroupIds(allowedGroups);
+      const savedId = await this.repository.manager.transaction(async (manager) => {
+        const entity = manager.create(BearerKey, keyData);
+        const saved = await manager.save(BearerKey, entity);
+        if (groupIds.length > 0) {
+          await manager.save(
+            BearerKeyGroup,
+            groupIds.map((groupId) => manager.create(BearerKeyGroup, { bearerKeyId: saved.id, groupId })),
+          );
+        }
+        return saved.id;
+      });
+      return (await this.findById(savedId))!;
     }, 'create');
   }
 
@@ -84,15 +145,31 @@ export class BearerKeyRepository {
    */
   async update(
     id: string,
-    updates: Partial<Omit<BearerKey, 'id' | 'createdAt' | 'updatedAt'>>,
+    updates: BearerKeyUpdateData,
   ): Promise<BearerKey | null> {
     return this.withRetry(async () => {
-      const existing = await this.findById(id);
-      if (!existing) {
-        return null;
-      }
-      const merged = this.repository.merge(existing, updates);
-      return await this.repository.save(merged);
+      const { allowedGroups, ...keyUpdates } = updates;
+      const groupIds =
+        allowedGroups !== undefined ? await this.resolveAllowedGroupIds(allowedGroups) : undefined;
+
+      const found = await this.repository.manager.transaction(async (manager) => {
+        const existing = await manager.findOne(BearerKey, { where: { id } });
+        if (!existing) return false;
+        const merged = manager.merge(BearerKey, existing, keyUpdates as any);
+        await manager.save(BearerKey, merged);
+        if (groupIds !== undefined) {
+          await manager.delete(BearerKeyGroup, { bearerKeyId: id });
+          if (groupIds.length > 0) {
+            await manager.save(
+              BearerKeyGroup,
+              groupIds.map((groupId) => manager.create(BearerKeyGroup, { bearerKeyId: id, groupId })),
+            );
+          }
+        }
+        return true;
+      });
+      if (!found) return null;
+      return this.findById(id);
     }, 'update');
   }
 

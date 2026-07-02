@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Download, Upload, AlertCircle, X } from 'lucide-react';
+import { Plus, Download, Upload, AlertCircle, X, Route as RouteIcon } from 'lucide-react';
 import { Group } from '@/types';
 import { useGroupData } from '@/hooks/useGroupData';
 import { useServerData } from '@/hooks/useServerData';
@@ -94,7 +94,30 @@ const GroupsPage: React.FC = () => {
         </div>
       ) : groups.length === 0 ? (
         <div className="hub-card p-10 text-center" style={{ color: 'var(--hub-ink-3)' }}>
-          {t('groups.noGroups')}
+          <div className="flex flex-col items-center gap-3">
+            <div
+              className="grid place-items-center"
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 10,
+                border: '1px solid var(--hub-line)',
+                background: 'var(--hub-bg-2)',
+              }}
+            >
+              <RouteIcon size={18} />
+            </div>
+            <div className="font-medium" style={{ color: 'var(--hub-ink-2)', fontSize: 13 }}>
+              {t('groups.noGroups')}
+            </div>
+            <button
+              onClick={() => setShowAddForm(true)}
+              className="hub-btn ghost sm"
+              style={{ color: 'var(--hub-accent)' }}
+            >
+              {t('groups.addFirst')}
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">

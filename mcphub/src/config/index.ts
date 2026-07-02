@@ -13,7 +13,7 @@ const defaultConfig = {
   initTimeout: process.env.INIT_TIMEOUT || 300000,
   basePath: process.env.BASE_PATH || '',
   readonly: 'true' === process.env.READONLY || false,
-  mcpHubName: 'mcphub',
+  mcpHubName: 'Skill Dashboard',
   mcpHubVersion: getPackageVersion(),
 };
 

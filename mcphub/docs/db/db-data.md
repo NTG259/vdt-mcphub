@@ -6,6 +6,8 @@ Dữ liệu mặc định khi khởi tạo MCPHub lần đầu.
 > - **JSON file mode** (`USE_DB` không set): user đọc từ mảng `users` trong `mcp_settings.json`.
 > - **DB mode** (`USE_DB=true`): `mcp_settings.json` không được dùng cho user. Toàn bộ user quản lý qua seed SQL hoặc API. Mảng `users` trong file JSON bị bỏ qua.
 
+> Xem [`docs/module/db-design.md`](./db-design.md) để biết chi tiết từng FK — toàn bộ bảng giờ có FK thật, ảnh hưởng tới thứ tự insert bắt buộc bên dưới.
+
 ## Tài khoản mặc định (DB mode)
 
 ### Admin
@@ -84,7 +86,7 @@ Ví dụ bản ghi sau khi tạo:
 
 ## MCP Servers mặc định
 
-Ba server mẫu lấy từ `mcp_settings.json`. Insert sau bước `users` vì cột `owner` có FK → `users.id`.
+Ba server mẫu lấy từ `mcp_settings.json`. Cột `owner` có FK thật → `users.id` (`SET NULL`, xem `db-design.md`) — nếu set `owner`, user đó phải tồn tại trước; ba server mẫu dưới đây không set `owner` nên không bị ràng buộc.
 
 ```sql
 -- playwright (headless browser automation)
@@ -133,17 +135,20 @@ ON CONFLICT (name) DO NOTHING;
 ## Sandbox Leases mặc định
 
 ```sql
-INSERT INTO sandbox_leases (id, provider, "containerName", status, "updatedAt", "lastResetAt")
+INSERT INTO sandbox_leases (id, provider, container_name, status, created_at, updated_at, last_reset_at)
 VALUES (
-  'lease-01',
+  gen_random_uuid(),
   'lxd',
   'mcphub-sandbox-01',
   'available',
   NOW(),
+  NOW(),
   NOW()
 )
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (container_name) DO NOTHING;
 ```
+
+> Tên cột thực tế trong Postgres là snake_case (`container_name`, `last_reset_at`, ...) vì entity `SandboxLease` khai báo `name:` tường minh cho từng cột — khác với `users.isAdmin` vẫn giữ camelCase vì không có `name:` override.
 
 ## SQL seed (PostgreSQL)
 
@@ -181,24 +186,27 @@ VALUES (
 ON CONFLICT (id) DO NOTHING;
 ```
 
+> `"isAdmin"` và `"oauthServer"` cần đặt trong dấu ngoặc kép trong SQL thuần vì Postgres hạ chữ hoa tên cột không quote — các cột này giữ camelCase ở tầng entity.
+
 > **Lưu ý bảo mật**: Hash trên là ví dụ minh hoạ. Trong môi trường thực, luôn đặt `ADMIN_PASSWORD` qua biến môi trường và không commit hash vào codebase.
 
 ## Thứ tự insert khi seed thủ công
 
-Do có FK constraint, cần insert theo thứ tự:
+Toàn bộ FK giữa các bảng cấu hình giờ **được DB enforce thật** (xem `db-design.md` mục "Ràng buộc thực tế"). Do có FK constraint, cần insert theo thứ tự:
 
-1. `users`
+1. `users` — **bắt buộc** trước bước 4/5/6 nếu các bảng đó set `owner` (FK `SET NULL`)
 2. `system_config`
-3. `servers`
-4. `groups`
-5. `group_servers` — cần `groups.id` và `servers.name` đều tồn tại trước (FK cả hai chiều)
+3. `servers` — **bắt buộc** tồn tại trước bước 5 (FK thật `group_servers.server_id`)
+4. `groups` — **bắt buộc** tồn tại trước bước 5, 7, 13 (FK thật)
+5. `group_servers` — **bắt buộc** `groups.id` và `servers.id` đều tồn tại trước (FK thật cả hai chiều)
 6. `bearer_keys`
-7. `user_configs`
-8. `builtin_prompts`
-9. `builtin_resources`
-10. `builtin_prompt_resources` — cần `builtin_prompts.id` và `builtin_resources.id`
-11. `sandbox_leases` (chưa có `test_session_id`)
-12. `test_sessions`
-13. Cập nhật `sandbox_leases.test_session_id` nếu cần liên kết ngược
+7. `bearer_key_groups` — **bắt buộc** `bearer_keys.id` và `groups.id` tồn tại trước (FK thật cả hai chiều)
+8. `user_configs` — **bắt buộc** `users.username` tồn tại trước (FK thật)
+9. `builtin_prompts` — **bắt buộc** tồn tại trước bước 11 và 13 nếu set `builtin_prompt_id` (FK `SET NULL`)
+10. `builtin_resources`
+11. `builtin_prompt_resources` — **bắt buộc** `builtin_prompts.id` và `builtin_resources.id` tồn tại trước (FK thật cả hai chiều)
+12. `sandbox_leases` (chưa có `test_session_id`, để NULL)
+13. `test_sessions` — **bắt buộc** `groups.id` tồn tại trước (FK thật `group_id`); `sandbox_lease_id` có thể trỏ tới lease vừa tạo ở bước 12, `builtin_prompt_id` trỏ tới skill tương ứng ở bước 9 (đồng thời set `skill_name` là snapshot tên)
+14. Cập nhật `sandbox_leases.test_session_id` nếu cần liên kết ngược (FK thật, `SET NULL`)
 
 `activities` không có FK, có thể insert bất kỳ lúc nào.

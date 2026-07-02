@@ -123,7 +123,7 @@ export interface BearerKey {
   kind?: BearerKeyKind; // Defaults to 'system' for keys created before user-level keys existed
   owner?: string; // Required for user-level keys
   accessType: BearerKeyAccessType; // Access scope type
-  allowedGroups?: string[]; // Allowed group IDs/names when accessType === 'groups'
+  allowedGroups?: string[]; // Allowed group IDs when accessType === 'groups'
 }
 
 // Represents the settings for MCP servers
@@ -592,6 +592,7 @@ export interface ITestSession {
   id: string;
   modelId: string;
   skillName: string;
+  builtinPromptId?: string;
   groupId: string;
   arguments?: Record<string, string>;
   sandboxLeaseId?: string;

@@ -161,6 +161,10 @@ export interface TestSession {
   id: string;
   modelId: string;
   skillName: string;
+  // Live FK to the builtin prompt (skill) run — undefined if the session predates this
+  // field, or if the skill was later deleted (SET NULL). skillName above is unaffected,
+  // it's a name snapshot taken at creation time.
+  builtinPromptId?: string;
   groupId: string;
   arguments?: Record<string, string>;
   sandboxLeaseId?: string;

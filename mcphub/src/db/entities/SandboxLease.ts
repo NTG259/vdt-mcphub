@@ -5,7 +5,10 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   Index,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { TestSession } from './TestSession.js';
 
 @Entity({ name: 'sandbox_leases' })
 @Index(['status'])
@@ -25,6 +28,10 @@ export class SandboxLease {
 
   @Column({ type: 'uuid', nullable: true, name: 'test_session_id' })
   testSessionId?: string;
+
+  @ManyToOne(() => TestSession, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'test_session_id' })
+  testSession?: TestSession;
 
   @Column({ type: 'timestamp', nullable: true, name: 'leased_at' })
   leasedAt?: Date;

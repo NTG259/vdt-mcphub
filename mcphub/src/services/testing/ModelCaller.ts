@@ -13,7 +13,7 @@ export interface ModelResponse {
 }
 
 export interface ModelMessage {
-  role: 'user' | 'assistant' | 'tool';
+  role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
   toolName?: string;
 }

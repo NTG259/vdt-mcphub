@@ -123,7 +123,10 @@ export async function createTestSession(req: Request, res: Response): Promise<vo
   }
 
   try {
-    const session = await getSessionService().create({ modelId, skillName, groupId, arguments: args, notes });
+    const session = await getSessionService().create(
+      { modelId, skillName, groupId, arguments: args, notes },
+      skill.id,
+    );
     getSessionService().run(session.id).catch(() => {});
     const response: ApiResponse<ITestSession> = { success: true, data: session };
     res.status(201).json(response);

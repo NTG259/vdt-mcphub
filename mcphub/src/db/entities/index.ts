@@ -5,8 +5,10 @@ import GroupServer from './GroupServer.js';
 import SystemConfig from './SystemConfig.js';
 import UserConfig from './UserConfig.js';
 import BearerKey from './BearerKey.js';
+import BearerKeyGroup from './BearerKeyGroup.js';
 import Activity from './Activity.js';
 import BuiltinPrompt from './BuiltinPrompt.js';
+import BuiltinPromptResource from './BuiltinPromptResource.js';
 import BuiltinResource from './BuiltinResource.js';
 import SandboxLease from './SandboxLease.js';
 import TestSession from './TestSession.js';
@@ -20,8 +22,10 @@ export default [
   SystemConfig,
   UserConfig,
   BearerKey,
+  BearerKeyGroup,
   Activity,
   BuiltinPrompt,
+  BuiltinPromptResource,
   BuiltinResource,
   SandboxLease,
   TestSession,
@@ -36,8 +40,10 @@ export {
   SystemConfig,
   UserConfig,
   BearerKey,
+  BearerKeyGroup,
   Activity,
   BuiltinPrompt,
+  BuiltinPromptResource,
   BuiltinResource,
   SandboxLease,
   TestSession,

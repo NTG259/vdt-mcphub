@@ -259,7 +259,7 @@ const ServerForm = ({
             value={formData.name}
             onChange={handleInputChange}
             className="w-full py-2 px-3 form-input"
-            placeholder="e.g.: time-mcp"
+            placeholder="Unique server id, e.g. time-tools"
             required
           />
         </div>
@@ -427,7 +427,7 @@ const ServerForm = ({
                     }))
                   }
                   className="w-full py-2 px-3 form-input"
-                  placeholder="e.g.: https://api.example.com/openapi.json"
+                  placeholder="Public OpenAPI JSON/YAML URL, e.g. https://api.example.com/openapi.json"
                   required={serverType === 'openapi' && formData.openapi?.inputMode === 'url'}
                 />
               </div>
@@ -527,7 +527,7 @@ const ServerForm = ({
                         }))
                       }
                       className="w-full border rounded px-2 py-1 text-sm form-input focus:outline-none"
-                      placeholder="Authorization"
+                      placeholder="Header, query, or cookie name, e.g. Authorization"
                     />
                   </div>
                   <div>
@@ -571,7 +571,7 @@ const ServerForm = ({
                         }))
                       }
                       className="w-full border rounded px-2 py-1 text-sm focus:outline-none form-input"
-                      placeholder="your-api-key"
+                      placeholder="API key value sent to the upstream API"
                     />
                   </div>
                 </div>
@@ -628,8 +628,8 @@ const ServerForm = ({
                       className="w-full border rounded px-2 py-1 text-sm focus:outline-none form-input"
                       placeholder={
                         formData.openapi?.httpScheme === 'basic'
-                          ? 'base64-encoded-credentials'
-                          : 'bearer-token'
+                          ? 'Base64 user:password credentials'
+                          : 'Bearer token value without the Bearer prefix'
                       }
                     />
                   </div>
@@ -662,7 +662,7 @@ const ServerForm = ({
                         }))
                       }
                       className="w-full border rounded px-2 py-1 text-sm focus:outline-none form-input"
-                      placeholder="https://example.com/oauth/token"
+                      placeholder="OAuth token endpoint, e.g. https://example.com/oauth/token"
                     />
                   </div>
                   <div>
@@ -683,7 +683,7 @@ const ServerForm = ({
                         }))
                       }
                       className="w-full border rounded px-2 py-1 text-sm focus:outline-none form-input"
-                      placeholder="client-id"
+                      placeholder="OAuth client id issued by the API provider"
                     />
                   </div>
                   <div>
@@ -704,7 +704,7 @@ const ServerForm = ({
                         }))
                       }
                       className="w-full border rounded px-2 py-1 text-sm focus:outline-none form-input"
-                      placeholder="client-secret"
+                      placeholder="OAuth client secret issued by the API provider"
                     />
                   </div>
                   <div>
@@ -725,7 +725,7 @@ const ServerForm = ({
                         }))
                       }
                       className="w-full border rounded px-2 py-1 text-sm focus:outline-none form-input"
-                      placeholder="access-token"
+                      placeholder="Optional existing OAuth access token"
                     />
                   </div>
                 </div>
@@ -757,7 +757,7 @@ const ServerForm = ({
                         }))
                       }
                       className="w-full border rounded px-2 py-1 text-sm focus:outline-none form-input"
-                      placeholder="https://example.com/.well-known/openid_configuration"
+                      placeholder="OIDC discovery URL, e.g. https://example.com/.well-known/openid-configuration"
                     />
                   </div>
                   <div>
@@ -778,7 +778,7 @@ const ServerForm = ({
                         }))
                       }
                       className="w-full border rounded px-2 py-1 text-sm focus:outline-none form-input"
-                      placeholder="id-token"
+                      placeholder="Optional existing OpenID Connect ID token"
                     />
                   </div>
                 </div>
@@ -804,7 +804,7 @@ const ServerForm = ({
                   }))
                 }
                 className="w-full py-2 px-3 form-input"
-                placeholder="Authorization, X-API-Key, X-Custom-Header"
+                placeholder="Incoming header names to forward, e.g. Authorization, X-Request-ID"
               />
               <p className="text-xs text-gray-500 mt-1">
                 {t('server.openapi.passthroughHeadersHelp')}
@@ -832,7 +832,7 @@ const ServerForm = ({
                       value={headerVar.key}
                       onChange={(e) => handleHeaderVarChange(index, 'key', e.target.value)}
                       className="w-1/2 py-2 px-3 form-input"
-                      placeholder="Authorization"
+                      placeholder="Header name, e.g. Authorization"
                     />
                     <span className="flex items-center">:</span>
                     <input
@@ -840,7 +840,7 @@ const ServerForm = ({
                       value={headerVar.value}
                       onChange={(e) => handleHeaderVarChange(index, 'value', e.target.value)}
                       className="w-1/2 py-2 px-3 form-input"
-                      placeholder="Bearer token..."
+                      placeholder="Header value, e.g. Bearer ${API_TOKEN}"
                     />
                   </div>
                   <button
@@ -869,8 +869,8 @@ const ServerForm = ({
                 className="w-full py-2 px-3 form-input"
                 placeholder={
                   serverType === 'streamable-http'
-                    ? 'e.g.: http://localhost:3000/mcp'
-                    : 'e.g.: http://localhost:3000/sse'
+                    ? 'Streamable HTTP endpoint, e.g. http://localhost:3000/mcp'
+                    : 'SSE endpoint, e.g. http://localhost:3000/sse'
                 }
                 required={serverType === 'sse' || serverType === 'streamable-http'}
               />
@@ -897,7 +897,7 @@ const ServerForm = ({
                       value={headerVar.key}
                       onChange={(e) => handleHeaderVarChange(index, 'key', e.target.value)}
                       className="w-1/2 py-2 px-3 form-input"
-                      placeholder="Authorization"
+                      placeholder="Header name, e.g. Authorization"
                     />
                     <span className="flex items-center">:</span>
                     <input
@@ -905,7 +905,7 @@ const ServerForm = ({
                       value={headerVar.value}
                       onChange={(e) => handleHeaderVarChange(index, 'value', e.target.value)}
                       className="w-1/2 py-2 px-3 form-input"
-                      placeholder="Bearer token..."
+                      placeholder="Header value, e.g. Bearer ${API_TOKEN}"
                     />
                   </div>
                   <button
@@ -933,7 +933,7 @@ const ServerForm = ({
                   }))
                 }
                 className="w-full py-2 px-3 form-input"
-                placeholder="Authorization, X-Custom-User-Id"
+                placeholder="Incoming header names to forward, e.g. Authorization, X-Custom-User-Id"
               />
               <p className="text-xs text-gray-500 mt-1">
                 {t('server.openapi.passthroughHeadersHelp')}
@@ -961,7 +961,7 @@ const ServerForm = ({
                       value={envVar.key}
                       onChange={(e) => handleEnvVarChange(index, 'key', e.target.value)}
                       className="w-1/2 py-2 px-3 form-input"
-                      placeholder={t('server.key')}
+                      placeholder="Environment variable name, e.g. API_KEY"
                     />
                     <span className="flex items-center">:</span>
                     <input
@@ -969,7 +969,7 @@ const ServerForm = ({
                       value={envVar.value}
                       onChange={(e) => handleEnvVarChange(index, 'value', e.target.value)}
                       className="w-1/2 py-2 px-3 form-input"
-                      placeholder={t('server.value')}
+                      placeholder="Value or ${ENV_VAR} reference"
                     />
                   </div>
                   <button
@@ -997,7 +997,7 @@ const ServerForm = ({
                 value={formData.command}
                 onChange={handleInputChange}
                 className="w-full py-2 px-3 form-input"
-                placeholder="e.g.: npx"
+                placeholder="Command executable, e.g. npx"
                 required={serverType === 'stdio'}
               />
             </div>
@@ -1012,7 +1012,7 @@ const ServerForm = ({
                 value={formData.arguments}
                 onChange={(e) => handleArgsChange(e.target.value)}
                 className="w-full py-2 px-3 form-input"
-                placeholder="e.g.: -y time-mcp"
+                placeholder="Arguments separated by spaces, e.g. -y @acme/time-server"
                 required={serverType === 'stdio'}
               />
             </div>
@@ -1038,7 +1038,7 @@ const ServerForm = ({
                       value={envVar.key}
                       onChange={(e) => handleEnvVarChange(index, 'key', e.target.value)}
                       className="w-1/2 py-2 px-3 form-input"
-                      placeholder={t('server.key')}
+                      placeholder="Environment variable name, e.g. API_KEY"
                     />
                     <span className="flex items-center">:</span>
                     <input
@@ -1046,7 +1046,7 @@ const ServerForm = ({
                       value={envVar.value}
                       onChange={(e) => handleEnvVarChange(index, 'value', e.target.value)}
                       className="w-1/2 py-2 px-3 form-input"
-                      placeholder={t('server.value')}
+                      placeholder="Value or ${ENV_VAR} reference"
                     />
                   </div>
                   <button
@@ -1093,7 +1093,7 @@ const ServerForm = ({
                         handleOptionsChange('timeout', parseInt(e.target.value) || 60000)
                       }
                       className="w-full py-2 px-3 form-input"
-                      placeholder="30000"
+                      placeholder="Request timeout in milliseconds, e.g. 60000"
                       min="1000"
                       max="300000"
                     />
@@ -1118,7 +1118,7 @@ const ServerForm = ({
                         )
                       }
                       className="w-full py-2 px-3 form-input"
-                      placeholder="Optional"
+                      placeholder="Optional total timeout in milliseconds"
                       min="1000"
                     />
                     <p className="text-xs text-gray-500 mt-1">
@@ -1214,7 +1214,7 @@ const ServerForm = ({
                       }))
                     }
                     className="w-full py-2 px-3 form-input"
-                    placeholder="60000"
+                    placeholder="Ping interval in milliseconds, e.g. 60000"
                     min="5000"
                     max="300000"
                   />

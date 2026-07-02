@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { Request, Response } from 'express';
 import { ApiResponse, BearerKey, BearerKeyAccessType, BearerKeyKind } from '../types/index.js';
-import { getBearerKeyDao, getUserDao } from '../dao/index.js';
+import { getBearerKeyDao, getGroupDao, getUserDao } from '../dao/index.js';
 
 const VALID_ACCESS_TYPES: BearerKeyAccessType[] = ['all', 'groups'];
 
@@ -25,6 +25,62 @@ const sanitizeKey = (key: BearerKey): BearerKey => ({
 
 const canManageKey = (user: AuthenticatedUser | undefined, key: BearerKey): boolean =>
   Boolean(user?.isAdmin || (user?.id && key.kind === 'user' && key.owner === user.id));
+
+const sameKeyScope = (
+  key: BearerKey,
+  kind: BearerKeyKind,
+  owner: string | undefined,
+): boolean => (key.kind ?? 'system') === kind && (key.owner ?? '') === (owner ?? '');
+
+const hasDuplicateKeyName = async (
+  name: string,
+  kind: BearerKeyKind,
+  owner: string | undefined,
+  excludeId?: string,
+): Promise<boolean> => {
+  const keys = await getBearerKeyDao().findAll();
+  return keys.some(
+    (key) =>
+      key.id !== excludeId &&
+      sameKeyScope(key, kind, owner) &&
+      key.name.trim().toLowerCase() === name.trim().toLowerCase(),
+  );
+};
+
+const resolveAllowedGroupIds = async (
+  allowedGroups: unknown,
+  res: Response,
+): Promise<string[] | null> => {
+  if (!Array.isArray(allowedGroups)) {
+    return [];
+  }
+
+  const groupRefs = Array.from(
+    new Set(
+      allowedGroups
+        .filter((groupRef): groupRef is string => typeof groupRef === 'string')
+        .map((groupRef) => groupRef.trim())
+        .filter(Boolean),
+    ),
+  );
+  const groupDao = getGroupDao();
+  const resolvedIds: string[] = [];
+  const seenIds = new Set<string>();
+
+  for (const groupRef of groupRefs) {
+    const group = (await groupDao.findById(groupRef)) ?? (await groupDao.findByName(groupRef));
+    if (!group) {
+      res.status(400).json({ success: false, message: `Group not found: ${groupRef}` });
+      return null;
+    }
+    if (!seenIds.has(group.id)) {
+      resolvedIds.push(group.id);
+      seenIds.add(group.id);
+    }
+  }
+
+  return resolvedIds;
+};
 
 const validateSystemScope = (
   accessType: BearerKeyAccessType | undefined,
@@ -103,15 +159,28 @@ export const createBearerKey = async (req: Request, res: Response): Promise<void
       return;
     }
 
+    const trimmedName = name.trim();
+    if (await hasDuplicateKeyName(trimmedName, kind, resolvedOwner)) {
+      res.status(409).json({ success: false, message: 'Bearer key name already exists' });
+      return;
+    }
+
+    const resolvedAllowedGroups =
+      kind === 'system' && resolvedAccessType === 'groups'
+        ? await resolveAllowedGroupIds(allowedGroups, res)
+        : [];
+    if (resolvedAllowedGroups === null) {
+      return;
+    }
+
     const key = await getBearerKeyDao().create({
-      name: name.trim(),
+      name: trimmedName,
       token: `mcphub_${randomBytes(32).toString('hex')}`,
       enabled: enabled ?? true,
       kind,
       owner: resolvedOwner,
       accessType: resolvedAccessType ?? 'all',
-      allowedGroups:
-        kind === 'system' && Array.isArray(allowedGroups) ? allowedGroups : [],
+      allowedGroups: resolvedAllowedGroups,
     });
 
     res.status(201).json({
@@ -149,16 +218,34 @@ export const updateBearerKey = async (req: Request, res: Response): Promise<void
     const { name, enabled, accessType, allowedGroups } =
       req.body as Partial<BearerKey>;
     const updates: Partial<BearerKey> = {};
-    if (name !== undefined) updates.name = name;
+    if (name !== undefined) {
+      const trimmedName = name.trim();
+      if (!trimmedName) {
+        res.status(400).json({ success: false, message: 'Key name is required' });
+        return;
+      }
+      if (await hasDuplicateKeyName(trimmedName, existing.kind ?? 'system', existing.owner, id)) {
+        res.status(409).json({ success: false, message: 'Bearer key name already exists' });
+        return;
+      }
+      updates.name = trimmedName;
+    }
     if (enabled !== undefined) updates.enabled = enabled;
 
     if (existing.kind !== 'user' && user?.isAdmin) {
       if (accessType !== undefined) {
         if (!validateSystemScope(accessType, res)) return;
         updates.accessType = accessType;
+        if (accessType === 'all') {
+          updates.allowedGroups = [];
+        }
       }
       if (allowedGroups !== undefined) {
-        updates.allowedGroups = Array.isArray(allowedGroups) ? allowedGroups : [];
+        const resolvedAllowedGroups = await resolveAllowedGroupIds(allowedGroups, res);
+        if (resolvedAllowedGroups === null) {
+          return;
+        }
+        updates.allowedGroups = resolvedAllowedGroups;
       }
     }
 

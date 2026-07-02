@@ -21,7 +21,7 @@ export class BearerKeyDaoDbImpl implements BearerKeyDao {
       kind: entity.kind ?? 'system',
       owner: entity.owner,
       accessType: entity.accessType,
-      allowedGroups: entity.allowedGroups ?? [],
+      allowedGroups: entity.groupLinks?.map((link) => link.groupId) ?? [],
     };
   }
 
@@ -59,8 +59,8 @@ export class BearerKeyDaoDbImpl implements BearerKeyDao {
       owner: data.owner,
       accessType: data.accessType,
       allowedGroups: data.allowedGroups ?? [],
-    } as any);
-    return this.toModel(entity as any);
+    });
+    return this.toModel(entity);
   }
 
   async update(
@@ -75,8 +75,8 @@ export class BearerKeyDaoDbImpl implements BearerKeyDao {
       owner: data.owner,
       accessType: data.accessType,
       allowedGroups: data.allowedGroups,
-    } as any);
-    return entity ? this.toModel(entity as any) : null;
+    });
+    return entity ? this.toModel(entity) : null;
   }
 
   async delete(id: string): Promise<boolean> {

@@ -274,14 +274,9 @@ const DashboardPage: React.FC = () => {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           <EndpointCopy label="ALL" url={`${baseUrl}/mcp`} />
-          <EndpointCopy label="SMART" url={`${baseUrl}/mcp/$smart`} />
           {groups.slice(0, 2).map((g) => (
             <EndpointCopy key={g.id} label="GROUP" url={`${baseUrl}/mcp/${g.name}`} />
           ))}
-          {/* Pad with first server endpoint if there's space */}
-          {groups.length < 2 && allServers[0] && (
-            <EndpointCopy label="SERVER" url={`${baseUrl}/mcp/${allServers[0].name}`} />
-          )}
         </div>
       </div>
     </div>

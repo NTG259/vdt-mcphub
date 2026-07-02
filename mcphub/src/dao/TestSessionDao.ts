@@ -24,6 +24,7 @@ export class TestSessionDaoDbImpl implements TestSessionDao {
       id: entity.id,
       modelId: entity.modelId,
       skillName: entity.skillName,
+      builtinPromptId: entity.builtinPromptId,
       groupId: entity.groupId,
       sandboxLeaseId: entity.sandboxLeaseId,
       sandboxProvider: entity.sandboxProvider as ITestSession['sandboxProvider'],
@@ -55,6 +56,7 @@ export class TestSessionDaoDbImpl implements TestSessionDao {
     const entity = await this.repository.create({
       modelId: data.modelId,
       skillName: data.skillName,
+      builtinPromptId: data.builtinPromptId,
       groupId: data.groupId,
       sandboxLeaseId: data.sandboxLeaseId,
       sandboxProvider: data.sandboxProvider,

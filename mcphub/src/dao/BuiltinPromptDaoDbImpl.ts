@@ -27,16 +27,17 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       arguments: entity.arguments,
       enabled: entity.enabled,
       type: entity.type as BuiltinPromptModel['type'],
-      resources: entity.resources?.map((r) => r.uri),
+      resources: entity.resourceLinks?.map((link) => link.resource?.uri).filter((uri): uri is string => !!uri),
       tags: entity.tags,
     };
   }
 
-  private async resolveResourceEntities(uris?: string[]): Promise<BuiltinResource[]> {
+  private async resolveResourceIds(uris?: string[]): Promise<string[]> {
     if (!uris || uris.length === 0) return [];
-    return await getAppDataSource()
+    const resources = await getAppDataSource()
       .getRepository(BuiltinResource)
       .findBy({ uri: In(uris) });
+    return resources.map((r) => r.id);
   }
 
   async findAll(): Promise<BuiltinPromptModel[]> {
@@ -65,7 +66,7 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       throw new Error(`Builtin prompt with name '${data.name}' already exists`);
     }
 
-    const resourceEntities = await this.resolveResourceEntities(data.resources);
+    const resourceIds = await this.resolveResourceIds(data.resources);
 
     const entity = await this.repository.create({
       name: data.name,
@@ -75,7 +76,7 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       arguments: data.arguments,
       enabled: data.enabled !== undefined ? data.enabled : true,
       type: data.type,
-      resources: resourceEntities,
+      resourceIds,
       tags: data.tags,
     } as any);
 
@@ -102,7 +103,7 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
     }
 
     if (data.resources !== undefined) {
-      updatePayload['resources'] = await this.resolveResourceEntities(data.resources ?? []);
+      updatePayload['resourceIds'] = await this.resolveResourceIds(data.resources ?? []);
     }
 
     const updated = await this.repository.update(id, updatePayload as any);
