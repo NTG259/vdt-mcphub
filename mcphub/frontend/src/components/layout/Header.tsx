@@ -21,7 +21,6 @@ const useCrumbs = (): string[] => {
     if (path === '/') return [root, t('nav.dashboard')];
     if (path.startsWith('/servers')) return [root, t('nav.servers')];
     if (path.startsWith('/groups')) return [root, t('nav.groups')];
-    if (path.startsWith('/prompts')) return [root, t('nav.prompts')];
     if (path.startsWith('/resources')) return [root, t('nav.resources')];
     if (path.startsWith('/users')) return [root, t('nav.users')];
     if (path.startsWith('/logs')) return [root, t('nav.logs')];

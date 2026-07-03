@@ -316,7 +316,6 @@
     "dashboard": "Dashboard",
     "servers": "Servers",
     "groups": "Groups",
-    "prompts": "Prompts",
     "skills": "Skills",
     "resources": "Resources",
     "users": "Users",
@@ -347,9 +346,6 @@
     },
     "groups": {
       "title": "Group Management"
-    },
-    "prompts": {
-      "title": "Built-in Prompts"
     },
     "skills": {
       "title": "Skills"

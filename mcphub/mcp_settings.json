@@ -1,30 +1,4 @@
 {
-  "mcpServers": {
-    "playwright": {
-      "command": "npx",
-      "args": [
-        "@playwright/mcp@latest",
-        "--headless"
-      ]
-    },
-    "fetch": {
-      "command": "uvx",
-      "args": [
-        "mcp-server-fetch"
-      ]
-    },
-    "slack": {
-      "command": "npx",
-      "args": [
-        "-y",
-        "@modelcontextprotocol/server-slack"
-      ],
-      "env": {
-        "SLACK_BOT_TOKEN": "your-bot-token",
-        "SLACK_TEAM_ID": "your-team-id"
-      }
-    }
-  },
   "users": [
     {
       "username": "admin",
@@ -56,15 +30,5 @@
   },
   "bearerKeys": [],
   "prompts": [],
-  "resources": [],
-  "sandboxLeases": [
-    {
-      "id": "lease-01",
-      "provider": "lxd",
-      "containerName": "mcphub-sandbox-01",
-      "status": "available",
-      "updatedAt": "2026-06-27T04:06:53.294Z",
-      "lastResetAt": "2026-06-27T04:06:53.294Z"
-    }
-  ]
+  "resources": []
 }

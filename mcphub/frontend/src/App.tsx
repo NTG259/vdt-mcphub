@@ -17,7 +17,6 @@ const UsersPage = lazy(() => import('./pages/UsersPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const LogsPage = lazy(() => import('./pages/LogsPage'));
 const ActivityPage = lazy(() => import('./pages/ActivityPage'));
-const PromptsPage = lazy(() => import('./pages/PromptsPage'));
 const SkillsPage = lazy(() => import('./pages/SkillsPage'));
 const ResourcesPage = lazy(() => import('./pages/ResourcesPage'));
 const TestingPage = lazy(() => import('./pages/TestingPage'));
@@ -51,7 +50,6 @@ function App() {
                       <Route path="/" element={<DashboardPage />} />
                       <Route path="/servers" element={<ServersPage />} />
                       <Route path="/groups" element={<GroupsPage />} />
-                      <Route path="/prompts" element={<PromptsPage />} />
                       <Route path="/skills" element={<SkillsPage />} />
                       <Route path="/resources" element={<ResourcesPage />} />
                       <Route path="/testing" element={<TestingPage />} />

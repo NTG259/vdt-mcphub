@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { posix as pathPosix } from 'node:path';
 import { SandboxProvider } from './SandboxProvider.js';
 import { SandboxLeaseDao } from '../../dao/SandboxLeaseDao.js';
+import { buildCommand, lxc, LXD_BASE_INSTANCE, LXD_BASE_SNAPSHOT } from './lxdCli.js';
 import {
   AcquireSandboxInput,
   ExecCommandInput,
@@ -9,51 +10,9 @@ import {
   ISandboxLease,
 } from '../../types/index.js';
 
-const LXD_PROJECT = process.env.LXD_PROJECT ?? 'mcphub-sandbox';
-const LXD_BASE_INSTANCE = process.env.LXD_BASE_INSTANCE ?? 'mcphub-base';
-const LXD_BASE_SNAPSHOT = process.env.LXD_BASE_SNAPSHOT ?? 'clean';
 const DEFAULT_TIMEOUT_MS = Number(process.env.SANDBOX_DEFAULT_TIMEOUT_SEC ?? 120) * 1000;
 const MAX_OUTPUT_BYTES = Number(process.env.SANDBOX_MAX_OUTPUT_BYTES ?? 1048576);
 const WORKSPACE_ROOT = '/workspace';
-
-// SSH config — set these env vars khi backend chạy trên Windows, LXD trên Linux riêng
-const SSH_HOST = process.env.LXD_SSH_HOST ?? '';
-const SSH_USER = process.env.LXD_SSH_USER ?? 'ubuntu';
-const SSH_KEY_PATH = process.env.LXD_SSH_KEY_PATH ?? '';
-const SSH_PORT = process.env.LXD_SSH_PORT ?? '22';
-
-// Khi SSH_HOST có giá trị: gọi lệnh qua SSH
-// Khi không có: gọi lxc trực tiếp (backend và LXD cùng máy Linux)
-function buildCommand(lxcArgs: string[]): { cmd: string; args: string[] } {
-  const lxcCmd = ['lxc', '--project', LXD_PROJECT, ...lxcArgs];
-
-  if (SSH_HOST) {
-    const sshArgs: string[] = [
-      '-o', 'StrictHostKeyChecking=no',
-      '-o', 'BatchMode=yes',
-      '-p', SSH_PORT,
-    ];
-    if (SSH_KEY_PATH) sshArgs.push('-i', SSH_KEY_PATH);
-    sshArgs.push(`${SSH_USER}@${SSH_HOST}`);
-    sshArgs.push(...lxcCmd);
-    return { cmd: 'ssh', args: sshArgs };
-  }
-
-  return { cmd: lxcCmd[0], args: lxcCmd.slice(1) };
-}
-
-function lxc(...args: string[]): Promise<{ stdout: string; stderr: string; code: number }> {
-  return new Promise((resolve) => {
-    const { cmd, args: cmdArgs } = buildCommand(args);
-    const proc = spawn(cmd, cmdArgs);
-    let stdout = '';
-    let stderr = '';
-    proc.stdout.on('data', (d: Buffer) => (stdout += d.toString()));
-    proc.stderr.on('data', (d: Buffer) => (stderr += d.toString()));
-    proc.on('error', (err) => resolve({ stdout, stderr: String(err), code: 1 }));
-    proc.on('close', (code) => resolve({ stdout, stderr, code: code ?? 1 }));
-  });
-}
 
 function isWorkspacePath(path: string): boolean {
   if (!path.startsWith('/')) return false;
@@ -99,7 +58,9 @@ export class LxdSandboxProvider implements SandboxProvider {
       const { cmd, args } = buildCommand([
         'exec', lease.containerName, '--', input.command, ...(input.args ?? []),
       ]);
-      const proc = spawn(cmd, args);
+      // stdin: 'ignore' — không đọc stdin ở đây, và để pipe mặc định mở sẽ khiến
+      // ssh chờ vô thời hạn để đóng channel dù lệnh remote đã chạy xong.
+      const proc = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
       let stdout = '';
       let stderr = '';
       let timedOut = false;
@@ -199,7 +160,7 @@ export class LxdSandboxProvider implements SandboxProvider {
     const stop = await lxc('stop', lease.containerName, '--force');
     if (stop.code !== 0) throw new Error(`Failed to stop container: ${stop.stderr}`);
 
-    const restore = await lxc('restore', lease.containerName, LXD_BASE_SNAPSHOT);
+    const restore = await lxc('restore', lease.containerName, LXD_BASE_SNAPSHOT());
     if (restore.code !== 0) throw new Error(`Failed to restore snapshot: ${restore.stderr}`);
 
     const start = await lxc('start', lease.containerName);
@@ -207,7 +168,7 @@ export class LxdSandboxProvider implements SandboxProvider {
   }
 
   async provisionContainer(containerName: string): Promise<ISandboxLease> {
-    const copy = await lxc('copy', `${LXD_BASE_INSTANCE}/${LXD_BASE_SNAPSHOT}`, containerName);
+    const copy = await lxc('copy', `${LXD_BASE_INSTANCE()}/${LXD_BASE_SNAPSHOT()}`, containerName);
     if (copy.code !== 0) throw new Error(`Failed to copy base container: ${copy.stderr}`);
 
     const start = await lxc('start', containerName);
@@ -217,7 +178,7 @@ export class LxdSandboxProvider implements SandboxProvider {
     const stop = await lxc('stop', containerName);
     if (stop.code !== 0) throw new Error(`Failed to stop container before snapshot: ${stop.stderr}`);
 
-    const snap = await lxc('snapshot', containerName, LXD_BASE_SNAPSHOT);
+    const snap = await lxc('snapshot', containerName, LXD_BASE_SNAPSHOT());
     if (snap.code !== 0) throw new Error(`Failed to create snapshot on container: ${snap.stderr}`);
 
     const restart = await lxc('start', containerName);

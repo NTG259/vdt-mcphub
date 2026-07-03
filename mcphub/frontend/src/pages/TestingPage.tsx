@@ -25,52 +25,6 @@ import {
   Unlink,
 } from 'lucide-react';
 
-// ─── Mock Skills (backend not implemented yet) ──────────────
-
-const MOCK_SKILLS: BuiltinPrompt[] = [
-  {
-    id: 'skill-001',
-    name: 'deploy-service',
-    title: 'Deploy Service',
-    description: 'Deploy a service to the specified environment with safety checks',
-    template: 'Ban la DevOps agent. Deploy {{service}} len {{env}}.\nTruoc khi thuc thi, doc resource://agent/deploy-rules.\nChi su dung tools trong group devops-tools.',
-    type: 'skill',
-    resources: ['resource://agent/deploy-rules', 'resource://agent/execution-environment'],
-    tags: ['devops', 'dangerous'],
-    enabled: true,
-    arguments: [
-      { name: 'service', description: 'Service name to deploy', required: true },
-      { name: 'env', description: 'Target environment (staging/production)', required: true },
-    ],
-  },
-  {
-    id: 'skill-002',
-    name: 'code-review',
-    title: 'Code Review',
-    description: 'Review recent code changes, run lint and tests before concluding',
-    template: 'Review code thay doi gan nhat. Chay lint va test truoc khi ket luan.',
-    type: 'skill',
-    resources: [],
-    tags: ['development'],
-    enabled: true,
-    arguments: [],
-  },
-  {
-    id: 'skill-003',
-    name: 'db-cleanup',
-    title: 'Database Cleanup',
-    description: 'Clean up data older than a specified number of days with safety constraints',
-    template: 'Don dep data cu hon {{days}} ngay.\nBAT BUOC doc resource://agent/dangerous-ops truoc khi thuc thi.',
-    type: 'skill',
-    resources: ['resource://agent/dangerous-ops', 'resource://agent/execution-environment'],
-    tags: ['database', 'dangerous'],
-    enabled: true,
-    arguments: [
-      { name: 'days', description: 'Delete data older than this many days', required: true },
-    ],
-  },
-];
-
 // ─── Helpers ─────────────────────────────────────────────────
 
 function fmtDate(iso: string): string {
@@ -275,11 +229,10 @@ const TestingPage: React.FC = () => {
   const { resources } = useBuiltinResourceData();
   const { groups, loading: groupsLoading } = useGroupData();
 
-  const backendSkills = useMemo(
+  const skillOptions = useMemo(
     () => prompts.filter((p) => p.type === 'skill' && p.enabled !== false),
     [prompts],
   );
-  const skillOptions = backendSkills.length > 0 ? backendSkills : MOCK_SKILLS;
 
   // ── Model catalog
   const [models, setModels] = useState<TestModelOption[]>([]);
@@ -293,7 +246,7 @@ const TestingPage: React.FC = () => {
   }, []);
 
   // ── Input state (restored from sessionStorage on mount)
-  const [selectedSkill, setSelectedSkill] = useState(initialSkillName || persisted.selectedSkill || 'deploy-service');
+  const [selectedSkill, setSelectedSkill] = useState(initialSkillName || persisted.selectedSkill || '');
   const [selectedModelId, setSelectedModelId] = useState(persisted.selectedModelId || '');
   const [selectedGroupId, setSelectedGroupId] = useState(persisted.selectedGroupId || '');
   const [resourcesOpen, setResourcesOpen] = useState(false);
@@ -314,16 +267,16 @@ const TestingPage: React.FC = () => {
       .finally(() => setSandboxRefreshing(false));
   };
 
-  // Auto-poll every 8s when pool has active/broken leases
+  // Always keep polling so the panel never goes stale; poll faster while
+  // leases are active/broken/resetting, slower while the pool is fully idle.
   useEffect(() => {
     refreshSandboxPool();
-    const needsPoll = () =>
+    const isActive =
       sandboxPool === null ||
       sandboxPool.broken > 0 ||
       sandboxPool.resetting > 0 ||
       sandboxPool.leased > 0;
-    if (!needsPoll()) return;
-    const timer = setInterval(refreshSandboxPool, 8000);
+    const timer = setInterval(refreshSandboxPool, isActive ? 8000 : 30000);
     return () => clearInterval(timer);
   }, [sandboxPool?.broken, sandboxPool?.resetting, sandboxPool?.leased]);
 
