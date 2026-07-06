@@ -9,19 +9,15 @@ export const MODEL_CATALOG: TestModelOption[] = [
     enabled: true,
   },
   {
-    id: 'ollama-qwen3-8b-instruct-q4-k-m',
-    label: 'Qwen3-8B',
-    provider: 'ollama',
-    model: 'qcwind/qwen3-8b-instruct-Q4-K-M:latest',
-    digest: '500a1f067a9f',
-    enabled: true,
-  },
-  {
-    id: 'ollama-gemma4',
-    label: 'Gemma 4',
-    provider: 'ollama',
-    model: 'gemma4:latest',
-    enabled: true,
+    id: 'opencode',
+    label: 'OpenCode Agent',
+    provider: 'opencode',
+    model: 'opencode',
+    // Disabled pending investigation: opencode has been observed operating
+    // against the real MCPHub repo directory instead of the isolated
+    // per-run temp project dir (OpencodeAgentProvider.ts), which is a real
+    // safety risk for a test agent. Re-enable once root-caused.
+    enabled: false,
   },
 ];
 

@@ -874,6 +874,9 @@ export const handleMcpPostRequest = async (req: Request, res: Response): Promise
     requestContextService.setHostedAuthContext(
       bearerAuthResult.hostedAuth || transportInfo?.hostedAuth,
     );
+    const sandboxLeaseId =
+      typeof req.query?.sandboxLeaseId === 'string' ? req.query.sandboxLeaseId.trim() : undefined;
+    requestContextService.setSandboxLeaseContext(sandboxLeaseId || undefined);
 
     try {
       await transport.handleRequest(req, res, req.body);

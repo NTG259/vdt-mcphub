@@ -127,7 +127,7 @@ export interface BuiltinResource {
 export interface TestModelOption {
   id: string;
   label: string;
-  provider: 'ollama';
+  provider: 'ollama' | 'goose' | 'opencode';
   model: string;
   digest?: string;
   enabled: boolean;
@@ -171,6 +171,7 @@ export interface TestSession {
   builtinPromptId?: string;
   groupId: string;
   arguments?: Record<string, string>;
+  sandboxEnabled?: boolean;
   sandboxLeaseId?: string;
   sandboxProvider?: string;
   status: TestSessionStatus;

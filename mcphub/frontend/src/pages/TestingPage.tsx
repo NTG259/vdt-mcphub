@@ -204,10 +204,9 @@ function logLineColor(line: string): string {
   if (line.startsWith('[tool] error')) return 'oklch(0.55 0.2 25)';
   if (line.startsWith('[tool] ok')) return 'oklch(0.45 0.18 145)';
   if (line.startsWith('[sandbox]')) return 'oklch(0.55 0.15 60)';
-  if (line.startsWith('[model]')) return 'oklch(0.55 0.18 300)';
   if (line.startsWith('[resource]')) return 'oklch(0.55 0.15 60)';
   if (line.startsWith('[cancelled]')) return 'var(--hub-ink-3)';
-  if (line.startsWith('[goose]')) return 'oklch(0.55 0.18 250)';
+  if (line.startsWith('[agent:')) return 'oklch(0.55 0.18 250)';
   return 'var(--hub-ink-2)';
 }
 
@@ -249,6 +248,7 @@ const TestingPage: React.FC = () => {
   const [selectedSkill, setSelectedSkill] = useState(initialSkillName || persisted.selectedSkill || '');
   const [selectedModelId, setSelectedModelId] = useState(persisted.selectedModelId || '');
   const [selectedGroupId, setSelectedGroupId] = useState(persisted.selectedGroupId || '');
+  const [sandboxEnabled, setSandboxEnabled] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const [selectedResource, setSelectedResource] = useState<BuiltinResource | null>(null);
 
@@ -398,7 +398,7 @@ const TestingPage: React.FC = () => {
   const handleRun = async () => {
     if (!selectedSkill || !selectedModelId || !selectedGroupId) return;
     try {
-      const session = await createTestSession({ modelId: selectedModelId, skillName: selectedSkill, groupId: selectedGroupId });
+      const session = await createTestSession({ modelId: selectedModelId, skillName: selectedSkill, groupId: selectedGroupId, sandboxEnabled });
       setSessions((prev) => [session, ...prev]);
       setActiveSessionId(session.id);
       // Poll while queued or running
@@ -543,6 +543,16 @@ const TestingPage: React.FC = () => {
                   </select>
                 </div>
               </div>
+
+              <label className="flex items-center gap-1.5 cursor-pointer" style={{ fontSize: 11.5, color: 'var(--hub-ink-2)' }}>
+                <input
+                  type="checkbox"
+                  checked={sandboxEnabled}
+                  onChange={(e) => setSandboxEnabled(e.target.checked)}
+                  className="rounded"
+                />
+                Chạy trong Sandbox
+              </label>
 
               {(skill || selectedGroup?.description) && (
                 <div className="flex flex-wrap gap-x-3 gap-y-1" style={{ fontSize: 10.5, color: 'var(--hub-ink-3)' }}>

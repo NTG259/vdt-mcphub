@@ -1,13 +1,13 @@
 import {
   parseGooseToolCallLine,
   parseGooseToolNameLine,
-} from '../../../src/services/testing/GooseCaller.js';
+} from '../../../../src/services/testing/agents/GooseAgentProvider.js';
 
-describe('GooseCaller log parsing', () => {
+describe('GooseAgentProvider log parsing', () => {
   it('extracts the tool name from Goose marker lines', () => {
     expect(
       parseGooseToolCallLine(
-        '  \u25b8 system-server-system_stats localhost_3000_mcp_fcbea337-7aee-42d2-bbbb-f7d122fccebc',
+        '  ▸ system-server-system_stats localhost_3000_mcp_fcbea337-7aee-42d2-bbbb-f7d122fccebc',
       ),
     ).toBe('system-server-system_stats');
   });
@@ -35,6 +35,6 @@ describe('GooseCaller log parsing', () => {
 
   it('ignores non-tool Goose log lines', () => {
     expect(parseGooseToolCallLine('Server status: unknown')).toBeNull();
-    expect(parseGooseToolCallLine('\u2500'.repeat(40))).toBeNull();
+    expect(parseGooseToolCallLine('─'.repeat(40))).toBeNull();
   });
 });

@@ -541,7 +541,7 @@ export interface ServerCost {
 export interface TestModelOption {
   id: string;
   label: string;
-  provider: 'ollama' | 'goose';
+  provider: 'ollama' | 'goose' | 'opencode';
   model: string;
   digest?: string;
   enabled: boolean;
@@ -593,6 +593,7 @@ export interface ITestSession {
   builtinPromptId?: string;
   groupId: string;
   arguments?: Record<string, string>;
+  sandboxEnabled?: boolean;
   sandboxLeaseId?: string;
   sandboxProvider?: SandboxProvider;
   status: TestSessionStatus;
@@ -632,4 +633,5 @@ export interface CreateTestSessionInput {
   groupId: string;
   arguments?: Record<string, string>;
   notes?: string;
+  sandboxEnabled?: boolean;
 }

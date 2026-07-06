@@ -25,6 +25,7 @@ import {
 } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { normalizeHeaders } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { createFetchWithProxy, getProxyConfigFromEnv } from './proxy.js';
+import { SANDBOX_TOOL_NAMES, SANDBOX_TOOL_SCHEMAS, runSandboxTool } from './sandbox/sandboxTools.js';
 import {
   ServerInfo,
   ServerConfig,
@@ -2071,6 +2072,13 @@ export const handleListToolsRequest = async (_: any, extra: any) => {
     }
   }
 
+  // Only present for connections carrying a valid sandbox lease (set solely
+  // for sandboxed test sessions) — never added to normal client traffic.
+  const sandboxLeaseId = RequestContextService.getInstance().getSandboxLeaseContext();
+  if (sandboxLeaseId) {
+    allTools.push(...SANDBOX_TOOL_SCHEMAS);
+  }
+
   return {
     tools: allTools,
   };
@@ -2300,6 +2308,17 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
         toolName: cleanToolName,
         group,
       });
+    }
+
+    // Sandbox-routed tools: only active when this connection carries a valid
+    // sandbox lease (present solely for sandboxed test sessions). Checked
+    // before any real-server resolution so these names can never reach a real
+    // MCP server while a lease is active.
+    if (SANDBOX_TOOL_NAMES.has(request.params.name)) {
+      const sandboxLeaseId = requestContextService.getSandboxLeaseContext();
+      if (sandboxLeaseId) {
+        return runSandboxTool(sandboxLeaseId, request.params.name, request.params.arguments || {});
+      }
     }
 
     // Regular tool handling

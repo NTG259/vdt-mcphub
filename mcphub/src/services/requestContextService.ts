@@ -16,6 +16,7 @@ export interface RequestContext {
   keyId?: string;
   keyName?: string;
   hostedAuth?: HostedAuthContext;
+  sandboxLeaseId?: string;
 }
 
 const normalizeRemoteAddress = (remoteAddress?: string): string | undefined => {
@@ -191,6 +192,18 @@ export class RequestContextService {
   }
 
   /**
+   * Set the sandbox lease id for this connection. Only present when a testing
+   * agent connected with a `?sandboxLeaseId=` query param — never set for
+   * normal client traffic.
+   */
+  public setSandboxLeaseContext(sandboxLeaseId?: string): void {
+    const requestContext = this.getRequestContext();
+    if (requestContext) {
+      requestContext.sandboxLeaseId = sandboxLeaseId;
+    }
+  }
+
+  /**
    * Set username context for activity logging
    */
   public setUsernameContext(username?: string): void {
@@ -216,6 +229,13 @@ export class RequestContextService {
    */
   public getGroupContext(): string | undefined {
     return this.getRequestContext()?.group;
+  }
+
+  /**
+   * Get the sandbox lease id for this connection, if any
+   */
+  public getSandboxLeaseContext(): string | undefined {
+    return this.getRequestContext()?.sandboxLeaseId;
   }
 
   /**

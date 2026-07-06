@@ -45,6 +45,9 @@ export class TestSession {
   @JoinColumn({ name: 'group_id' })
   group?: Group;
 
+  @Column({ type: 'boolean', default: false, name: 'sandbox_enabled' })
+  sandboxEnabled: boolean;
+
   @Column({ type: 'uuid', nullable: true, name: 'sandbox_lease_id' })
   sandboxLeaseId?: string;
 

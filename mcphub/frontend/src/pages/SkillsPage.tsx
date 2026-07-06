@@ -708,15 +708,22 @@ const SkillsPage: React.FC = () => {
                 >
                   <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span
-                          className="font-medium truncate"
+                        <button
+                          type="button"
+                          onClick={() => toggleExpand(skill.id)}
+                          className="font-medium truncate text-left hover:underline"
+                          aria-expanded={isExpanded}
                           style={{
                             fontSize: 13.5,
                             color: enabled ? 'var(--hub-ink)' : 'var(--hub-ink-3)',
+                            background: 'transparent',
+                            border: 0,
+                            padding: 0,
+                            cursor: 'pointer',
                           }}
                         >
                           {skill.title || skill.name}
-                        </span>
+                        </button>
                         <span
                           className="hub-mono"
                           style={{ fontSize: 11, color: 'var(--hub-ink-3)' }}
@@ -822,8 +829,8 @@ const SkillsPage: React.FC = () => {
                         fontSize: 12,
                         color: 'var(--hub-ink-2)',
                         lineHeight: 1.45,
-                        maxHeight: isExpanded ? 180 : 72,
-                        overflow: 'hidden',
+                        maxHeight: isExpanded ? 'none' : 72,
+                        overflow: isExpanded ? 'visible' : 'hidden',
                         whiteSpace: 'pre-wrap',
                         margin: 0,
                       }}
@@ -889,7 +896,7 @@ const SkillsPage: React.FC = () => {
                     style={{ color: 'var(--hub-ink-3)' }}
                     onClick={() => toggleExpand(skill.id)}
                   >
-                    {t('common.view')}
+                    {isExpanded ? t('common.close') : t('common.view')}
                     <ChevronDown
                       size={11}
                       style={{ transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)' }}

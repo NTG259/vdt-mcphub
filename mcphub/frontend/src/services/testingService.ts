@@ -15,6 +15,7 @@ export async function createTestSession(input: {
   groupId: string;
   arguments?: Record<string, string>;
   notes?: string;
+  sandboxEnabled?: boolean;
 }): Promise<TestSession> {
   const response: ApiResponse<TestSession> = await apiPost('/testing/sessions', input);
   if (!response.success || !response.data) {

@@ -102,7 +102,8 @@ export async function getTestModels(req: Request, res: Response): Promise<void> 
 }
 
 export async function createTestSession(req: Request, res: Response): Promise<void> {
-  const { modelId, skillName, groupId, arguments: args, notes } = req.body as CreateTestSessionInput;
+  const { modelId, skillName, groupId, arguments: args, notes, sandboxEnabled } =
+    req.body as CreateTestSessionInput;
 
   if (!modelId || !skillName || !groupId) {
     res.status(400).json({ success: false, error: 'modelId, skillName, and groupId are required' });
@@ -150,7 +151,7 @@ export async function createTestSession(req: Request, res: Response): Promise<vo
 
   try {
     const session = await getSessionService().create(
-      { modelId, skillName, groupId, arguments: args, notes },
+      { modelId, skillName, groupId, arguments: args, notes, sandboxEnabled },
       skill.id,
     );
     getSessionService().run(session.id).catch(() => {});
