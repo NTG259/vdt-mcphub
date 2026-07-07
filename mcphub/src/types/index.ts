@@ -510,7 +510,7 @@ export interface ServerCost {
 export interface TestModelOption {
   id: string;
   label: string;
-  provider: 'ollama' | 'goose' | 'opencode';
+  provider: 'ollama' | 'goose' | 'opencode' | 'claude';
   model: string;
   digest?: string;
   enabled: boolean;

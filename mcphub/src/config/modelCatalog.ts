@@ -19,6 +19,13 @@ export const MODEL_CATALOG: TestModelOption[] = [
     // safety risk for a test agent. Re-enable once root-caused.
     enabled: false,
   },
+  {
+    id: 'claude',
+    label: 'Claude Agent',
+    provider: 'claude',
+    model: 'claude',
+    enabled: true,
+  },
 ];
 
 export function getModelById(id: string): TestModelOption | undefined {

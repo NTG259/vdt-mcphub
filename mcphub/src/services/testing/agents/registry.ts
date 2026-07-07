@@ -1,4 +1,5 @@
 import { AgentProvider } from './AgentProvider.js';
+import { ClaudeAgentProvider } from './ClaudeAgentProvider.js';
 import { GooseAgentProvider } from './GooseAgentProvider.js';
 import { OpencodeAgentProvider } from './OpencodeAgentProvider.js';
 
@@ -8,6 +9,7 @@ import { OpencodeAgentProvider } from './OpencodeAgentProvider.js';
 const providers: Record<string, AgentProvider> = {
   goose: new GooseAgentProvider(),
   opencode: new OpencodeAgentProvider(),
+  claude: new ClaudeAgentProvider(),
 };
 
 export function getAgentProvider(id: string): AgentProvider | undefined {
