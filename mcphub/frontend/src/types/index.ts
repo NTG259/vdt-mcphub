@@ -1,38 +1,6 @@
 // Server status types
 export type ServerStatus = 'connecting' | 'connected' | 'disconnected';
 
-export type ChangelogCategory = 'feature' | 'fix' | 'breaking' | 'security';
-
-export interface ChangelogEntry {
-  product: 'mcphub';
-  version: string;
-  tagName: string;
-  publishedAt: string;
-  url: string;
-  changelogUrl: string;
-  title: string;
-  summary: string;
-  highlights: string[];
-  fixes: string[];
-  breakingChanges: string[];
-  upgradeNotes: string[];
-  categories: ChangelogCategory[];
-  locale: 'en';
-  bodyMarkdown: string;
-  isStructured: boolean;
-}
-
-export interface ChangelogUpdateInfo {
-  latestVersion: string | null;
-  hasUpdate: boolean;
-  entries: ChangelogEntry[];
-  totalUpdateCount: number;
-  changelogUrl: string;
-  allChangelogUrl: string;
-  source: 'mcphub-web' | 'npm-fallback' | 'disabled';
-}
-
-
 // Tool input schema types
 export interface ToolInputSchema {
   type: string;

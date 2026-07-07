@@ -29,37 +29,6 @@ export interface IGroupServerConfig {
   resources?: string[] | 'all'; // Array of specific resource URIs to include, or 'all' for all resources (default: 'all')
 }
 
-export type ChangelogCategory = 'feature' | 'fix' | 'breaking' | 'security';
-
-export interface ChangelogEntry {
-  product: 'mcphub';
-  version: string;
-  tagName: string;
-  publishedAt: string;
-  url: string;
-  changelogUrl: string;
-  title: string;
-  summary: string;
-  highlights: string[];
-  fixes: string[];
-  breakingChanges: string[];
-  upgradeNotes: string[];
-  categories: ChangelogCategory[];
-  locale: 'en';
-  bodyMarkdown: string;
-  isStructured: boolean;
-}
-
-export interface ChangelogUpdateInfo {
-  latestVersion: string | null;
-  hasUpdate: boolean;
-  entries: ChangelogEntry[];
-  totalUpdateCount: number;
-  changelogUrl: string;
-  allChangelogUrl: string;
-  source: 'mcphub-web' | 'npm-fallback' | 'disabled';
-}
-
 // OAuth Provider Configuration for MCP Authorization Server
 export type ToolResultCompressionStrategy = 'auto' | 'json' | 'log' | 'search' | 'diff' | 'text';
 
