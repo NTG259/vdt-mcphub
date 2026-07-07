@@ -124,9 +124,6 @@ importers:
       pgvector:
         specifier: ^0.2.1
         version: 0.2.1
-      redis:
-        specifier: ^5.12.1
-        version: 5.12.1
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -5618,22 +5615,27 @@ snapshots:
   '@redis/bloom@5.12.1(@redis/client@5.12.1)':
     dependencies:
       '@redis/client': 5.12.1
+    optional: true
 
   '@redis/client@5.12.1':
     dependencies:
       cluster-key-slot: 1.1.2
+    optional: true
 
   '@redis/json@5.12.1(@redis/client@5.12.1)':
     dependencies:
       '@redis/client': 5.12.1
+    optional: true
 
   '@redis/search@5.12.1(@redis/client@5.12.1)':
     dependencies:
       '@redis/client': 5.12.1
+    optional: true
 
   '@redis/time-series@5.12.1(@redis/client@5.12.1)':
     dependencies:
       '@redis/client': 5.12.1
+    optional: true
 
   '@rolldown/pluginutils@1.0.0-rc.2': {}
 
@@ -6648,7 +6650,8 @@ snapshots:
 
   clsx@2.1.1: {}
 
-  cluster-key-slot@1.1.2: {}
+  cluster-key-slot@1.1.2:
+    optional: true
 
   co@4.6.0: {}
 
@@ -8542,6 +8545,7 @@ snapshots:
     transitivePeerDependencies:
       - '@node-rs/xxhash'
       - '@opentelemetry/api'
+    optional: true
 
   reflect-metadata@0.2.2: {}
 

@@ -18,13 +18,6 @@ import { IUser, BearerKey } from '../types/index.js';
 import { resolveOAuthUserFromToken } from '../utils/oauthBearer.js';
 import { safeCompare } from '../utils/safeCompare.js';
 import { getBearerAuthHeaderValue, getBearerTokenFromHeaders } from '../utils/bearerAuth.js';
-import {
-  HostedAuthUnavailableError,
-  isHostedApiKey,
-  validateHostedBearer,
-} from './hostedAuthService.js';
-import type { HostedAuthContext } from './hostedAuthService.js';
-import { isHostedModeEnabled } from './hostedMode.js';
 
 export interface SessionContext {
   transport: Transport;
@@ -32,7 +25,6 @@ export interface SessionContext {
   needsInitialization?: boolean;
   keyId?: string;
   keyName?: string;
-  hostedAuth?: HostedAuthContext;
 }
 
 export const transports: {
@@ -116,11 +108,10 @@ type BearerAuthResult =
       user?: IUser;
       keyId?: string;
       keyName?: string;
-      hostedAuth?: HostedAuthContext;
     }
   | {
       valid: false;
-      reason: 'missing' | 'invalid' | 'forbidden' | 'unavailable';
+      reason: 'missing' | 'invalid' | 'forbidden';
     };
 
 /**
@@ -234,48 +225,9 @@ const validateBearerAuth = async (req: Request): Promise<BearerAuthResult> => {
 
   const authHeader = getBearerAuthHeaderValue(req.headers, systemConfig);
   const hasBearerHeader = !!authHeader && authHeader.startsWith('Bearer ');
-  const standardAuthHeader = getBearerAuthHeaderValue(req.headers, null);
-  const hostedAuthHeader =
-    standardAuthHeader && standardAuthHeader.startsWith('Bearer ')
-      ? standardAuthHeader
-      : authHeader;
   const presentedToken = hasBearerHeader
     ? getBearerTokenFromHeaders(req.headers, systemConfig)
     : null;
-
-  if (isHostedModeEnabled()) {
-    const hostedToken =
-      hostedAuthHeader && hostedAuthHeader.startsWith('Bearer ')
-        ? hostedAuthHeader.substring(7).trim()
-        : null;
-
-    if (!hostedToken) {
-      return { valid: false, reason: 'missing' };
-    }
-    if (!isHostedApiKey(hostedToken)) {
-      return { valid: false, reason: 'invalid' };
-    }
-
-    try {
-      const hostedAuth = await validateHostedBearer(hostedToken);
-      if (!hostedAuth) {
-        return { valid: false, reason: 'invalid' };
-      }
-
-      return {
-        valid: true,
-        user: { username: hostedAuth.userId, password: '', isAdmin: true },
-        keyId: hostedAuth.apiKeyId,
-        keyName: hostedAuth.apiKeyPrefix,
-        hostedAuth,
-      };
-    } catch (error) {
-      if (error instanceof HostedAuthUnavailableError) {
-        return { valid: false, reason: 'unavailable' };
-      }
-      throw error;
-    }
-  }
 
   if (!enableBearerAuth) {
     if (!hasBearerHeader) {
@@ -433,21 +385,12 @@ const buildResourceMetadataUrl = (req: Request): string | undefined => {
 const sendBearerAuthError = (
   req: Request,
   res: Response,
-  reason: 'missing' | 'invalid' | 'forbidden' | 'unavailable',
+  reason: 'missing' | 'invalid' | 'forbidden',
 ): void => {
   if (reason === 'forbidden') {
     res.status(403).json({
       error: 'forbidden',
       error_description: 'Bearer key owner does not match the requested user',
-    });
-    return;
-  }
-
-  if (reason === 'unavailable') {
-    res.setHeader('Retry-After', '30');
-    res.status(503).json({
-      error: 'temporarily_unavailable',
-      error_description: 'Hosted control plane is unavailable',
     });
     return;
   }
@@ -540,7 +483,6 @@ export const handleSseConnection = async (req: Request, res: Response): Promise<
     group: group,
     keyId: bearerAuthResult.keyId,
     keyName: bearerAuthResult.keyName,
-    hostedAuth: bearerAuthResult.hostedAuth,
   };
 
   res.on('close', () => {
@@ -613,14 +555,12 @@ export const handleSseMessage = async (req: Request, res: Response): Promise<voi
   const requestContextService = RequestContextService.getInstance();
   const currentKeyId = bearerAuthResult.keyId || keyId;
   const currentKeyName = bearerAuthResult.keyName || keyName;
-  const currentHostedAuth = bearerAuthResult.hostedAuth || transportData.hostedAuth;
 
   await requestContextService.runWithRequestContext(req, async () => {
     // Set bearer key and group context for activity logging (from session or current request)
     requestContextService.setBearerKeyContext(currentKeyId, currentKeyName);
     requestContextService.setGroupContext(group);
     requestContextService.setUsernameContext(username);
-    requestContextService.setHostedAuthContext(currentHostedAuth);
 
     await (transport as SSEServerTransport).handlePostMessage(req, res);
   });
@@ -631,7 +571,6 @@ async function createSessionWithId(
   sessionId: string,
   group: string,
   username?: string,
-  hostedAuth?: HostedAuthContext,
 ): Promise<StreamableHTTPServerTransport> {
   console.log(
     `[SESSION REBUILD] Starting session rebuild for ID: ${sessionId}${username ? ` for user: ${username}` : ''}`,
@@ -647,7 +586,7 @@ async function createSessionWithId(
         `[SESSION REBUILD] onsessioninitialized triggered for ID: ${initializedSessionId}`,
       ); // New log
       if (initializedSessionId === sessionId) {
-        transports[sessionId] = { transport, group, hostedAuth };
+        transports[sessionId] = { transport, group };
         console.log(
           `[SESSION REBUILD] Session ${sessionId} initialized successfully${username ? ` for user: ${username}` : ''}`,
         );
@@ -676,7 +615,7 @@ async function createSessionWithId(
     throw new Error('Failed to rebuild session transport state');
   }
 
-  transports[sessionId] = { transport, group, hostedAuth };
+  transports[sessionId] = { transport, group };
 
   console.log(
     `[SESSION REBUILD] Rehydrated session ${sessionId} for immediate request handling.`,
@@ -689,7 +628,6 @@ async function createSessionWithId(
 async function createNewSession(
   group: string,
   username?: string,
-  hostedAuth?: HostedAuthContext,
 ): Promise<StreamableHTTPServerTransport> {
   const newSessionId = randomUUID();
   console.log(
@@ -699,7 +637,7 @@ async function createNewSession(
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: () => newSessionId,
     onsessioninitialized: (sessionId) => {
-      transports[sessionId] = { transport, group, hostedAuth };
+      transports[sessionId] = { transport, group };
       console.log(
         `[SESSION NEW] New session ${sessionId} initialized successfully${username ? ` for user: ${username}` : ''}`,
       );
@@ -777,12 +715,7 @@ export const handleMcpPostRequest = async (req: Request, res: Response): Promise
       const ownsSessionCreationLock = sessionCreationLocks[sessionId] === undefined;
 
       if (ownsSessionCreationLock) {
-        sessionCreationLocks[sessionId] = createSessionWithId(
-          sessionId,
-          group,
-          username,
-          bearerAuthResult.hostedAuth,
-        );
+        sessionCreationLocks[sessionId] = createSessionWithId(sessionId, group, username);
       } else {
         console.log(
           `[SESSION AUTO-REBUILD] Session creation in progress for ${sessionId}, waiting...`,
@@ -835,7 +768,7 @@ export const handleMcpPostRequest = async (req: Request, res: Response): Promise
     console.log(
       `[SESSION CREATE] No session ID provided for initialize request, creating new session${username ? ` for user: ${username}` : ''}`,
     );
-    transport = await createNewSession(group, username, bearerAuthResult.hostedAuth);
+    transport = await createNewSession(group, username);
   } else if (
     req.body &&
     typeof req.body.method === 'string' &&
@@ -871,9 +804,6 @@ export const handleMcpPostRequest = async (req: Request, res: Response): Promise
     requestContextService.setBearerKeyContext(bearerAuthResult.keyId, bearerAuthResult.keyName);
     requestContextService.setGroupContext(group);
     requestContextService.setUsernameContext(username);
-    requestContextService.setHostedAuthContext(
-      bearerAuthResult.hostedAuth || transportInfo?.hostedAuth,
-    );
     const sandboxLeaseId =
       typeof req.query?.sandboxLeaseId === 'string' ? req.query.sandboxLeaseId.trim() : undefined;
     requestContextService.setSandboxLeaseContext(sandboxLeaseId || undefined);
@@ -944,12 +874,7 @@ export const handleMcpOtherRequest = async (req: Request, res: Response) => {
 
         // Create session with same ID using existing function
         const group = req.params.group;
-        const rebuiltSession = await createSessionWithId(
-          sessionId,
-          group,
-          currentUser.username,
-          bearerAuthResult.hostedAuth,
-        );
+        const rebuiltSession = await createSessionWithId(sessionId, group, currentUser.username);
         if (rebuiltSession) {
           console.log(
             `[SESSION AUTO-REBUILD] Successfully transparently rebuilt session: ${sessionId}`,

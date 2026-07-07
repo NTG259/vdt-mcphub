@@ -14,8 +14,6 @@ const createFetchWithProxyMock = jest.fn();
 const getProxyConfigFromEnvMock = jest.fn(() => ({}));
 const isRetryableDbErrorMock = jest.fn(() => false);
 const hydrateSystemConfigCacheMock = jest.fn(async () => undefined);
-const startHostedEventSubscriberMock = jest.fn();
-const stopHostedEventSubscriberMock = jest.fn(async () => undefined);
 
 jest.mock('../src/server.js', () => ({
   __esModule: true,
@@ -39,11 +37,6 @@ jest.mock('../src/utils/systemConfigCache.js', () => ({
   hydrateSystemConfigCache: hydrateSystemConfigCacheMock,
 }));
 
-jest.mock('../src/services/hostedEventSubscriber.js', () => ({
-  startHostedEventSubscriber: startHostedEventSubscriberMock,
-  stopHostedEventSubscriber: stopHostedEventSubscriberMock,
-}));
-
 describe('index boot', () => {
   beforeEach(() => {
     jest.resetModules();
@@ -57,25 +50,21 @@ describe('index boot', () => {
     getProxyConfigFromEnvMock.mockClear();
     isRetryableDbErrorMock.mockClear();
     hydrateSystemConfigCacheMock.mockClear();
-    startHostedEventSubscriberMock.mockReset();
-    stopHostedEventSubscriberMock.mockClear();
 
     getProxyConfigFromEnvMock.mockReturnValue({});
     isRetryableDbErrorMock.mockReturnValue(false);
     hydrateSystemConfigCacheMock.mockResolvedValue(undefined);
-    startHostedEventSubscriberMock.mockReturnValue(new Promise(() => undefined));
 
     delete process.env.USE_DB;
     delete process.env.DB_URL;
   });
 
-  it('starts the app without waiting for the hosted Redis subscriber to connect', async () => {
+  it('starts the app after hydrating config', async () => {
     await import('../src/index.js');
     await Promise.resolve();
     await Promise.resolve();
 
     expect(hydrateSystemConfigCacheMock).toHaveBeenCalledTimes(1);
-    expect(startHostedEventSubscriberMock).toHaveBeenCalledTimes(1);
     expect(initializeMock).toHaveBeenCalledTimes(1);
     expect(startMock).toHaveBeenCalledTimes(1);
   });

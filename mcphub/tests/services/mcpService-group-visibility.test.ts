@@ -118,17 +118,9 @@ jest.mock('../../src/services/sseService.js', () => ({
   getGroup: jest.fn(),
 }));
 
-jest.mock('../../src/services/hostedAuthService.js', () => ({
-  assertHostedToolAllowed: jest.fn(),
-  filterHostedTools: jest.fn((_ctx: any, _name: string, tools: any[]) => tools),
-  reserveHostedToolCall: jest.fn(),
-  settleHostedToolCall: jest.fn(),
-}));
-
 jest.mock('../../src/services/requestContextService.js', () => ({
   RequestContextService: {
     getInstance: jest.fn(() => ({
-      getHostedAuthContext: jest.fn(() => null),
       getBearerKeyContext: jest.fn(() => ({})),
       getGroupContext: jest.fn(),
       getUsernameContext: jest.fn(),
@@ -243,14 +235,6 @@ jest.mock('../../src/clients/openapi.js', () => ({
 
 jest.mock('../../src/services/changelogService.js', () => ({
   getChangelogService: jest.fn(() => ({ getChangelog: jest.fn() })),
-}));
-
-jest.mock('../../src/services/hostedMode.js', () => ({
-  isHostedModeEnabled: jest.fn(() => false),
-}));
-
-jest.mock('../../src/services/hostedControlPlaneClient.js', () => ({
-  getHostedControlPlaneClient: jest.fn(),
 }));
 
 // ---------------------------------------------------------------------------

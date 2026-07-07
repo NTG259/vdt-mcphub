@@ -52,13 +52,6 @@ import {
 import { getActivityLoggingService } from './activityLoggingService.js';
 import { maybeCompressToolResult } from './toolResultCompressionService.js';
 import {
-  assertHostedToolAllowed,
-  filterHostedTools,
-  HostedCreditReservation,
-  reserveHostedToolCall,
-  settleHostedToolCall,
-} from './hostedAuthService.js';
-import {
   formatErrorForLogging,
   sanitizeStringForLogging,
   summarizeErrorForLogging,
@@ -2103,28 +2096,6 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
   const keyId = bearerKeyContext.keyId || extra?.keyId || undefined;
   const keyName = bearerKeyContext.keyName || extra?.keyName || undefined;
   const sourceIp = requestContextService.getRequestContext()?.remoteAddress || undefined;
-  let hostedReservation: HostedCreditReservation | null = null;
-
-  const reserveHostedIfNeeded = async (serverName: string, toolName: string) => {
-    const hostedAuth = requestContextService.getHostedAuthContext();
-    assertHostedToolAllowed(hostedAuth, serverName, toolName);
-    hostedReservation = await reserveHostedToolCall(hostedAuth, serverName, toolName);
-  };
-
-  const settleHostedIfNeeded = async (input: {
-    success: boolean;
-    requestContent?: unknown;
-    responseContent?: unknown;
-  }) => {
-    const reservation = hostedReservation;
-    hostedReservation = null;
-    await settleHostedToolCall(reservation, {
-      success: input.success,
-      latencyMs: Date.now() - startTime,
-      requestContent: input.requestContent,
-      responseContent: input.responseContent,
-    });
-  };
 
   try {
     appsRouteContext = await getMcpAppsRouteContext(sessionId, group);
@@ -2206,13 +2177,7 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
           }
         }
 
-        await reserveHostedIfNeeded(targetServerInfo.name, cleanToolName);
         const result = await openApiClient.callTool(cleanToolName, finalArgs, passthroughHeaders);
-        await settleHostedIfNeeded({
-          success: true,
-          requestContent: finalArgs,
-          responseContent: result,
-        });
 
         console.log('OpenAPI tool invocation result', {
           serverName: targetServerInfo.name,
@@ -2265,7 +2230,6 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
       });
 
       const cleanToolName = normalizeToolNameForServer(targetServerInfo.name, toolName);
-      await reserveHostedIfNeeded(targetServerInfo.name, cleanToolName);
       const result = await callToolWithReconnect(
         targetServerInfo,
         {
@@ -2274,11 +2238,6 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
         },
         targetServerInfo.options || {},
       );
-      await settleHostedIfNeeded({
-        success: !result.isError,
-        requestContent: finalArgs,
-        responseContent: result,
-      });
 
       console.log('Tool invocation result', {
         serverName: targetServerInfo.name,
@@ -2375,17 +2334,11 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
         }
       }
 
-      await reserveHostedIfNeeded(serverInfo.name, cleanToolName);
       const result = await openApiClient.callTool(
         cleanToolName,
         finalArgs,
         passthroughHeaders,
       );
-      await settleHostedIfNeeded({
-        success: true,
-        requestContent: finalArgs,
-        responseContent: result,
-      });
 
       console.log('OpenAPI tool invocation result', {
         serverName: serverInfo.name,
@@ -2430,18 +2383,12 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
     }
 
     const cleanToolName = normalizeToolNameForServer(serverInfo.name, request.params.name);
-    await reserveHostedIfNeeded(serverInfo.name, cleanToolName);
     const finalArgs = normalizeToolArguments(request.params.arguments, tool);
     const result = await callToolWithReconnect(
       serverInfo,
       { ...request.params, name: cleanToolName, arguments: finalArgs },
       serverInfo.options || {},
     );
-    await settleHostedIfNeeded({
-      success: !result.isError,
-      requestContent: finalArgs,
-      responseContent: result,
-    });
     console.log('Tool call result', {
       serverName: serverInfo.name,
       toolName: cleanToolName,
@@ -2475,11 +2422,6 @@ export const handleCallToolRequest = async (request: any, extra: any) => {
 
     // Log error activity
     const duration = Date.now() - startTime;
-    await settleHostedIfNeeded({
-      success: false,
-      requestContent: getActivityInputFromToolRequest(request),
-      responseContent: { error: formatErrorForLogging(error) },
-    });
     const activityToolName = getActivityToolNameFromRequest(request);
     const serverInfo =
       (typeof extra?.server === 'string' ? getServerByName(extra.server) : undefined) ||
@@ -3038,8 +2980,7 @@ async function filterToolsByGroup(
     }
   }
 
-  const hostedAuth = RequestContextService.getInstance().getHostedAuthContext();
-  return filterHostedTools(hostedAuth, serverName, tools, getNameSeparator());
+  return tools;
 }
 
 const normalizePromptNameForGroup = (serverName: string, promptName: string) => {

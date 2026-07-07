@@ -1,7 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Request } from 'express';
 import ipaddr from 'ipaddr.js';
-import type { HostedAuthContext } from './hostedAuthService.js';
 
 /**
  * Request context interface for MCP request handling
@@ -15,7 +14,6 @@ export interface RequestContext {
   username?: string;
   keyId?: string;
   keyName?: string;
-  hostedAuth?: HostedAuthContext;
   sandboxLeaseId?: string;
 }
 
@@ -172,16 +170,6 @@ export class RequestContextService {
   }
 
   /**
-   * Set hosted auth context for hosted data-plane authorization and usage.
-   */
-  public setHostedAuthContext(hostedAuth?: HostedAuthContext): void {
-    const requestContext = this.getRequestContext();
-    if (requestContext) {
-      requestContext.hostedAuth = hostedAuth;
-    }
-  }
-
-  /**
    * Set group context for activity logging
    */
   public setGroupContext(group?: string): void {
@@ -243,9 +231,5 @@ export class RequestContextService {
    */
   public getUsernameContext(): string | undefined {
     return this.getRequestContext()?.username;
-  }
-
-  public getHostedAuthContext(): HostedAuthContext | undefined {
-    return this.getRequestContext()?.hostedAuth;
   }
 }

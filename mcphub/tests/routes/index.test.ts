@@ -131,11 +131,6 @@ jest.mock('../../src/controllers/activityController.js', () => ({
   deleteOldActivities: routeHandler,
 }));
 
-jest.mock('../../src/controllers/hostedInternalController.js', () => ({
-  receiveHostedInternalEvent: routeHandler,
-  getHostedInternalRuntimeCatalog: routeHandler,
-}));
-
 jest.mock('../../src/controllers/testingController.js', () => ({
   getTestModels: routeHandler,
   createTestSession: routeHandler,
@@ -165,10 +160,7 @@ jest.mock('../../src/middlewares/auth.js', () => ({
   requireAdmin: authMiddleware,
 }));
 
-import {
-  authenticatedRouteRateLimiter,
-  hostedInternalEventRateLimiter,
-} from '../../src/utils/rateLimit.js';
+import { authenticatedRouteRateLimiter } from '../../src/utils/rateLimit.js';
 import { initRoutes } from '../../src/routes/index.js';
 
 type ExpressLayer = {
@@ -207,18 +199,6 @@ const routerContainsRoute = (
     (layer) => layer.route?.path === path && Boolean(layer.route.methods[method.toLowerCase()]),
   ) ?? false;
 
-const findAppRoute = (
-  app: express.Application,
-  method: string,
-  path: string,
-): ExpressLayer | undefined => {
-  const appRouter = (app as express.Application & { _router?: { stack?: ExpressLayer[] } })._router;
-
-  return appRouter?.stack?.find(
-    (layer) => layer.route?.path === path && Boolean(layer.route.methods[method.toLowerCase()]),
-  );
-};
-
 describe('initRoutes authenticated API rate limiting', () => {
   it('mounts sensitive API routes behind the authenticated rate limiter', async () => {
     const app = express();
@@ -238,37 +218,5 @@ describe('initRoutes authenticated API rate limiting', () => {
 
     expect(authenticatedLimiterIndex).toBeGreaterThanOrEqual(0);
     expect(routerContainsRoute(protectedRouter!, 'get', '/servers/:name')).toBe(true);
-  });
-
-  it('mounts the hosted internal webhook ingress behind its dedicated rate limiter', async () => {
-    const app = express();
-
-    await initRoutes(app);
-
-    const internalRoute = findAppRoute(app, 'post', '/internal/v1/events');
-
-    expect(internalRoute).toBeDefined();
-    expect(internalRoute?.route?.stack?.map((layer) => layer.handle)).toContain(
-      hostedInternalEventRateLimiter,
-    );
-    expect(internalRoute?.route?.stack?.map((layer) => layer.handle)).not.toContain(
-      authenticatedRouteRateLimiter,
-    );
-  });
-
-  it('mounts the hosted runtime catalog ingress behind its dedicated rate limiter', async () => {
-    const app = express();
-
-    await initRoutes(app);
-
-    const internalRoute = findAppRoute(app, 'get', '/internal/v1/hosted/runtime-catalog');
-
-    expect(internalRoute).toBeDefined();
-    expect(internalRoute?.route?.stack?.map((layer) => layer.handle)).toContain(
-      hostedInternalEventRateLimiter,
-    );
-    expect(internalRoute?.route?.stack?.map((layer) => layer.handle)).not.toContain(
-      authenticatedRouteRateLimiter,
-    );
   });
 });
