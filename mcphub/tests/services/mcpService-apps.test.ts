@@ -60,13 +60,6 @@ jest.mock('../../src/services/activityLoggingService.js', () => ({
   })),
 }));
 
-jest.mock('../../src/services/hostedAuthService.js', () => ({
-  assertHostedToolAllowed: jest.fn(),
-  filterHostedTools: jest.fn((_auth, _serverName, tools) => tools),
-  reserveHostedToolCall: jest.fn().mockResolvedValue(null),
-  settleHostedToolCall: jest.fn().mockResolvedValue(undefined),
-}));
-
 jest.mock('../../src/services/keepAliveService.js', () => ({
   setupClientKeepAlive: jest.fn().mockResolvedValue(undefined),
 }));

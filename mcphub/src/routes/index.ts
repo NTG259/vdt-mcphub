@@ -108,20 +108,12 @@ import {
   deleteOldActivities,
 } from '../controllers/activityController.js';
 import {
-  getHostedInternalRuntimeCatalog,
-  receiveHostedInternalEvent,
-} from '../controllers/hostedInternalController.js';
-import {
   exportConfigTemplate,
   exportGroupAsTemplate,
   importConfigTemplate,
 } from '../controllers/templateController.js';
 import { auth, requireAdmin } from '../middlewares/auth.js';
-import {
-  authenticatedRouteRateLimiter,
-  hostedInternalEventRateLimiter,
-  templateRateLimiter,
-} from '../utils/rateLimit.js';
+import { authenticatedRouteRateLimiter, templateRateLimiter } from '../utils/rateLimit.js';
 
 const router = express.Router();
 const authenticatedRouter = express.Router();
@@ -129,14 +121,6 @@ const authenticatedRouter = express.Router();
 export const initRoutes = async (app: express.Application): Promise<void> => {
   // Health check endpoint (no auth required, accessible at /health)
   app.get('/health', healthCheck);
-
-  // Hosted data-plane webhook ingress. HMAC-authenticated by INTERNAL_API_SECRET.
-  app.post('/internal/v1/events', hostedInternalEventRateLimiter, receiveHostedInternalEvent);
-  app.get(
-    '/internal/v1/hosted/runtime-catalog',
-    hostedInternalEventRateLimiter,
-    getHostedInternalRuntimeCatalog,
-  );
 
   authenticatedRouter.use(authenticatedRouteRateLimiter);
   router.use(authenticatedRouter);

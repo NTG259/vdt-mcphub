@@ -75,7 +75,6 @@
     "openapi-types": "^12.1.3",
     "pg": "^8.16.3",
     "pgvector": "^0.2.1",
-    "redis": "^5.12.1",
     "reflect-metadata": "^0.2.2",
     "tree-kill": "^1.2.2",
     "typeorm": "^0.3.26",
