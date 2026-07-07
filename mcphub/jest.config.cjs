@@ -18,16 +18,7 @@ module.exports = {
   },
   moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json', 'node'],
   setupFilesAfterEnv: ['<rootDir>/tests/setup.ts'],
-  // Temporarily excluded: smart routing and vector search were removed in the
-  // module refactor and will be reintroduced. These suites test those modules
-  // and are kept on disk so they can be re-enabled when the features return.
-  testPathIgnorePatterns: [
-    '/node_modules/',
-    '<rootDir>/tests/services/vectorSearchService.test.ts',
-    '<rootDir>/tests/services/smartRoutingService-metatools.test.ts',
-    '<rootDir>/tests/services/mcpService-smart-routing-group.test.ts',
-    '<rootDir>/tests/utils/smartRouting.test.ts',
-  ],
+  testPathIgnorePatterns: ['/node_modules/'],
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
     '!src/**/*.d.ts',
