@@ -264,4 +264,39 @@ describe('mcpService streamable-http reconnect', () => {
 
     getServerByNameSpy.mockRestore();
   });
+
+  it('reconnects for HTTP 400 "no session" errors from stateful Streamable HTTP servers', async () => {
+    const initialCallTool = jest.fn().mockRejectedValue({
+      message: 'Streamable HTTP error: Error POSTing to endpoint: {"error":"No session. Send initialize first."}',
+      status: 400,
+      name: 'Error',
+    });
+    const serverInfo = createServerInfo(initialCallTool) as any;
+
+    const getServerByNameSpy = jest
+      .spyOn(mcpService, 'getServerByName')
+      .mockReturnValue(serverInfo);
+
+    const result = await mcpService.handleCallToolRequest(
+      {
+        params: {
+          name: 'call_tool',
+          arguments: {
+            toolName: 'clock-server::get_current_time',
+            arguments: {},
+          },
+        },
+      },
+      {
+        sessionId: 'session-1',
+        server: 'clock-server',
+      },
+    );
+
+    expect(result.isError).toBe(false);
+    expect(serverInfo.initialClientClose).toHaveBeenCalledTimes(1);
+    expect(mockReconnectClient.connect).toHaveBeenCalledTimes(1);
+
+    getServerByNameSpy.mockRestore();
+  });
 });

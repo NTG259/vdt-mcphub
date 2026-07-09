@@ -747,17 +747,25 @@ const getHttpErrorStatusCode = (error: unknown): number | undefined => {
   return undefined;
 };
 
-const isRecoverableHttp4xxError = (error: unknown): boolean => {
-  const statusCode = getHttpErrorStatusCode(error);
-  if (statusCode !== undefined) {
-    return statusCode === 401 || statusCode === 404;
-  }
+// Some Streamable HTTP servers reject a stale/unknown session with HTTP 400
+// (rather than the 401/404 the spec suggests) and a body like "No session.
+// Send initialize first." — recognize that phrasing specifically so a plain
+// 400 (which is otherwise a client-error we should NOT blindly retry) is only
+// treated as a recoverable stale-session error when the message says so.
+const looksLikeSessionLossMessage = (message: string): boolean =>
+  /no session|send initialize first/i.test(message);
 
+const isRecoverableHttp4xxError = (error: unknown): boolean => {
   const message = typeof (error as { message?: unknown })?.message === 'string'
     ? (error as { message: string }).message
     : '';
 
-  return /Error POSTing to endpoint \(HTTP 40[14]/.test(message);
+  const statusCode = getHttpErrorStatusCode(error);
+  if (statusCode !== undefined) {
+    return statusCode === 401 || statusCode === 404 || (statusCode === 400 && looksLikeSessionLossMessage(message));
+  }
+
+  return /Error POSTing to endpoint \(HTTP 40[14]/.test(message) || looksLikeSessionLossMessage(message);
 };
 
 const summarizeContentItemForLogging = (item: unknown): Record<string, unknown> => {
