@@ -545,6 +545,9 @@ export interface ISandboxLease {
   provider: SandboxProvider;
   containerName: string;
   status: SandboxLeaseStatus;
+  // Local SSH tunnel port that reaches this container, assigned once at
+  // provisioning time — see src/services/sandbox/sandboxSshTunnel.ts.
+  sshTunnelPort?: number;
   testSessionId?: string;
   leasedAt?: string;
   expiresAt?: string;

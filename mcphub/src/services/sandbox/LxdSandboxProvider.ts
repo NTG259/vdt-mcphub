@@ -3,6 +3,7 @@ import { posix as pathPosix } from 'node:path';
 import { SandboxProvider } from './SandboxProvider.js';
 import { SandboxLeaseDao } from '../../dao/SandboxLeaseDao.js';
 import { buildCommand, lxc, LXD_BASE_INSTANCE, LXD_BASE_SNAPSHOT } from './lxdCli.js';
+import { nextSshTunnelPort } from './sandboxSshTunnel.js';
 import {
   AcquireSandboxInput,
   ExecCommandInput,
@@ -184,6 +185,12 @@ export class LxdSandboxProvider implements SandboxProvider {
     const restart = await lxc('start', containerName);
     if (restart.code !== 0) throw new Error(`Failed to restart container after snapshot: ${restart.stderr}`);
 
-    return this.dao.create({ provider: 'lxd', containerName, status: 'available' });
+    const existing = await this.dao.findAll();
+    const usedPorts = existing
+      .map((l) => l.sshTunnelPort)
+      .filter((p): p is number => typeof p === 'number');
+    const sshTunnelPort = nextSshTunnelPort(usedPorts);
+
+    return this.dao.create({ provider: 'lxd', containerName, status: 'available', sshTunnelPort });
   }
 }

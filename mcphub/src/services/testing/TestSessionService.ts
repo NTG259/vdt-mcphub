@@ -159,7 +159,7 @@ export class TestSessionService {
         await this.dao.update(sessionId, { sandboxLeaseId: lease.id, sandboxProvider: 'lxd' });
         appendLog(`[sandbox] acquired container: ${lease.containerName}`);
 
-        const sshTarget = getSandboxSshTarget(lease.containerName);
+        const sshTarget = getSandboxSshTarget(lease);
         if (sshTarget) {
           fullPrompt += `\n\nSandbox SSH access (dùng để SSH vào máy sandbox nếu skill yêu cầu kết nối SSH tới server):\nhost=${sshTarget.host}\nport=${sshTarget.port}\nusername=${sshTarget.username}\npassword=${sshTarget.password}`;
           appendLog(`[sandbox] SSH target: ${sshTarget.host}:${sshTarget.port}`);

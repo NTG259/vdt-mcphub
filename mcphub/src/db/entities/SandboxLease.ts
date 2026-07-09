@@ -26,6 +26,13 @@ export class SandboxLease {
   @Column({ type: 'varchar', length: 32, default: 'available' })
   status: string;
 
+  // Local SSH tunnel port that reaches this container (see
+  // scripts/sandbox-ssh-tunnels.sh) — assigned once at provisioning time so the
+  // tunnel script and the backend both read the same container->port mapping
+  // straight from this table instead of a hand-maintained env var.
+  @Column({ type: 'integer', nullable: true, name: 'ssh_tunnel_port' })
+  sshTunnelPort?: number;
+
   @Column({ type: 'uuid', nullable: true, name: 'test_session_id' })
   testSessionId?: string;
 

@@ -31,6 +31,7 @@
     "release:check-notes": "node scripts/validate-release-notes.js",
     "sandbox:reconcile": "tsx src/scripts/reconcile-sandbox.ts",
     "sandbox:provision": "tsx src/scripts/provision-sandbox.ts",
+    "sandbox:list-ssh-tunnels": "tsx src/scripts/list-sandbox-ssh-tunnels.ts",
     "frontend:dev": "cd frontend && vite",
     "frontend:build": "cd frontend && vite build",
     "frontend:preview": "cd frontend && vite preview",

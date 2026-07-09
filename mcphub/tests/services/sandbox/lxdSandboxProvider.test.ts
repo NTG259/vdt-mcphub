@@ -5,6 +5,7 @@ const mockSpawn = jest.fn();
 const mockDao = {
   atomicAcquire: jest.fn(),
   findById: jest.fn(),
+  findAll: jest.fn(),
   update: jest.fn(),
   create: jest.fn(),
 };
@@ -160,6 +161,42 @@ describe('LxdSandboxProvider sandbox acceptance', () => {
       status: 'available',
       lastResetAt: expect.any(String),
       errorMessage: undefined,
+    });
+  });
+
+  it('assigns the next free ssh tunnel port when provisioning a new container', async () => {
+    mockDao.findAll.mockResolvedValue([
+      lease({ containerName: 'mcphub-sbx-001', sshTunnelPort: 2201 }),
+      lease({ containerName: 'mcphub-sbx-002', sshTunnelPort: 2202 }),
+    ]);
+    mockDao.create.mockResolvedValue(lease({ containerName: 'mcphub-sbx-003', sshTunnelPort: 2203 }));
+
+    const provider = new LxdSandboxProvider(mockDao as any);
+    await provider.provisionContainer('mcphub-sbx-003');
+
+    expect(mockDao.create).toHaveBeenCalledWith({
+      provider: 'lxd',
+      containerName: 'mcphub-sbx-003',
+      status: 'available',
+      sshTunnelPort: 2203,
+    });
+  });
+
+  it('assigns the first free port lower in the range if one was freed up', async () => {
+    mockDao.findAll.mockResolvedValue([
+      lease({ containerName: 'mcphub-sbx-001', sshTunnelPort: 2201 }),
+      lease({ containerName: 'mcphub-sbx-003', sshTunnelPort: 2203 }),
+    ]);
+    mockDao.create.mockResolvedValue(lease({ containerName: 'mcphub-sbx-002', sshTunnelPort: 2202 }));
+
+    const provider = new LxdSandboxProvider(mockDao as any);
+    await provider.provisionContainer('mcphub-sbx-002');
+
+    expect(mockDao.create).toHaveBeenCalledWith({
+      provider: 'lxd',
+      containerName: 'mcphub-sbx-002',
+      status: 'available',
+      sshTunnelPort: 2202,
     });
   });
 });
