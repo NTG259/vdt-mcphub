@@ -94,6 +94,9 @@ import {
   executeToolViaOpenAPI,
   getGroupOpenAPISpec,
 } from '../controllers/openApiController.js';
+import swaggerUi from 'swagger-ui-express';
+import { generateOpenAPISpec } from '../services/openApiGeneratorService.js';
+import { adminApiSpec } from '../openapi/adminApiSpec.js';
 import {
   getBearerKeys,
   createBearerKey,
@@ -307,6 +310,47 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
   // single enabled+public skill's rendered instructions directly, without acting
   // as a full MCP client. See docs/module/skill/skill.md.
   app.get(`${config.basePath}/skills/:name`, getSkillContent);
+
+  // Swagger UI, covering two separate specs — no auth required to browse
+  // either (like /config above); "Try it out" against the real endpoints
+  // still needs a token/bearer key pasted into Swagger UI's Authorize button.
+  //
+  // Each spec is served from its own plain JSON endpoint (outside the /api
+  // auth wall) and Swagger UI is configured with both via `swaggerOptions.urls`
+  // (a dropdown to switch between them) rather than embedding either spec
+  // object directly into the page: swagger-ui-express keeps the dynamically
+  // generated init script in a single shared module-level variable, so two
+  // routes each calling `swaggerUi.setup(spec)` per-request could race and
+  // serve one spec's init script to the other spec's page under concurrent
+  // load. Pointing both at static `url`s instead means `setup()` is only ever
+  // called once, at startup, with a fixed config — no per-request state to race.
+  app.get(`${config.basePath}/api-docs/tools.json`, async (req, res) => {
+    try {
+      res.json(await generateOpenAPISpec({}));
+    } catch (error) {
+      res.status(500).json({
+        error: 'Failed to generate OpenAPI specification',
+        message: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  });
+  app.get(`${config.basePath}/api-docs/admin.json`, (_req, res) => {
+    res.json(adminApiSpec);
+  });
+
+  app.use(`${config.basePath}/api-docs`, swaggerUi.serve);
+  app.get(
+    `${config.basePath}/api-docs`,
+    swaggerUi.setup(null, {
+      explorer: true,
+      swaggerOptions: {
+        urls: [
+          { url: `${config.basePath}/api-docs/tools.json`, name: 'MCP Tools (REST)' },
+          { url: `${config.basePath}/api-docs/admin.json`, name: 'MCPHub Admin API' },
+        ],
+      },
+    }),
+  );
 
   // OpenAPI generation endpoints
   app.get(`${config.basePath}/api/openapi.json`, getOpenAPISpec);
