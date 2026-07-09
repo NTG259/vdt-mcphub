@@ -113,6 +113,18 @@ export default defineConfig({
           });
         },
       },
+      [`${basePath}/skills`]: {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+        configure: (proxy) => {
+          proxy.on('error', (_err, _req, res) => {
+            if (res && 'writeHead' in res && !res.headersSent) {
+              res.writeHead(502, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ success: false, message: 'Backend not available' }));
+            }
+          });
+        },
+      },
     },
   },
 });

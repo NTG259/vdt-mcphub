@@ -4,6 +4,8 @@ import { BuiltinPrompt, BuiltinResource, ExpectedOutputCriterion, PromptArgument
 import { useBuiltinPromptData } from '@/hooks/useBuiltinPromptData';
 import { useBuiltinResourceData } from '@/hooks/useBuiltinResourceData';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
+import { getBasePath } from '@/utils/runtime';
 import {
   Edit,
   Trash,
@@ -18,6 +20,8 @@ import {
   Minimize2,
   Braces,
   FormInput,
+  Download,
+  Link2,
 } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { StatusDot } from '@/components/ui/StatusDot';
@@ -27,6 +31,78 @@ import {
   getBuiltinContentVisibilityOptions,
   normalizeBuiltinContentVisibility,
 } from '@/utils/builtinVisibility';
+
+async function copyToClipboard(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // fall through to fallback
+  }
+  try {
+    const el = document.createElement('textarea');
+    el.value = value;
+    el.style.position = 'fixed';
+    el.style.left = '-9999px';
+    document.body.appendChild(el);
+    el.focus();
+    el.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(el);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+function getSkillLink(skill: BuiltinPrompt): string {
+  return `${window.location.origin}${getBasePath()}/skills/${skill.name}`;
+}
+
+function buildSkillMarkdown(skill: BuiltinPrompt, resourcesByUri: Map<string, BuiltinResource>): string {
+  const lines: string[] = [];
+  lines.push(`# ${skill.title || skill.name}`);
+  lines.push('');
+  if (skill.description) {
+    lines.push(skill.description);
+    lines.push('');
+  }
+  lines.push(`- **Name:** \`${skill.name}\``);
+  if (skill.tags && skill.tags.length > 0) {
+    lines.push(`- **Tags:** ${skill.tags.join(', ')}`);
+  }
+  lines.push('');
+
+  if (skill.arguments && skill.arguments.length > 0) {
+    lines.push('## Arguments');
+    lines.push('');
+    for (const arg of skill.arguments) {
+      const required = arg.required ? ' (required)' : '';
+      const description = arg.description ? ` — ${arg.description}` : '';
+      lines.push(`- \`${arg.name}\`${required}${description}`);
+    }
+    lines.push('');
+  }
+
+  lines.push('## Instructions');
+  lines.push('');
+  lines.push(skill.template);
+  lines.push('');
+
+  if (skill.resources && skill.resources.length > 0) {
+    lines.push('## Attached resources');
+    lines.push('');
+    for (const uri of skill.resources) {
+      const resource = resourcesByUri.get(uri);
+      lines.push(`- ${resource?.name || uri} (\`${uri}\`)`);
+    }
+    lines.push('');
+  }
+
+  return lines.join('\n');
+}
 
 function slugify(text: string): string {
   return text
@@ -824,6 +900,7 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
 const SkillsPage: React.FC = () => {
   const { t } = useTranslation();
   const { auth } = useAuth();
+  const { showToast } = useToast();
   const { prompts, loading, error, setError, addPrompt, editPrompt, removePrompt } =
     useBuiltinPromptData();
   const { resources } = useBuiltinResourceData();
@@ -899,6 +976,25 @@ const SkillsPage: React.FC = () => {
       await removePrompt(promptToDelete.id);
       setPromptToDelete(null);
     }
+  };
+
+  const handleExportSkill = (skill: BuiltinPrompt) => {
+    const content = buildSkillMarkdown(skill, resourcesByUri);
+    const blob = new Blob([content], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${skill.name}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCopySkillLink = async (skill: BuiltinPrompt) => {
+    const ok = await copyToClipboard(getSkillLink(skill));
+    showToast(
+      ok ? t('common.copySuccess', { defaultValue: 'Copied to clipboard' }) : t('common.copyFailed', { defaultValue: 'Copy failed' }),
+      ok ? 'success' : 'error',
+    );
   };
 
   return (
@@ -1094,6 +1190,28 @@ const SkillsPage: React.FC = () => {
                       )}
                   </div>
                   <div className="flex items-center gap-1 ml-3">
+                    {enabled && (skill.visibility ?? 'public') === 'public' && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleCopySkillLink(skill);
+                        }}
+                        className="hub-icon-btn sm"
+                        title={t('skills.copyLink')}
+                      >
+                        <Link2 size={13} />
+                      </button>
+                    )}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleExportSkill(skill);
+                      }}
+                      className="hub-icon-btn sm"
+                      title={t('skills.export')}
+                    >
+                      <Download size={13} />
+                    </button>
                     {(isAdmin || canManageBuiltinContent(skill, auth.user)) && (
                       <>
                         <button

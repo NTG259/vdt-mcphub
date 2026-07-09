@@ -63,6 +63,7 @@ import {
   createBuiltinPrompt,
   updateBuiltinPrompt,
   deleteBuiltinPrompt,
+  getSkillContent,
 } from '../controllers/builtinPromptController.js';
 import {
   getTestModels,
@@ -301,6 +302,11 @@ export const initRoutes = async (app: express.Application): Promise<void> => {
 
   // Public configuration endpoint (no auth required to check skipAuth setting)
   app.get(`${config.basePath}/public-config`, getPublicConfig);
+
+  // Dedicated skill address (no auth required) — lets an external agent fetch a
+  // single enabled+public skill's rendered instructions directly, without acting
+  // as a full MCP client. See docs/module/skill/skill.md.
+  app.get(`${config.basePath}/skills/:name`, getSkillContent);
 
   // OpenAPI generation endpoints
   app.get(`${config.basePath}/api/openapi.json`, getOpenAPISpec);

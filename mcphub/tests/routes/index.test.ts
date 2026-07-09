@@ -87,6 +87,7 @@ jest.mock('../../src/controllers/builtinPromptController.js', () => ({
   createBuiltinPrompt: routeHandler,
   updateBuiltinPrompt: routeHandler,
   deleteBuiltinPrompt: routeHandler,
+  getSkillContent: routeHandler,
 }));
 
 jest.mock('../../src/controllers/builtinResourceController.js', () => ({

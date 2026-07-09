@@ -1179,7 +1179,9 @@
     "visibilityPrivateShort": "Private",
     "visibilityPrivate": "Private — only you and admins",
     "visibilityPublicShort": "Public",
-    "visibilityPublic": "Public — every authenticated user, exposed via MCP"
+    "visibilityPublic": "Public — every authenticated user, exposed via MCP",
+    "export": "Export .md",
+    "copyLink": "Copy skill link"
   },
   "testing": {
     "title": "Testing",

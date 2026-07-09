@@ -534,3 +534,47 @@ export const deleteBuiltinPrompt = async (req: Request, res: Response): Promise<
     });
   }
 };
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Dedicated, unauthenticated read endpoint for a single skill — lets an external
+// agent fetch a skill's rendered instructions directly by name, without acting as
+// a full MCP client (connect + prompts/list + prompts/get). Mirrors the visibility
+// rule already enforced for prompts/get in mcpService.ts: only enabled, public
+// skills are served; anything else responds identically to "not found" so the
+// endpoint never reveals whether a private/disabled skill exists.
+export const getSkillContent = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { name } = req.params;
+    const prompt = await getBuiltinPromptDao().findByName(name);
+
+    if (
+      !prompt ||
+      prompt.type !== 'skill' ||
+      prompt.enabled === false ||
+      (prompt.visibility ?? 'public') !== 'public'
+    ) {
+      res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Skill not found' });
+      return;
+    }
+
+    let template = prompt.template;
+    for (const [key, value] of Object.entries(req.query)) {
+      if (typeof value !== 'string') continue;
+      template = template.replace(new RegExp(`\\{\\{${escapeRegExp(key)}\\}\\}`, 'g'), value);
+    }
+
+    // Return the skill's own record as-is (same shape as the admin UI's JSON
+    // mode / the create-skill payload) — only the template is substituted when
+    // query-string arguments are supplied, everything else is untouched.
+    res.json({ ...prompt, template });
+  } catch (error) {
+    console.error('Error serving skill content:', error);
+    res.status(500).json({
+      success: false,
+      message: error instanceof Error ? error.message : 'Failed to load skill',
+    });
+  }
+};
