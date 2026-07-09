@@ -48,7 +48,10 @@ function jsonResponse(
 const schemas: Record<string, OpenAPIV3.SchemaObject> = {
   Server: {
     type: 'object',
-    description: 'MCP server configuration, keyed by name in mcp_settings.json / the servers table.',
+    description:
+      'MCP server configuration payload, as sent in POST/PUT request bodies. For the ' +
+      'server\'s live connection state (status, tools, errors), see ServerInfo — that is ' +
+      'what GET /servers and GET /servers/{name} actually return.',
     properties: {
       name: { type: 'string' },
       type: { type: 'string', enum: ['stdio', 'sse', 'streamable-http', 'openapi'] },
@@ -65,6 +68,147 @@ const schemas: Record<string, OpenAPIV3.SchemaObject> = {
       keepAliveInterval: { type: 'number' },
     },
     additionalProperties: true,
+  },
+  Tool: {
+    type: 'object',
+    properties: {
+      name: { type: 'string', description: 'Prefixed with the server name, e.g. server-name-tool-name' },
+      title: { type: 'string' },
+      description: { type: 'string' },
+      hasDescriptionOverride: { type: 'boolean' },
+      inputSchema: { type: 'object', description: 'JSON Schema for the tool\'s arguments' },
+      enabled: { type: 'boolean' },
+    },
+    required: ['name', 'description', 'inputSchema'],
+  },
+  McpPrompt: {
+    type: 'object',
+    description: 'A prompt exposed by a connected upstream MCP server (not a builtin Skill).',
+    properties: {
+      name: { type: 'string' },
+      title: { type: 'string' },
+      description: { type: 'string' },
+      arguments: { type: 'array', items: ref('PromptArgument') },
+    },
+    required: ['name'],
+  },
+  McpResource: {
+    type: 'object',
+    description: 'A resource exposed by a connected upstream MCP server (not a builtin Resource).',
+    properties: {
+      uri: { type: 'string' },
+      name: { type: 'string' },
+      title: { type: 'string' },
+      description: { type: 'string' },
+      mimeType: { type: 'string' },
+      size: { type: 'integer' },
+    },
+    required: ['uri'],
+  },
+  ServerInfo: {
+    type: 'object',
+    description: 'Live connection state for a server — what GET /servers and GET /servers/{name} return.',
+    properties: {
+      name: { type: 'string' },
+      version: { type: 'string', description: 'Upstream server version, reported during MCP initialize' },
+      owner: { type: 'string', nullable: true },
+      visibility: { type: 'string', enum: ['private', 'public'] },
+      status: { type: 'string', enum: ['connected', 'connecting', 'disconnected', 'oauth_required'] },
+      error: { type: 'string', nullable: true },
+      enabled: { type: 'boolean' },
+      tools: { type: 'array', items: ref('Tool') },
+      prompts: { type: 'array', items: ref('McpPrompt') },
+      resources: { type: 'array', items: ref('McpResource') },
+      config: ref('Server'),
+    },
+    required: ['name', 'status', 'tools', 'prompts', 'resources'],
+  },
+  AddServerRequest: {
+    type: 'object',
+    properties: { name: { type: 'string' }, config: ref('Server') },
+    required: ['name', 'config'],
+  },
+  BatchServerResult: {
+    type: 'object',
+    properties: { name: { type: 'string' }, success: { type: 'boolean' }, message: { type: 'string' } },
+    required: ['name', 'success'],
+  },
+  BatchCreateServersRequest: {
+    type: 'object',
+    properties: { servers: { type: 'array', items: ref('AddServerRequest') } },
+    required: ['servers'],
+  },
+  BatchCreateServersResponse: {
+    type: 'object',
+    properties: {
+      success: { type: 'boolean', description: 'True if at least one server succeeded' },
+      successCount: { type: 'integer' },
+      failureCount: { type: 'integer' },
+      results: { type: 'array', items: ref('BatchServerResult') },
+    },
+    required: ['success', 'successCount', 'failureCount', 'results'],
+  },
+  AddGroupRequest: {
+    type: 'object',
+    properties: {
+      name: { type: 'string' },
+      description: { type: 'string' },
+      servers: { type: 'array', items: { type: 'string' }, description: 'Server names, or full IGroupServerConfig objects' },
+    },
+    required: ['name'],
+  },
+  BatchGroupResult: {
+    type: 'object',
+    properties: { name: { type: 'string' }, success: { type: 'boolean' }, message: { type: 'string' } },
+    required: ['name', 'success'],
+  },
+  BatchCreateGroupsRequest: {
+    type: 'object',
+    properties: { groups: { type: 'array', items: ref('AddGroupRequest') } },
+    required: ['groups'],
+  },
+  BatchCreateGroupsResponse: {
+    type: 'object',
+    properties: {
+      success: { type: 'boolean', description: 'True if at least one group succeeded' },
+      successCount: { type: 'integer' },
+      failureCount: { type: 'integer' },
+      results: { type: 'array', items: ref('BatchGroupResult') },
+    },
+    required: ['success', 'successCount', 'failureCount', 'results'],
+  },
+  ToolCallResult: {
+    type: 'object',
+    description: 'Standard MCP tool-call result shape, returned by tool-execution endpoints.',
+    properties: {
+      content: {
+        type: 'array',
+        items: { type: 'object', properties: { type: { type: 'string' }, text: { type: 'string' } } },
+      },
+      isError: { type: 'boolean' },
+    },
+  },
+  TestModelOption: {
+    type: 'object',
+    description: 'A configured test agent/model that Test Sessions can run against.',
+    properties: {
+      id: { type: 'string' },
+      label: { type: 'string' },
+      provider: { type: 'string', enum: ['ollama', 'goose', 'opencode', 'claude'] },
+      model: { type: 'string' },
+      enabled: { type: 'boolean' },
+    },
+    required: ['id', 'label', 'provider', 'model', 'enabled'],
+  },
+  CreateTestSessionInput: {
+    type: 'object',
+    properties: {
+      modelId: { type: 'string' },
+      skillName: { type: 'string' },
+      groupId: { type: 'string' },
+      arguments: { type: 'object', additionalProperties: { type: 'string' } },
+    },
+    required: ['modelId', 'skillName', 'groupId'],
   },
   Group: {
     type: 'object',
@@ -355,40 +499,37 @@ const paths: OpenAPIV3.PathsObject = {
   '/servers': {
     get: {
       tags: ['Servers'],
-      summary: 'List MCP servers visible to the current user',
-      responses: { '200': jsonResponse('Servers', apiResponse({ type: 'array', items: ref('Server') })), ...standardErrorResponses },
+      summary: 'List MCP servers visible to the current user, with live connection status',
+      responses: { '200': jsonResponse('Servers', apiResponse({ type: 'array', items: ref('ServerInfo') })), ...standardErrorResponses },
     },
     post: {
       tags: ['Servers'],
-      summary: 'Add a new server',
-      requestBody: { required: true, content: { 'application/json': { schema: ref('Server') } } },
-      responses: { '200': jsonResponse('Created', apiResponse(ref('Server'))), ...standardErrorResponses },
+      summary: 'Add a new server and connect to it',
+      requestBody: { required: true, content: { 'application/json': { schema: ref('AddServerRequest') } } },
+      responses: { '200': jsonResponse('Created', apiResponse(ref('ServerInfo'))), ...standardErrorResponses },
     },
   },
   '/servers/batch': {
     post: {
       tags: ['Servers'],
       summary: 'Add multiple servers at once',
-      requestBody: {
-        required: true,
-        content: { 'application/json': { schema: { type: 'object', properties: { servers: { type: 'array', items: ref('Server') } } } } },
-      },
-      responses: { '200': jsonResponse('Batch result', apiResponse()), ...standardErrorResponses },
+      requestBody: { required: true, content: { 'application/json': { schema: ref('BatchCreateServersRequest') } } },
+      responses: { '200': jsonResponse('Per-server results', apiResponse(ref('BatchCreateServersResponse'))), ...standardErrorResponses },
     },
   },
   '/servers/{name}': {
     get: {
       tags: ['Servers'],
-      summary: 'Get one server\'s configuration',
+      summary: 'Get one server\'s live connection status (tools, prompts, resources, errors)',
       parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
-      responses: { '200': jsonResponse('Server', apiResponse(ref('Server'))), ...standardErrorResponses },
+      responses: { '200': jsonResponse('Server', apiResponse(ref('ServerInfo'))), ...standardErrorResponses },
     },
     put: {
       tags: ['Servers'],
       summary: 'Update a server\'s configuration',
       parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
       requestBody: { required: true, content: { 'application/json': { schema: ref('Server') } } },
-      responses: { '200': jsonResponse('Updated', apiResponse(ref('Server'))), ...standardErrorResponses },
+      responses: { '200': jsonResponse('Updated', apiResponse(ref('ServerInfo'))), ...standardErrorResponses },
     },
     delete: {
       tags: ['Servers'],
@@ -410,7 +551,7 @@ const paths: OpenAPIV3.PathsObject = {
       tags: ['Servers'],
       summary: 'Reconnect a server (close and reinitialize its MCP client)',
       parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
-      responses: { '200': jsonResponse('Reloaded', apiResponse()), ...standardErrorResponses },
+      responses: { '200': jsonResponse('Reloaded', apiResponse(ref('ServerInfo'))), ...standardErrorResponses },
     },
   },
   '/servers/{name}/reinstall': {
@@ -571,7 +712,7 @@ const paths: OpenAPIV3.PathsObject = {
     post: {
       tags: ['Groups'],
       summary: 'Create a group',
-      requestBody: { required: true, content: { 'application/json': { schema: ref('Group') } } },
+      requestBody: { required: true, content: { 'application/json': { schema: ref('AddGroupRequest') } } },
       responses: { '200': jsonResponse('Created', apiResponse(ref('Group'))), ...standardErrorResponses },
     },
   },
@@ -579,11 +720,8 @@ const paths: OpenAPIV3.PathsObject = {
     post: {
       tags: ['Groups'],
       summary: 'Create multiple groups at once',
-      requestBody: {
-        required: true,
-        content: { 'application/json': { schema: { type: 'object', properties: { groups: { type: 'array', items: ref('Group') } } } } },
-      },
-      responses: { '200': jsonResponse('Batch result', apiResponse()), ...standardErrorResponses },
+      requestBody: { required: true, content: { 'application/json': { schema: ref('BatchCreateGroupsRequest') } } },
+      responses: { '200': jsonResponse('Per-group results', apiResponse(ref('BatchCreateGroupsResponse'))), ...standardErrorResponses },
     },
   },
   '/groups/{id}': {
@@ -812,9 +950,17 @@ const paths: OpenAPIV3.PathsObject = {
       parameters: [{ name: 'server', in: 'path', required: true, schema: { type: 'string' } }],
       requestBody: {
         required: true,
-        content: { 'application/json': { schema: { type: 'object', properties: { name: { type: 'string' }, arguments: { type: 'object' } } } } },
+        content: {
+          'application/json': {
+            schema: {
+              type: 'object',
+              properties: { name: { type: 'string', description: 'Tool name, without server prefix' }, arguments: { type: 'object' } },
+              required: ['name'],
+            },
+          },
+        },
       },
-      responses: { '200': jsonResponse('Tool result', apiResponse()), ...standardErrorResponses },
+      responses: { '200': jsonResponse('Tool result', ref('ToolCallResult')), ...standardErrorResponses },
     },
   },
   '/mcp/{serverName}/prompts/{promptName}': {
@@ -826,7 +972,21 @@ const paths: OpenAPIV3.PathsObject = {
         { name: 'promptName', in: 'path', required: true, schema: { type: 'string' } },
       ],
       requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { arguments: { type: 'object' } } } } } },
-      responses: { '200': jsonResponse('Prompt content', apiResponse()), ...standardErrorResponses },
+      responses: {
+        '200': jsonResponse('Prompt content, rendered MCP-style', {
+          type: 'object',
+          properties: {
+            messages: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: { role: { type: 'string' }, content: { type: 'object', properties: { type: { type: 'string' }, text: { type: 'string' } } } },
+              },
+            },
+          },
+        }),
+        ...standardErrorResponses,
+      },
     },
   },
 
@@ -863,6 +1023,32 @@ const paths: OpenAPIV3.PathsObject = {
       summary: 'Delete a builtin prompt/skill',
       parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
       responses: { '200': jsonResponse('Deleted', apiResponse()), ...standardErrorResponses },
+    },
+  },
+  '/skills/{name}': {
+    get: {
+      tags: ['Skills'],
+      summary: 'Fetch a single enabled, public skill\'s rendered content by name — no auth',
+      description:
+        'Dedicated public address for a skill (see docs/module/skill/skill.md). Lets an ' +
+        'external agent read a skill\'s instructions directly, without acting as a full MCP ' +
+        'client (connect + prompts/list + prompts/get). Only skills that are both enabled ' +
+        'and visibility: public are served — anything else (wrong name, disabled, private) ' +
+        'responds identically with 404, so the endpoint never reveals which case applies. ' +
+        'This route is NOT under /api and does not accept a session token or bearer key — ' +
+        'unlike every other endpoint in this document, it is unauthenticated by design.',
+      security: [],
+      servers: [{ url: config.basePath || '/', description: 'Root of the app, not /api' }],
+      parameters: [
+        { name: 'name', in: 'path', required: true, schema: { type: 'string' }, description: 'The skill\'s immutable slug' },
+      ],
+      responses: {
+        '200': jsonResponse(
+          'The skill\'s own record, with {{argName}} placeholders in `template` substituted from any matching query-string parameters',
+          ref('Skill'),
+        ),
+        '404': { description: 'Skill not found, disabled, or private — same response for all three cases' },
+      },
     },
   },
 
@@ -915,7 +1101,7 @@ const paths: OpenAPIV3.PathsObject = {
     get: {
       tags: ['Testing'],
       summary: 'List configured test models (Claude Code, Goose, opencode, ...)',
-      responses: { '200': jsonResponse('Models', apiResponse()), ...standardErrorResponses },
+      responses: { '200': jsonResponse('Models', apiResponse({ type: 'array', items: ref('TestModelOption') })), ...standardErrorResponses },
     },
   },
   '/testing/sessions': {
@@ -931,18 +1117,7 @@ const paths: OpenAPIV3.PathsObject = {
       requestBody: {
         required: true,
         content: {
-          'application/json': {
-            schema: {
-              type: 'object',
-              properties: {
-                modelId: { type: 'string' },
-                skillName: { type: 'string' },
-                groupId: { type: 'string' },
-                arguments: { type: 'object', additionalProperties: { type: 'string' } },
-              },
-              required: ['modelId', 'skillName', 'groupId'],
-            },
-          },
+          'application/json': { schema: ref('CreateTestSessionInput') },
         },
       },
       responses: { '200': jsonResponse('Created', apiResponse(ref('TestSession'))), ...standardErrorResponses },
