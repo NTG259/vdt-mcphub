@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BuiltinPrompt, BuiltinResource, PromptArgument } from '@/types';
+import { BuiltinPrompt, BuiltinResource, ExpectedOutputCriterion, PromptArgument } from '@/types';
 import { useBuiltinPromptData } from '@/hooks/useBuiltinPromptData';
 import { useBuiltinResourceData } from '@/hooks/useBuiltinResourceData';
 import { useAuth } from '@/contexts/AuthContext';
@@ -16,6 +16,8 @@ import {
   Search,
   Maximize2,
   Minimize2,
+  Braces,
+  FormInput,
 } from 'lucide-react';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { StatusDot } from '@/components/ui/StatusDot';
@@ -35,6 +37,35 @@ function slugify(text: string): string {
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');
 }
+
+// Shown in the JSON editor when the user opens it before filling in anything —
+// documents every field the form supports in one place.
+const SAMPLE_SKILL_JSON = `{
+  "title": "My Skill Title",
+  "name": "my-skill-slug",
+  "description": "Short description of what this skill does",
+  "template": "Step-by-step instructions for the agent. Use {{argName}} for parameters filled in at invocation time.",
+  "arguments": [
+    {
+      "name": "argName",
+      "title": "Argument Title",
+      "description": "What this argument is for",
+      "required": true
+    }
+  ],
+  "expectedOutput": [
+    {
+      "name": "Criterion name",
+      "description": "Optional longer explanation of what this criterion checks",
+      "expectedValue": "What a passing run's output/process should contain or satisfy",
+      "required": true
+    }
+  ],
+  "resources": [],
+  "tags": ["tag1", "tag2"],
+  "enabled": true,
+  "visibility": "private"
+}`;
 
 interface SkillFormDialogProps {
   prompt?: BuiltinPrompt | null;
@@ -60,6 +91,7 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
   const [nameManuallyEdited, setNameManuallyEdited] = useState(isEditing);
   const [description, setDescription] = useState(prompt?.description || '');
   const [template, setTemplate] = useState(prompt?.template || '');
+  const [criteria, setCriteria] = useState<ExpectedOutputCriterion[]>(prompt?.expectedOutput || []);
   const [enabled, setEnabled] = useState(isEditing ? prompt?.enabled !== false : false);
   const [args, setArgs] = useState<PromptArgument[]>(prompt?.arguments || []);
   const [selectedResources, setSelectedResources] = useState<string[]>(prompt?.resources || []);
@@ -68,6 +100,9 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
   const [newTag, setNewTag] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [instructionsExpanded, setInstructionsExpanded] = useState(false);
+  const [mode, setMode] = useState<'form' | 'json'>('form');
+  const [jsonText, setJsonText] = useState('');
+  const [jsonError, setJsonError] = useState<string | null>(null);
 
   const handleTitleChange = (value: string) => {
     setTitle(value);
@@ -88,6 +123,22 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
     setArgs(args.map((a, i) => (i === index ? { ...a, [field]: value } : a)));
   };
 
+  const handleAddCriterion = () => {
+    setCriteria([...criteria, { name: '', description: '', expectedValue: '', required: false }]);
+  };
+
+  const handleRemoveCriterion = (index: number) => {
+    setCriteria(criteria.filter((_, i) => i !== index));
+  };
+
+  const handleCriterionChange = (
+    index: number,
+    field: keyof ExpectedOutputCriterion,
+    value: string | boolean,
+  ) => {
+    setCriteria(criteria.map((c, i) => (i === index ? { ...c, [field]: value } : c)));
+  };
+
   const handleAddTag = () => {
     const tag = newTag.trim().toLowerCase();
     if (tag && !tags.includes(tag)) {
@@ -104,6 +155,118 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
     setSelectedResources((prev) =>
       prev.includes(uri) ? prev.filter((r) => r !== uri) : [...prev, uri],
     );
+  };
+
+  const handleSwitchToJson = () => {
+    const hasContent = title.trim() || name.trim() || template.trim();
+    setJsonText(
+      hasContent
+        ? JSON.stringify(
+            {
+              title,
+              name,
+              description,
+              template,
+              arguments: args,
+              expectedOutput: criteria,
+              resources: selectedResources,
+              tags,
+              enabled,
+              visibility,
+            },
+            null,
+            2,
+          )
+        : SAMPLE_SKILL_JSON,
+    );
+    setJsonError(null);
+    setMode('json');
+  };
+
+  const handleApplyJson = () => {
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(jsonText);
+    } catch (err) {
+      setJsonError(err instanceof Error ? err.message : 'Invalid JSON');
+      return;
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      setJsonError('JSON must be an object with skill fields');
+      return;
+    }
+    if (parsed.title !== undefined && typeof parsed.title !== 'string') {
+      setJsonError('"title" must be a string');
+      return;
+    }
+    if (parsed.name !== undefined && typeof parsed.name !== 'string') {
+      setJsonError('"name" must be a string');
+      return;
+    }
+    if (parsed.template !== undefined && typeof parsed.template !== 'string') {
+      setJsonError('"template" must be a string');
+      return;
+    }
+    if (parsed.arguments !== undefined && !Array.isArray(parsed.arguments)) {
+      setJsonError('"arguments" must be an array');
+      return;
+    }
+    if (parsed.expectedOutput !== undefined && !Array.isArray(parsed.expectedOutput)) {
+      setJsonError('"expectedOutput" must be an array');
+      return;
+    }
+    if (parsed.resources !== undefined && !Array.isArray(parsed.resources)) {
+      setJsonError('"resources" must be an array');
+      return;
+    }
+    if (parsed.tags !== undefined && !Array.isArray(parsed.tags)) {
+      setJsonError('"tags" must be an array');
+      return;
+    }
+
+    if (typeof parsed.title === 'string') setTitle(parsed.title);
+    if (typeof parsed.name === 'string') {
+      setName(parsed.name);
+      setNameManuallyEdited(true);
+    }
+    if (typeof parsed.description === 'string') setDescription(parsed.description);
+    if (typeof parsed.template === 'string') setTemplate(parsed.template);
+    if (Array.isArray(parsed.arguments)) {
+      setArgs(
+        parsed.arguments.map((a) => ({
+          name: typeof a?.name === 'string' ? a.name : '',
+          title: typeof a?.title === 'string' ? a.title : undefined,
+          description: typeof a?.description === 'string' ? a.description : undefined,
+          required: typeof a?.required === 'boolean' ? a.required : undefined,
+        })),
+      );
+    }
+    if (Array.isArray(parsed.expectedOutput)) {
+      setCriteria(
+        parsed.expectedOutput.map((c) => ({
+          name: typeof c?.name === 'string' ? c.name : '',
+          description: typeof c?.description === 'string' ? c.description : undefined,
+          expectedValue: typeof c?.expectedValue === 'string' ? c.expectedValue : '',
+          required: typeof c?.required === 'boolean' ? c.required : false,
+        })),
+      );
+    }
+    if (Array.isArray(parsed.resources)) {
+      setSelectedResources(parsed.resources.filter((r): r is string => typeof r === 'string'));
+    }
+    if (Array.isArray(parsed.tags)) {
+      setTags(
+        parsed.tags
+          .filter((tg): tg is string => typeof tg === 'string')
+          .map((tg) => tg.trim().toLowerCase())
+          .filter(Boolean),
+      );
+    }
+    if (typeof parsed.enabled === 'boolean') setEnabled(parsed.enabled);
+    if (parsed.visibility === 'private' || parsed.visibility === 'public') setVisibility(parsed.visibility);
+
+    setJsonError(null);
+    setMode('form');
   };
 
   const warnings = useMemo(() => {
@@ -165,6 +328,22 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
       argNameSet.add(a.name);
     }
 
+    const trimmedCriteria = criteria
+      .map((c) => ({ ...c, name: c.name.trim(), expectedValue: c.expectedValue.trim() }))
+      .filter((c) => c.name || c.expectedValue);
+    const criterionNameSet = new Set<string>();
+    for (const c of trimmedCriteria) {
+      if (!c.name || !c.expectedValue) {
+        setError(t('skills.expectedOutputIncomplete'));
+        return;
+      }
+      if (criterionNameSet.has(c.name)) {
+        setError(t('skills.expectedOutputDuplicate', { name: c.name }));
+        return;
+      }
+      criterionNameSet.add(c.name);
+    }
+
     setIsSubmitting(true);
     try {
       const data: Omit<BuiltinPrompt, 'id'> = {
@@ -173,6 +352,7 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
         title: title.trim(),
         description: description.trim() || (isEditing ? null as any : undefined),
         template,
+        expectedOutput: trimmedCriteria.length > 0 ? trimmedCriteria : (isEditing ? [] : undefined),
         arguments: trimmedArgs.length > 0 ? trimmedArgs : (isEditing ? [] : undefined),
         enabled,
         resources: selectedResources.length > 0 ? selectedResources : (isEditing ? [] : undefined),
@@ -198,9 +378,39 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
         className={`bg-white dark:bg-gray-800 p-8 rounded-xl shadow-2xl w-full mx-4 border border-gray-100 dark:border-gray-700 max-h-[90vh] overflow-y-auto transition-all duration-200 ${instructionsExpanded ? 'max-w-5xl' : 'max-w-3xl'}`}
       >
         <form onSubmit={handleSubmit}>
-          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-6">
-            {isEditing ? t('skills.edit') : t('skills.addNew')}
-          </h2>
+          <div className="flex items-center justify-between gap-3 mb-6">
+            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">
+              {isEditing ? t('skills.edit') : t('skills.addNew')}
+            </h2>
+            <div className="flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 p-0.5">
+              <button
+                type="button"
+                onClick={() => setMode('form')}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                  mode === 'form'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+                disabled={isSubmitting}
+              >
+                <FormInput size={12} />
+                {t('skills.formMode')}
+              </button>
+              <button
+                type="button"
+                onClick={handleSwitchToJson}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                  mode === 'json'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                }`}
+                disabled={isSubmitting}
+              >
+                <Braces size={12} />
+                {t('skills.jsonMode')}
+              </button>
+            </div>
+          </div>
 
           {error && (
             <div className="bg-red-50 border-l-4 border-red-500 text-red-700 p-4 mb-6 rounded-md">
@@ -208,6 +418,31 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
             </div>
           )}
 
+          {mode === 'json' ? (
+            <div>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">{t('skills.jsonHint')}</p>
+              <textarea
+                value={jsonText}
+                onChange={(e) => setJsonText(e.target.value)}
+                rows={20}
+                spellCheck={false}
+                className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 font-mono text-xs transition-all duration-200 resize-y min-h-[50vh]"
+                disabled={isSubmitting}
+              />
+              {jsonError && (
+                <p className="mt-2 text-xs text-red-600 dark:text-red-400">{jsonError}</p>
+              )}
+              <div className="flex justify-end gap-2 mt-4">
+                <button type="button" onClick={onCancel} className="hub-btn" disabled={isSubmitting}>
+                  {t('common.cancel')}
+                </button>
+                <button type="button" onClick={handleApplyJson} className="hub-btn primary" disabled={isSubmitting}>
+                  {t('skills.applyJson')}
+                </button>
+              </div>
+            </div>
+          ) : (
+          <>
           <div className="space-y-5">
             {/* Title */}
             <div>
@@ -277,6 +512,79 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {t('skills.instructionsHint')}
               </p>
+            </div>
+
+            {/* Expected output (self-scoring criteria) */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {t('skills.expectedOutput')}
+                </label>
+                <button
+                  type="button"
+                  onClick={handleAddCriterion}
+                  className="text-blue-600 hover:text-blue-800 text-sm flex items-center"
+                  disabled={isSubmitting}
+                >
+                  <Plus size={14} className="mr-1" />
+                  {t('skills.addCriterion')}
+                </button>
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                {t('skills.expectedOutputHint')}
+              </p>
+              {criteria.map((c, index) => (
+                <div
+                  key={index}
+                  className="p-3 mb-2 rounded-lg border border-gray-200 dark:border-gray-600 space-y-2"
+                  style={{ background: 'var(--hub-bg-2)' }}
+                >
+                  <div className="flex items-start gap-2">
+                    <input
+                      type="text"
+                      value={c.name}
+                      onChange={(e) => handleCriterionChange(index, 'name', e.target.value)}
+                      placeholder={t('skills.criterionName')}
+                      className="flex-1 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      disabled={isSubmitting}
+                    />
+                    <label className="flex items-center text-sm text-gray-600 dark:text-gray-400 whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={c.required}
+                        onChange={(e) => handleCriterionChange(index, 'required', e.target.checked)}
+                        className="mr-1"
+                        disabled={isSubmitting}
+                      />
+                      {t('skills.criterionRequired')}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCriterion(index)}
+                      className="text-red-500 hover:text-red-700 p-1"
+                      disabled={isSubmitting}
+                    >
+                      <X size={16} />
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={c.description || ''}
+                    onChange={(e) => handleCriterionChange(index, 'description', e.target.value)}
+                    placeholder={t('skills.criterionDescription')}
+                    className="w-full px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    disabled={isSubmitting}
+                  />
+                  <input
+                    type="text"
+                    value={c.expectedValue}
+                    onChange={(e) => handleCriterionChange(index, 'expectedValue', e.target.value)}
+                    placeholder={t('skills.criterionExpectedValue')}
+                    className="w-full px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    disabled={isSubmitting}
+                  />
+                </div>
+              ))}
             </div>
 
             {/* Resources */}
@@ -505,6 +813,8 @@ const SkillFormDialog: React.FC<SkillFormDialogProps> = ({
               {isSubmitting ? t('common.saving') : t('common.save')}
             </button>
           </div>
+          </>
+          )}
         </form>
       </div>
     </div>
@@ -874,6 +1184,37 @@ const SkillsPage: React.FC = () => {
                         </div>
                       </div>
                     )}
+                  </div>
+                )}
+                {isExpanded && skill.expectedOutput && skill.expectedOutput.length > 0 && (
+                  <div
+                    style={{
+                      padding: '12px 16px 14px 38px',
+                      background: 'var(--hub-bg-2)',
+                      borderTop: '1px solid var(--hub-line-2)',
+                    }}
+                  >
+                    <div className="hub-sect" style={{ marginBottom: 5 }}>
+                      {t('skills.expectedOutput')}
+                    </div>
+                    <div className="space-y-1.5">
+                      {skill.expectedOutput.map((c, i) => (
+                        <div key={i} style={{ fontSize: 12, color: 'var(--hub-ink-2)', lineHeight: 1.45 }}>
+                          <span className="hub-mono hub-tag accent" style={{ fontSize: 11 }}>
+                            {c.name}
+                          </span>
+                          {c.required && (
+                            <span style={{ color: 'var(--hub-err)', fontSize: 11, marginLeft: 4 }}>*</span>
+                          )}
+                          <span style={{ color: 'var(--hub-ink-3)' }}> — {c.expectedValue}</span>
+                          {c.description && (
+                            <div style={{ color: 'var(--hub-ink-3)', fontSize: 11.5, marginTop: 1 }}>
+                              {c.description}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
                 <div

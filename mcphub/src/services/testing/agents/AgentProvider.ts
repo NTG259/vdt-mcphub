@@ -9,6 +9,10 @@ export interface AgentRunParams {
   prompt: string;
   groupId: string;
   onLog: (line: string) => void;
+  // Called as soon as each tool call completes (success or error), before the
+  // run finishes — lets the caller persist tool-call history incrementally so
+  // it survives a cancel/abort instead of only being saved from the final result.
+  onToolCall: (call: ToolCallRecord) => void;
   signal?: AbortSignal;
   // Set only when the test session has sandbox mode enabled. Agents that
   // connect back to MCPHub as an MCP client should attach this to their

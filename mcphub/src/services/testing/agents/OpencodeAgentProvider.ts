@@ -48,7 +48,11 @@ class OpencodeStreamParser implements AgentStreamParser {
   private toolCalls: ToolCallRecord[] = [];
   private finalizedCallIds = new Set<string>();
 
-  handleStdoutLine(line: string, onLog: (line: string) => void): void {
+  handleStdoutLine(
+    line: string,
+    onLog: (line: string) => void,
+    onToolCall: (call: ToolCallRecord) => void,
+  ): void {
     let event: OpencodeEvent;
     try {
       event = JSON.parse(line) as OpencodeEvent;
@@ -73,14 +77,16 @@ class OpencodeStreamParser implements AgentStreamParser {
 
       const startedAt = part.state.time?.start ?? event.timestamp;
       const finishedAt = part.state.time?.end ?? event.timestamp;
-      this.toolCalls.push({
+      const record: ToolCallRecord = {
         tool: toolName,
         input: part.state.input ?? {},
         output,
         isError,
         startedAt: new Date(startedAt).toISOString(),
         finishedAt: new Date(finishedAt).toISOString(),
-      });
+      };
+      this.toolCalls.push(record);
+      onToolCall(record);
     } else if (event.type === 'text' && event.part && (event.part as OpencodeTextPart).type === 'text') {
       this.textParts.push((event.part as OpencodeTextPart).text ?? '');
     }

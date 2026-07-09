@@ -90,7 +90,7 @@ const GroupCard = ({ group, servers, onEdit, onDelete, cost }: GroupCardProps) =
     }
   };
 
-  const groupEndpoint = `${baseUrl}/sse/${group.name}`;
+  const groupEndpoint = `${baseUrl}/mcp/${group.name}`;
 
   const serverNames = getServerNames(group.servers);
   const groupServers = servers.filter((s) => serverNames.includes(s.name));
@@ -335,7 +335,7 @@ const GroupCard = ({ group, servers, onEdit, onDelete, cost }: GroupCardProps) =
             className="hub-mono break-all"
             style={{ fontSize: 12, color: 'var(--hub-ink-2)', lineHeight: 1.4 }}
           >
-            <span style={{ color: 'var(--hub-ink-3)' }}>/sse/</span>
+            <span style={{ color: 'var(--hub-ink-3)' }}>/mcp/</span>
             <b style={{ color: 'var(--hub-ink)', fontWeight: 600 }}>{group.name}</b>
           </div>
           <div className="flex gap-1.5 mt-2">

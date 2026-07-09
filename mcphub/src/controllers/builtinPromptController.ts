@@ -1,11 +1,11 @@
 import { Request, Response } from 'express';
-import { ApiResponse, BuiltinPrompt, PromptArgument } from '../types/index.js';
+import { ApiResponse, BuiltinPrompt, ExpectedOutputCriterion, PromptArgument } from '../types/index.js';
 import { getBuiltinPromptDao, getBuiltinResourceDao } from '../dao/index.js';
 import { canAccessOwnedItem, canMutateOwnedItem } from '../utils/ownerResolution.js';
 import { getDataService } from '../services/services.js';
 
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/;
-const ALLOWED_FIELDS = ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'resources', 'tags', 'visibility'] as const;
+const ALLOWED_FIELDS = ['title', 'description', 'template', 'arguments', 'expectedOutput', 'enabled', 'type', 'resources', 'tags', 'visibility'] as const;
 
 type RequestUser = { id?: string; username: string; isAdmin?: boolean };
 
@@ -66,6 +66,53 @@ function validateArguments(args: unknown): { valid: boolean; message?: string; c
   return { valid: true, cleaned };
 }
 
+function validateExpectedOutput(
+  value: unknown,
+): { valid: boolean; message?: string; cleaned?: ExpectedOutputCriterion[] } {
+  if (value === null) return { valid: true, cleaned: undefined };
+  if (!Array.isArray(value)) {
+    return { valid: false, message: 'expectedOutput must be an array of criteria' };
+  }
+  const names = new Set<string>();
+  const cleaned: ExpectedOutputCriterion[] = [];
+  for (const item of value) {
+    if (typeof item !== 'object' || item === null) {
+      return { valid: false, message: 'each expectedOutput criterion must be an object' };
+    }
+    const c = item as Record<string, unknown>;
+    if (typeof c.name !== 'string' || !c.name.trim()) {
+      return { valid: false, message: 'each expectedOutput criterion must have a non-empty name' };
+    }
+    const trimmedName = c.name.trim();
+    if (names.has(trimmedName)) {
+      return { valid: false, message: `duplicate expectedOutput criterion name '${trimmedName}'` };
+    }
+    if (c.description !== undefined && c.description !== null && typeof c.description !== 'string') {
+      return { valid: false, message: 'expectedOutput criterion description must be a string or null' };
+    }
+    if (typeof c.expectedValue !== 'string' || !c.expectedValue.trim()) {
+      return {
+        valid: false,
+        message: `expectedOutput criterion '${trimmedName}' must have a non-empty expectedValue`,
+      };
+    }
+    if (typeof c.required !== 'boolean') {
+      return {
+        valid: false,
+        message: `expectedOutput criterion '${trimmedName}' must have a boolean required flag`,
+      };
+    }
+    names.add(trimmedName);
+    cleaned.push({
+      name: trimmedName,
+      description: typeof c.description === 'string' ? c.description.trim() || undefined : undefined,
+      expectedValue: c.expectedValue.trim(),
+      required: c.required,
+    });
+  }
+  return { valid: true, cleaned };
+}
+
 function dedupeUris(uris: string[]): string[] {
   return [...new Set(uris)];
 }
@@ -90,6 +137,7 @@ function buildCreateDto(body: Record<string, unknown>): Omit<BuiltinPrompt, 'id'
   };
   if (body.title !== undefined && body.title !== null) dto.title = body.title as string;
   if (body.description !== undefined && body.description !== null) dto.description = body.description as string;
+  if (body.expectedOutput !== undefined && body.expectedOutput !== null) dto.expectedOutput = body.expectedOutput as ExpectedOutputCriterion[];
   if (body.arguments !== undefined) dto.arguments = body.arguments as PromptArgument[];
   if (body.resources !== undefined) dto.resources = body.resources as string[];
   if (body.tags !== undefined) dto.tags = body.tags as string[];
@@ -190,6 +238,15 @@ export const createBuiltinPrompt = async (req: Request, res: Response): Promise<
     if (body.description !== undefined && body.description !== null && typeof body.description !== 'string') {
       res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'description must be a string or null' });
       return;
+    }
+
+    if (body.expectedOutput !== undefined && body.expectedOutput !== null) {
+      const eoResult = validateExpectedOutput(body.expectedOutput);
+      if (!eoResult.valid) {
+        res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: eoResult.message });
+        return;
+      }
+      body.expectedOutput = eoResult.cleaned;
     }
 
     if (body.enabled !== undefined && typeof body.enabled !== 'boolean') {
@@ -411,6 +468,19 @@ export const updateBuiltinPrompt = async (req: Request, res: Response): Promise<
       }
       if (typeof body.description === 'string') {
         body.description = body.description.trim();
+      }
+    }
+
+    if ('expectedOutput' in body) {
+      if (body.expectedOutput === null) {
+        body.expectedOutput = null;
+      } else {
+        const eoResult = validateExpectedOutput(body.expectedOutput);
+        if (!eoResult.valid) {
+          res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: eoResult.message });
+          return;
+        }
+        body.expectedOutput = eoResult.cleaned ?? null;
       }
     }
 

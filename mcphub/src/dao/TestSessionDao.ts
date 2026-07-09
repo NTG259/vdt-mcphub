@@ -33,6 +33,8 @@ export class TestSessionDaoDbImpl implements TestSessionDao {
       logs: entity.logs,
       result: entity.result,
       toolCalls: entity.toolCalls ? (JSON.parse(entity.toolCalls) as ToolCallRecord[]) : undefined,
+      selfScoreResults: entity.selfScoreResults,
+      selfScoredAt: entity.selfScoredAt?.toISOString(),
       startedAt: entity.startedAt?.toISOString(),
       finishedAt: entity.finishedAt?.toISOString(),
       createdAt: entity.createdAt.toISOString(),
@@ -75,6 +77,7 @@ export class TestSessionDaoDbImpl implements TestSessionDao {
     const updates: any = { ...data };
     if (data.startedAt) updates.startedAt = new Date(data.startedAt);
     if (data.finishedAt) updates.finishedAt = new Date(data.finishedAt);
+    if (data.selfScoredAt) updates.selfScoredAt = new Date(data.selfScoredAt);
     if (data.toolCalls !== undefined) updates.toolCalls = JSON.stringify(data.toolCalls);
     const entity = await this.repository.update(id, updates);
     return entity ? this.toModel(entity) : null;

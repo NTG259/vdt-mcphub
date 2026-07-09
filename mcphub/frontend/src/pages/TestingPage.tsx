@@ -199,6 +199,20 @@ const StatusBadge: React.FC<{ status: TestSessionStatus }> = ({ status }) => {
   );
 };
 
+const selfScoreStyle: Record<'pass' | 'fail', { bg: string; fg: string; bd: string }> = {
+  pass: { bg: 'oklch(0.93 0.08 145)', fg: 'oklch(0.35 0.15 145)', bd: 'oklch(0.85 0.1 145)' },
+  fail: { bg: 'oklch(0.95 0.05 25)', fg: 'oklch(0.45 0.18 25)', bd: 'oklch(0.85 0.1 25)' },
+};
+
+const SelfScoreBadge: React.FC<{ passed: boolean }> = ({ passed }) => {
+  const s = selfScoreStyle[passed ? 'pass' : 'fail'];
+  return (
+    <span className="hub-tag inline-flex items-center gap-1" style={{ fontSize: 10, background: s.bg, color: s.fg, borderColor: s.bd }}>
+      {passed ? 'PASS' : 'FAIL'}
+    </span>
+  );
+};
+
 function logLineColor(line: string): string {
   if (line.startsWith('[error]') || line.startsWith('[failed]')) return 'var(--hub-err)';
   if (line.startsWith('[tool] error')) return 'oklch(0.55 0.2 25)';
@@ -345,6 +359,7 @@ const TestingPage: React.FC = () => {
   // ── Log state
   const [autoScroll, setAutoScroll] = useState(true);
   const [monitorView, setMonitorView] = useState<'logs' | 'output' | 'tools'>(persisted.monitorView || 'logs');
+  const [resultExpanded, setResultExpanded] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
 
   // Persist UI state across navigation
@@ -366,6 +381,13 @@ const TestingPage: React.FC = () => {
   const logLines = (activeSession?.logs ?? '').split('\n').filter(Boolean);
   const resultText = activeSession?.result ?? '';
   const isRunning = activeSession?.status === 'queued' || activeSession?.status === 'running';
+  const activeSessionSkill =
+    prompts.find((p) => p.id === activeSession?.builtinPromptId) ||
+    prompts.find((p) => p.name === activeSession?.skillName);
+  const selfScoringExpected = !!activeSessionSkill?.expectedOutput?.length;
+  const selfScoreFailed = (activeSession?.logs ?? '').includes('[selfscore:error]');
+  const selfScorePending =
+    selfScoringExpected && !isRunning && !activeSession?.selfScoreResults && !selfScoreFailed;
   const selectedModel = models.find((m) => m.id === selectedModelId) || null;
   const selectedGroup = groups.find((g) => g.id === selectedGroupId) || null;
   const resourcesByUri = useMemo(() => {
@@ -388,6 +410,10 @@ const TestingPage: React.FC = () => {
     if (monitorView === 'logs' && autoScroll && logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [logLines.length, autoScroll, monitorView]);
 
+  useEffect(() => {
+    setResultExpanded(false);
+  }, [activeSessionId]);
+
   // ── Handlers
   const handleSkillChange = (name: string) => {
     setSelectedSkill(name);
@@ -401,13 +427,23 @@ const TestingPage: React.FC = () => {
       const session = await createTestSession({ modelId: selectedModelId, skillName: selectedSkill, groupId: selectedGroupId, sandboxEnabled });
       setSessions((prev) => [session, ...prev]);
       setActiveSessionId(session.id);
-      // Poll while queued or running
+      const expectsSelfScore = !!skill?.expectedOutput?.length;
+      // Poll while queued/running, and — when the skill declares expectedOutput —
+      // keep polling past that until self-scoring finishes too. Self-scoring runs
+      // as a separate step after the main status is already passed/failed, so
+      // stopping as soon as status leaves queued/running left the UI frozen
+      // without selfScoreResults until the user manually reloaded the page.
       if (pollingRef.current) clearInterval(pollingRef.current);
       pollingRef.current = setInterval(async () => {
         try {
           const updated = await getTestSession(session.id);
           setSessions((prev) => prev.map((s) => s.id === updated.id ? updated : s));
-          if (updated.status !== 'queued' && updated.status !== 'running') {
+          const stillRunning = updated.status === 'queued' || updated.status === 'running';
+          const selfScoreSettled =
+            !expectsSelfScore ||
+            !!updated.selfScoreResults ||
+            (updated.logs ?? '').includes('[selfscore:error]');
+          if (!stillRunning && selfScoreSettled) {
             clearInterval(pollingRef.current!);
             pollingRef.current = null;
           }
@@ -980,8 +1016,20 @@ const TestingPage: React.FC = () => {
 
                     {activeSession!.result ? (
                       <>
-                        <div className="hub-sect" style={{ fontSize: 10 }}>Result</div>
-                        <pre className="hub-mono" style={{ fontSize: 11, lineHeight: 1.55, color: 'var(--hub-ink-2)', background: 'var(--hub-surface)', border: '1px solid var(--hub-line)', borderRadius: 5, padding: '8px 10px', overflowX: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="hub-sect" style={{ fontSize: 10 }}>Result</div>
+                          <button
+                            type="button"
+                            onClick={() => setResultExpanded((v) => !v)}
+                            className="hub-btn sm inline-flex items-center gap-1"
+                            style={{ fontSize: 10, padding: '2px 7px' }}
+                            title={resultExpanded ? 'Collapse result' : 'Show full result'}
+                          >
+                            {resultExpanded ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+                            {resultExpanded ? 'Collapse' : 'Expand'}
+                          </button>
+                        </div>
+                        <pre className="hub-mono" style={{ fontSize: 11, lineHeight: 1.55, color: 'var(--hub-ink-2)', background: 'var(--hub-surface)', border: '1px solid var(--hub-line)', borderRadius: 5, padding: '8px 10px', maxHeight: resultExpanded ? undefined : 220, overflowX: 'auto', overflowY: resultExpanded ? 'auto' : 'hidden', whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0 }}>
                           {activeSession!.result}
                         </pre>
                       </>
@@ -990,6 +1038,39 @@ const TestingPage: React.FC = () => {
                         {isRunning ? <Loader2 size={18} className="animate-spin" /> : <FlaskConical size={18} />}
                         <span>{isRunning ? 'Waiting for result...' : 'No result for this session'}</span>
                       </div>
+                    )}
+
+                    {(activeSession!.selfScoreResults || selfScorePending) && (
+                      <>
+                        <div className="hub-sect" style={{ fontSize: 10 }}>Self-score</div>
+                        {activeSession!.selfScoreResults ? (
+                          <div className="space-y-2">
+                            {activeSession!.selfScoreResults.map((r, i) => (
+                              <div
+                                key={i}
+                                style={{ borderLeft: `2px solid ${r.passed ? 'oklch(0.7 0.15 145)' : 'oklch(0.7 0.15 25)'}`, paddingLeft: 8 }}
+                              >
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <SelfScoreBadge passed={r.passed} />
+                                  <span style={{ fontSize: 11.5, color: 'var(--hub-ink)', fontWeight: 500 }}>{r.name}</span>
+                                  {r.required && (
+                                    <span style={{ fontSize: 10, color: 'var(--hub-ink-3)' }}>(required)</span>
+                                  )}
+                                </div>
+                                {r.reasoning && (
+                                  <div style={{ fontSize: 11.5, lineHeight: 1.5, color: 'var(--hub-ink-2)', marginTop: 1 }}>
+                                    {r.reasoning}
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5" style={{ fontSize: 11.5, color: 'var(--hub-ink-3)' }}>
+                            <Loader2 size={11} className="animate-spin" /> Grading run against expected output…
+                          </div>
+                        )}
+                      </>
                     )}
 
                     {activeSession!.errorMessage && (

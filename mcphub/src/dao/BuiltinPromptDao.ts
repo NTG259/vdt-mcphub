@@ -24,7 +24,14 @@ export class BuiltinPromptDaoImpl extends JsonFileBaseDao implements BuiltinProm
     const settings = await this.loadSettings();
     // Legacy rows created before ownership/visibility existed have no `visibility`
     // field at all; treat them as 'public' to preserve their existing MCP exposure.
-    return (settings.prompts || []).map((p) => ({ ...p, visibility: p.visibility ?? 'public' }));
+    // expectedOutput was a free-text string before it became a structured criteria
+    // list — discard any row still holding the old shape instead of shipping it to
+    // the frontend, which expects an array.
+    return (settings.prompts || []).map((p) => ({
+      ...p,
+      visibility: p.visibility ?? 'public',
+      expectedOutput: Array.isArray(p.expectedOutput) ? p.expectedOutput : undefined,
+    }));
   }
 
   private async savePrompts(prompts: BuiltinPrompt[]): Promise<void> {

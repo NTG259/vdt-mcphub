@@ -1,7 +1,22 @@
 import { BuiltinPromptDao } from './BuiltinPromptDao.js';
-import { BuiltinPrompt as BuiltinPromptModel } from '../types/index.js';
+import { BuiltinPrompt as BuiltinPromptModel, ExpectedOutputCriterion } from '../types/index.js';
 import { BuiltinPromptRepository } from '../db/repositories/BuiltinPromptRepository.js';
 import { BuiltinResourceRepository } from '../db/repositories/BuiltinResourceRepository.js';
+
+// expectedOutput is stored as raw JSON text and parsed here (not via TypeORM's
+// simple-json column type) so rows written before this field became a
+// structured criteria list — when it was still a free-text string — degrade
+// to "no criteria" instead of throwing and breaking the whole prompts list.
+function parseExpectedOutput(raw?: string): ExpectedOutputCriterion[] | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ExpectedOutputCriterion[]) : undefined;
+  } catch {
+    console.warn('Discarding unparseable legacy expectedOutput value (pre-dates structured criteria format)');
+    return undefined;
+  }
+}
 
 /**
  * Database-backed BuiltinPrompt DAO implementation.
@@ -25,6 +40,7 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       description: entity.description,
       template: entity.template,
       arguments: entity.arguments,
+      expectedOutput: parseExpectedOutput(entity.expectedOutput),
       enabled: entity.enabled,
       type: entity.type as BuiltinPromptModel['type'],
       resources: entity.resourceLinks?.map((link) => link.resource?.uri).filter((uri): uri is string => !!uri),
@@ -76,6 +92,7 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
       description: data.description,
       template: data.template,
       arguments: data.arguments,
+      expectedOutput: data.expectedOutput ? JSON.stringify(data.expectedOutput) : undefined,
       enabled: data.enabled !== undefined ? data.enabled : true,
       type: data.type,
       resourceIds,
@@ -104,6 +121,9 @@ export class BuiltinPromptDaoDbImpl implements BuiltinPromptDao {
     for (const key of ['title', 'description', 'template', 'arguments', 'enabled', 'type', 'tags', 'owner', 'visibility'] as const) {
       if ((data as any)[key] === undefined) continue;
       updatePayload[key] = (data as any)[key] === null ? null : (data as any)[key];
+    }
+    if (data.expectedOutput !== undefined) {
+      updatePayload['expectedOutput'] = data.expectedOutput === null ? null : JSON.stringify(data.expectedOutput);
     }
 
     if (data.resources !== undefined) {

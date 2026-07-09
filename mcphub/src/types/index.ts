@@ -305,6 +305,15 @@ export interface Resource {
   _meta?: Record<string, unknown>; // Extension metadata, including MCP Apps metadata
 }
 
+// A single acceptance criterion within a skill's expectedOutput rubric — the
+// testing agent grades each one independently (pass/fail) after a run finishes.
+export interface ExpectedOutputCriterion {
+  name: string; // Short criterion name, e.g. "Reports disk usage"
+  description?: string; // Optional longer explanation of what this criterion checks
+  expectedValue: string; // What a passing run's output/process should contain or satisfy
+  required: boolean; // Whether this criterion must pass for the overall run to be acceptable
+}
+
 // Built-in prompt defined via configuration
 export interface BuiltinPrompt {
   id: string; // Unique identifier (UUID)
@@ -313,6 +322,7 @@ export interface BuiltinPrompt {
   description?: string; // Brief description
   template: string; // Template body with {{parameter}} placeholders
   arguments?: PromptArgument[]; // Argument definitions matching placeholders
+  expectedOutput?: ExpectedOutputCriterion[]; // Acceptance criteria used by the testing agent to self-score its own runs
   enabled?: boolean; // Whether this prompt is active (default: true)
   type?: 'skill' | 'template'; // Discriminator: 'skill' for agent skills, 'template' for legacy prompts
   resources?: string[]; // Resource IDs (UUIDs) this skill references — stored in junction table builtin_prompt_resources in DB mode
@@ -555,6 +565,14 @@ export interface ToolCallRecord {
   finishedAt: string;
 }
 
+// Per-criterion grading outcome — one entry per ExpectedOutputCriterion on the skill.
+export interface SelfScoreCriterionResult {
+  name: string; // Matches ExpectedOutputCriterion.name
+  required: boolean; // Copied from the criterion at grading time, for display without a skill lookup
+  passed: boolean;
+  reasoning?: string;
+}
+
 export interface ITestSession {
   id: string;
   modelId: string;
@@ -570,6 +588,11 @@ export interface ITestSession {
   result?: string;
   errorMessage?: string;
   toolCalls?: ToolCallRecord[];
+  // Populated after the run completes, when the skill declares an expectedOutput —
+  // a follow-up grading call comparing the run against each criterion. Advisory only;
+  // does not affect `status` above, which reflects purely technical execution outcome.
+  selfScoreResults?: SelfScoreCriterionResult[];
+  selfScoredAt?: string;
   startedAt?: string;
   finishedAt?: string;
   createdAt: string;

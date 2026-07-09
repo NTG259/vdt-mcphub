@@ -39,6 +39,14 @@ export class BuiltinPrompt {
     required?: boolean;
   }>;
 
+  // Stored as raw JSON text (not 'simple-json') and parsed manually in
+  // BuiltinPromptDaoDbImpl — this column previously held a free-text string
+  // (pre-dating the structured-criteria format), and simple-json's automatic
+  // JSON.parse on read would throw on that legacy content instead of degrading
+  // gracefully.
+  @Column({ type: 'text', nullable: true, name: 'expected_output' })
+  expectedOutput?: string;
+
   @Column({ type: 'boolean', default: true })
   enabled: boolean;
 

@@ -3,6 +3,7 @@ import { getBuiltinPromptDao, getBuiltinResourceDao, getTestSessionDao } from '.
 import { SandboxLeasePool } from '../sandbox/SandboxLeasePool.js';
 import { getSandboxSshTarget } from '../sandbox/sandboxSshTunnel.js';
 import { getAgentProvider } from './agents/registry.js';
+import { scoreAgainstExpectedOutput } from './selfScoring.js';
 import {
   BuiltinPrompt,
   BuiltinResource,
@@ -114,10 +115,19 @@ export class TestSessionService {
     await this.dao.update(sessionId, { status: 'running', startedAt: new Date().toISOString() });
 
     const logs: string[] = [];
+    const toolCallLog: ToolCallRecord[] = [];
 
     const appendLog = (line: string) => {
       logs.push(line);
       this.dao.update(sessionId, { logs: logs.join('\n') }).catch(() => {});
+    };
+
+    // Persisted as each tool call completes (not just at the end of the run) so
+    // the history already made is kept even if the session is cancelled or the
+    // agent process errors out mid-run.
+    const appendToolCall = (call: ToolCallRecord) => {
+      toolCallLog.push(call);
+      this.dao.update(sessionId, { toolCalls: toolCallLog }).catch(() => {});
     };
 
     const abort = new AbortController();
@@ -170,6 +180,7 @@ export class TestSessionService {
         prompt: fullPrompt,
         groupId: session.groupId,
         onLog: appendLog,
+        onToolCall: appendToolCall,
         signal: abort.signal,
         sandboxLeaseId: leaseId,
       });
@@ -184,13 +195,41 @@ export class TestSessionService {
         appendLog('[failed] one or more tool calls returned errors');
       }
 
-      return (await this.dao.update(sessionId, {
+      const finished = (await this.dao.update(sessionId, {
         status: finalStatus,
         result: finalText,
         toolCalls,
         logs: logs.join('\n'),
         finishedAt: new Date().toISOString(),
       }))!;
+
+      if (skill.expectedOutput?.length) {
+        try {
+          appendLog(`[selfscore] grading run against ${skill.expectedOutput.length} criteria...`);
+          const results = await scoreAgainstExpectedOutput({
+            skillInstructions: renderedPrompt,
+            expectedOutput: skill.expectedOutput,
+            finalText,
+            toolCalls,
+            signal: abort.signal,
+          });
+          const failedRequired = results.filter((r) => r.required && !r.passed).length;
+          appendLog(
+            `[selfscore] ${results.filter((r) => r.passed).length}/${results.length} criteria passed` +
+              (failedRequired ? ` (${failedRequired} required criteria failed)` : ''),
+          );
+          return (await this.dao.update(sessionId, {
+            selfScoreResults: results,
+            selfScoredAt: new Date().toISOString(),
+            logs: logs.join('\n'),
+          }))!;
+        } catch (scoreErr) {
+          appendLog(`[selfscore:error] ${String(scoreErr)}`);
+          return (await this.dao.update(sessionId, { logs: logs.join('\n') }))!;
+        }
+      }
+
+      return finished;
     } catch (err) {
       const isCancelled = this.cancelledIds.has(sessionId);
       if (isCancelled) {

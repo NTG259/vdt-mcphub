@@ -61,7 +61,7 @@ For Database Mode (PostgreSQL), see `docker-compose.db.yml` — it starts a `pgv
 Open `http://localhost:3000` and log in with username `admin`. On first launch, if no `ADMIN_PASSWORD` environment variable is set, a random password is generated and printed to the server logs. You can also pre-set the password:
 
 ```bash
-docker run -p 3000:3000 -e ADMIN_PASSWORD=your-secure-password samanhappy/mcphub
+docker run -p 3000:3000 -e ADMIN_PASSWORD=your-secure-password
 ```
 
 > **Tip:** Change the admin password after first login.

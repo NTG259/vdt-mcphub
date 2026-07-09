@@ -70,6 +70,12 @@ export class TestSession {
   @Column({ type: 'text', nullable: true, name: 'tool_calls' })
   toolCalls?: string;
 
+  @Column({ type: 'simple-json', nullable: true, name: 'self_score_results' })
+  selfScoreResults?: Array<{ name: string; required: boolean; passed: boolean; reasoning?: string }>;
+
+  @Column({ type: 'timestamp', nullable: true, name: 'self_scored_at' })
+  selfScoredAt?: Date;
+
   @Column({ type: 'timestamp', nullable: true, name: 'started_at' })
   startedAt?: Date;
 

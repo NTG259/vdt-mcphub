@@ -44,7 +44,11 @@ class GooseStreamParser implements AgentStreamParser {
   private toolCalls: ToolCallRecord[] = [];
   private pendingToolCalls: PendingToolCall[] = [];
 
-  handleStdoutLine(line: string, onLog: (line: string) => void): void {
+  handleStdoutLine(
+    line: string,
+    onLog: (line: string) => void,
+    onToolCall: (call: ToolCallRecord) => void,
+  ): void {
     let event: GooseStreamEvent;
     try {
       event = JSON.parse(line) as GooseStreamEvent;
@@ -77,14 +81,16 @@ class GooseStreamParser implements AgentStreamParser {
 
         const pending = this.pendingToolCalls.shift();
         if (pending) {
-          this.toolCalls.push({
+          const record: ToolCallRecord = {
             tool: pending.tool,
             input: pending.input,
             output,
             isError,
             startedAt: pending.startedAt,
             finishedAt: new Date().toISOString(),
-          });
+          };
+          this.toolCalls.push(record);
+          onToolCall(record);
         }
       } else if (block.type === 'text' && block.text) {
         // Accumulate streaming text chunks by message id

@@ -1,6 +1,8 @@
 import spawn from 'cross-spawn';
 import { SpawnOptions } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { ToolCallRecord } from '../../../types/index.js';
 import { AgentProvider, AgentRunParams, AgentRunResult } from './AgentProvider.js';
 
 // cross-spawn (not node:child_process directly) — a bare command name that's
@@ -25,7 +27,11 @@ export interface AgentCommand {
 // (via createParser()) so concurrent sessions on the same provider never share
 // state — only the parsing logic differs between agents.
 export interface AgentStreamParser {
-  handleStdoutLine(line: string, onLog: (line: string) => void): void;
+  handleStdoutLine(
+    line: string,
+    onLog: (line: string) => void,
+    onToolCall: (call: ToolCallRecord) => void,
+  ): void;
   handleStderrLine(line: string, onLog: (line: string) => void): void;
   getResult(): AgentRunResult;
 }
@@ -48,12 +54,17 @@ function pipeLines(stream: Readable, onLine: (line: string) => void): void {
 // agents only describe their own command and stream parser.
 export abstract class SubprocessAgentProvider implements AgentProvider {
   abstract readonly id: string;
-  protected abstract buildCommand(params: AgentRunParams): AgentCommand;
-  protected abstract createParser(): AgentStreamParser;
+  // runId is a fresh random value per run(), handed to both buildCommand() and
+  // createParser() so an agent that names its MCP config entry per-run (e.g.
+  // ClaudeAgentProvider, to avoid Claude Code's own global needs-auth cache
+  // keyed by server name) can use the same unique name in both places.
+  protected abstract buildCommand(params: AgentRunParams, runId: string): AgentCommand;
+  protected abstract createParser(runId: string): AgentStreamParser;
 
   async run(params: AgentRunParams): Promise<AgentRunResult> {
-    const { bin, args, options, cleanup } = this.buildCommand(params);
-    const parser = this.createParser();
+    const runId = randomUUID();
+    const { bin, args, options, cleanup } = this.buildCommand(params, runId);
+    const parser = this.createParser(runId);
 
     try {
       return await new Promise<AgentRunResult>((resolve, reject) => {
@@ -66,7 +77,9 @@ export abstract class SubprocessAgentProvider implements AgentProvider {
           ...options,
         });
 
-        pipeLines(proc.stdout!, (line) => parser.handleStdoutLine(line, params.onLog));
+        pipeLines(proc.stdout!, (line) =>
+          parser.handleStdoutLine(line, params.onLog, params.onToolCall),
+        );
         pipeLines(proc.stderr!, (line) => parser.handleStderrLine(line, params.onLog));
 
         proc.on('error', (err) => reject(new Error(`Failed to start ${this.id}: ${err.message}`)));

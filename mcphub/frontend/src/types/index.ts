@@ -56,6 +56,15 @@ export interface PromptArgument {
 // Skill type: 'skill' has resources/tags, 'template' is a simple prompt
 export type SkillType = 'skill' | 'template';
 
+// A single acceptance criterion within a skill's expectedOutput rubric — the
+// testing agent grades each one independently (pass/fail) after a run finishes.
+export interface ExpectedOutputCriterion {
+  name: string;
+  description?: string;
+  expectedValue: string;
+  required: boolean;
+}
+
 // Built-in prompt / skill defined via configuration
 export interface BuiltinPrompt {
   id: string;
@@ -64,6 +73,7 @@ export interface BuiltinPrompt {
   description?: string;
   template: string;
   arguments?: PromptArgument[];
+  expectedOutput?: ExpectedOutputCriterion[];
   enabled?: boolean;
   type?: SkillType;
   resources?: string[];
@@ -129,6 +139,14 @@ export interface ToolCallRecord {
   finishedAt: string;
 }
 
+// Per-criterion grading outcome — one entry per ExpectedOutputCriterion on the skill.
+export interface SelfScoreCriterionResult {
+  name: string;
+  required: boolean;
+  passed: boolean;
+  reasoning?: string;
+}
+
 export interface TestSession {
   id: string;
   modelId: string;
@@ -147,6 +165,10 @@ export interface TestSession {
   result?: string;
   errorMessage?: string;
   toolCalls?: ToolCallRecord[];
+  // Populated after the run completes, when the skill declares an expectedOutput.
+  // Advisory only — does not affect `status` above.
+  selfScoreResults?: SelfScoreCriterionResult[];
+  selfScoredAt?: string;
   startedAt?: string;
   finishedAt?: string;
   createdAt: string;
