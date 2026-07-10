@@ -45,6 +45,14 @@ if command -v dockerd >/dev/null 2>&1; then
   
   if docker info >/dev/null 2>&1; then
     echo "Docker daemon started successfully"
+
+    # Ensure the socket is accessible even if the app ends up running as a
+    # non-root user (e.g. via a compose/k8s user override) — dockerd creates
+    # it root:root by default, which causes "permission denied" for anyone else.
+    if [ -S /var/run/docker.sock ]; then
+      chmod 666 /var/run/docker.sock
+      echo "Set /var/run/docker.sock permissions to 666"
+    fi
   fi
 fi
 

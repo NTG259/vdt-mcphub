@@ -768,6 +768,21 @@ const isRecoverableHttp4xxError = (error: unknown): boolean => {
   return /Error POSTing to endpoint \(HTTP 40[14]/.test(message) || looksLikeSessionLossMessage(message);
 };
 
+// The SDK client throws this (McpError code -32001) when a request outlives its
+// timeout without a response — e.g. a stdio child process wedged after a prior
+// call. Every subsequent call over the same pipe/session hangs the same way
+// until the connection is torn down and rebuilt, so this is treated as
+// recoverable for every transport type (unlike isRecoverableHttp4xxError, which
+// is HTTP-specific).
+const isRequestTimeoutError = (error: unknown): boolean => {
+  const message = typeof (error as { message?: unknown })?.message === 'string'
+    ? (error as { message: string }).message
+    : '';
+  const code = (error as { code?: unknown })?.code;
+
+  return code === -32001 || /request timed out/i.test(message);
+};
+
 const summarizeContentItemForLogging = (item: unknown): Record<string, unknown> => {
   if (!item || typeof item !== 'object') {
     return { type: getValueTypeForLogging(item) };
@@ -1055,16 +1070,21 @@ const callToolWithReconnect = async (
       return result;
     } catch (error: any) {
       const isHttp40xError = isRecoverableHttp4xxError(error);
-      // Only retry for StreamableHTTPClientTransport
+      const isTimeoutError = isRequestTimeoutError(error);
       const isStreamableHttp = serverInfo.transport instanceof StreamableHTTPClientTransport;
       const isSSE = serverInfo.transport instanceof SSEClientTransport;
+      const isStdio = serverInfo.transport instanceof StdioClientTransport;
       if (
         attempt < maxRetries &&
         serverInfo.transport &&
-        ((isStreamableHttp && isHttp40xError) || isSSE)
+        ((isStreamableHttp && (isHttp40xError || isTimeoutError)) ||
+          isSSE ||
+          (isStdio && isTimeoutError))
       ) {
+        const transportLabel = isStreamableHttp ? 'StreamableHTTP' : isSSE ? 'SSE' : 'stdio';
+        const reasonLabel = isTimeoutError ? 'request timeout' : isHttp40xError ? 'HTTP 40x error' : 'error';
         console.warn(
-          `${isHttp40xError ? 'HTTP 40x error' : 'error'} detected for ${isStreamableHttp ? 'StreamableHTTP' : 'SSE'} server ${serverInfo.name}, attempting reconnection (attempt ${attempt + 1}/${maxRetries + 1})`,
+          `${reasonLabel} detected for ${transportLabel} server ${serverInfo.name}, attempting reconnection (attempt ${attempt + 1}/${maxRetries + 1})`,
         );
 
         try {
